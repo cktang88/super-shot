@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { planter, paperTrail, print, supplyTray } from './workday.js'
+import { partitions, planter, paperTrail, print, supplyTray } from './workday.js'
 import { Masonry, paint, paper, patina, randomGenerator, stroke, brush, wash, haze } from './kit.js'
 
 // Banking hall, customer desks and mezzanine. The upper floor spans three staircases.
@@ -20,9 +20,24 @@ const desks = [-1, 1].flatMap(s => [
 ])
 const counter = [-5.75, 10.28, 3.1, 2.15, 1.09]
 const booth = [6.2, 10.1, 2.2, 1.9, 1.25]
+// A street-side currency booth splits the entry from the east stair.
+// Private boxes below the mezzanine open into two winding side passages.
+const walls = [
+  [4.33,7.5,3.04,.5,3.64], [5.6,8.45,.5,1.4,3.64],
+  [-6.04,7.37,3.31,.42,2.43],
+  [-7.44,1.76,.42,3.12,2.68], [6.82,2.84,.42,3.32,2.68],
+  [-9.46,-3.81,.42,5.36,3.11], [-10.88,-6.28,2.42,.42,3.11],
+  [9.49,-6.25,.42,6.96,3.11], [10.9,-2.98,2.4,.42,3.11],
+  [-6.64,-10.56,3.04,.42,3.11], [7.03,-10.56,3.96,.42,3.11],
+  // The upper loan office wraps the north-west corner. Short screens
+  // give a choice of inside and outside lines on the opposite balcony.
+  [-10.91,-10.73,3.55,.38,2.85,3.6], [-9.625,-12.07,.38,2.3,2.85,3.6],
+  [12.55,-1.31,2.9,.36,2.46,3.6], [10.39,-8.07,2.78,.36,2.46,3.6],
+  [4.01,-12.08,.38,2.45,2.85,3.6],
+]
 export const map = {
   bounds: [14, 15], start: [0, 13, 0],
-  boxes: [...gallery, ...pillars, ...desks, counter, booth],
+  boxes: [...gallery, ...pillars, ...desks, counter, booth, ...walls],
   stairs: [[0, -6.5, 6, 7, 3.6, '-z'], [-11.5, 5.5, 4, 7, 3.6, '-z'], [11.5, 5.5, 4, 7, 3.6, '-z']],
   items: [[-1.44, 10.08, 'shard'], [8.3, 12.4, 'disc'], [-8.6, 5.6, 'stream'],
     [2.5, 2.13, 'scatter'], [-4.4, -6.4, 'shard'], [12, -12.75, 'lance', 3.6],
@@ -356,6 +371,12 @@ export function build(scene) {
   floor(parent,rand)
   const b=new Masonry()
   fixtures(b)
+  partitions(b,walls,true)
+  sign(parent,4.33,2.34,7.78,0,2.52,.52,'EXCHANGE','#35505d',led)
+  sign(parent,-6.04,1.72,7.61,0,2.71,.46,'‹   CASHIERS','#35505d',led)
+  sign(parent,-9.22,1.73,-3.53,PI/2,3.41,.47,'SAFE DEPOSIT','#35505d',led)
+  sign(parent,9.25,1.73,-6.46,-PI/2,3.41,.47,'PRIVATE BANKING','#35505d',led)
+  sign(parent,-10.91,5.31,-10.51,0,2.6,.44,'01    CREDIT','#35505d',led)
   lobby(b,parent,rand)
   const animate=bankingHours(parent,b)
   b.mesh(parent,patina())

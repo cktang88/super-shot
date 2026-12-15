@@ -1,8 +1,27 @@
 import * as T from 'three/webgpu'
-import { planter, paperTrail, print, supplyTray } from './workday.js'
+import { partitions, planter, paperTrail, print, supplyTray } from './workday.js'
 import { Masonry, brush, paint, paper, patina, randomGenerator, smear, stroke, wash } from './kit.js'
 
 const gallery = 3.6
+
+// The exhibition entrance bends around a freestanding check-in desk. The
+// west wing has two studios off a corridor, the east a long meeting suite.
+// All returns stop short of a second exit so each wing has a through route.
+const bench = [11.04,11.3,4.5,.91,.85]
+const walls = [
+  [3.31,6.16,2.82,.32,2.65], [2.06,7.82,.32,3,2.65],
+  [-9.15,4.81,.32,4.38,3.1], [-9.15,-2.58,.32,5.58,3.1],
+  [-12.65,-1.12,6.68,.32,3.1], [-10.82,2.78,3.02,.32,3.1],
+  [9.05,-1.22,.34,4.44,3.1], [9.05,-7.64,.34,4.98,3.1],
+  [11.51,-5.32,4.58,.34,3.1],
+  // The transverse wall cuts the long sightline through the bridge.
+  [.64,-4.58,5.36,.38,3.1], [3.13,-3.25,.38,2.28,3.1],
+  [11.1,11.98,5.28,.44,2.27], [13.52,10.24,.44,3.04,2.27],
+  // Two staggered doorways atop the galleries shelter the bridge exits.
+  [-6.32,-3.99,.32,1.92,2.64,gallery],
+  [-10.93,-.35,4.6,.32,2.64,gallery], [-13.07,-1.78,.32,2.54,2.64,gallery],
+  [9.36,-4.02,3.42,.32,2.58,gallery], [13.81,-9.99,4.38,.32,2.58,gallery],
+]
 
 // Three approaches to the upper office floor. The west stairs are close to the
 // entrance, the east stairs face a glass partition, and the third approach
@@ -20,6 +39,7 @@ export const map = {
     [6.5,-13.75,1.55,1.55,3.35], [-5.2,11.9,1.4,1.4,3.35],
     [-12.7,2.9,2.2,1.65,1.06,gallery], [11.1,-7,1.8,2.4,1.06,gallery],
     [-9.8,-4.8,1.55,1.55,2.93,gallery], [14,-3.9,1.55,1.55,2.93,gallery],
+    bench, ...walls,
   ],
   stairs:[
     [-9.45,10.5,3.7,7,gallery,'-z'], [9.25,4.5,3.5,7,gallery,'-z'],
@@ -307,7 +327,9 @@ function files(b,w,d,h) {
 }
 
 function floorStructure(b) {
-  for (const [x,z,w,d,h,y=0] of map.boxes) {
+  for (const box of map.boxes) {
+    if (box===bench || walls.includes(box)) continue
+    const [x,z,w,d,h,y=0]=box
     b.at(x,y,z,0,()=>{
       if (y===3.1) {
         b.box(0,.045,0,w,.09,d,ink)
@@ -636,7 +658,7 @@ function designWeek(group,b) {
   planter(b,-6.81,3.49,4.36,PI/2,9,91)
   planter(b,6.81,3.49,-10.46,-PI/2,8,84)
   for (const [x,z,w,d,h,y=0] of map.boxes) {
-    if(h>1.1) continue
+    if(h>1.1 || h===bench[4]) continue
     const width=Math.max(w,d), depth=Math.min(w,d)
     b.at(x,y,z,w>d?0:PI*.5,()=>{
       // Slatted oak fascia, a brushed brass base and a low amber task light.
@@ -684,6 +706,23 @@ export function build(scene) {
   galleryTiles(group)
   const b=new Masonry()
   floorStructure(b)
+  partitions(b,walls,false)
+  // Five upholstered seats between the check-in counter and the windows.
+  const [x,z,w,d,h]=bench
+  b.at(x,0,z,0,()=>{
+    b.box(0,.17,0,w-.1,.34,d-.08,ink,.08)
+    for(let i=-2;i<=2;i++) {
+      b.box(i*.9,.407,-.06,.884,.185,d-.12,'#506f76',.061)
+      b.box(i*.9,h-.21,.328,.884,.42,.254,'#63818a',.05)
+    }
+  })
+  planter(b,11.09,2.27,11.98,0,9,34)
+  planter(b,2.06,2.65,7.75,-PI/2,5,14)
+  sign(group,3.58,1.74,6.345,0,1.81,.43,'CHECK IN   ›',ink,light)
+  sign(group,-8.959,1.71,4.33,PI/2,2.27,.43,'01   STUDIO',ink,light)
+  sign(group,8.854,1.71,-1.17,-PI/2,2.34,.43,'02   MEETING',ink,light)
+  sign(group,.94,1.72,-4.367,0,3.41,.43,'‹    EXECUTIVE   28',ink,light)
+  sign(group,-10.43,5.19,-.162,0,2.42,.39,'WEST   /   28',ink,light)
   facade(group,b)
   ceiling(b)
   const exhibition=designWeek(group,b)

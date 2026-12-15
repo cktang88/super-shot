@@ -149,3 +149,35 @@ export function supplyTray(b,x,y,z,yaw) {
     for(const s of [-1,1]) b.box(s*.155,.093,0,.011,.186,.36,ink)
   })
 }
+
+// The mahogany screens and bank dividers are solids all the way up. Both
+// sides need a finished face since the corridors can be entered at either end.
+export function partitions(b, walls, bank) {
+  for (const [x,z,w,d,h,y=0] of walls) {
+    const span=Math.max(w,d), depth=Math.min(w,d)
+    const frame=bank?'#455562':'#34445a', trim=bank?'#bc9c6b':'#b17f56'
+    b.at(x,y,z,w<d?PI/2:0,()=>{
+      b.box(0,h/2,0,span,h,depth,frame,.022)
+      for(const side of [0,PI]) b.at(0,0,0,side,()=>{
+        const f=depth*.5
+        const n=Math.ceil(span/(bank?1.12:1.38)), panel=(span-.12)/n
+        for(let i=0;i<n;i++) {
+          const u=(i-(n-1)/2)*panel
+          b.panel(u,h*.5,f+.003,panel-.012,h-.28,bank?'#b7c7cb':'#c0cbd1',.62)
+          if(bank) {
+            b.panel(u,.61,f+.005,panel-.019,.935,'#345561',.65)
+            b.panel(u,.616,f+.008,panel-.104,.833,'#637979')
+            b.panel(u,.616,f+.011,panel-.131,.806,'#405963',.51)
+          }
+        }
+        if(!bank) {
+          const n=Math.floor(Math.min(1.08,span*.28)/.092)
+          for(let i=0;i<n;i++) b.panel(-span*.5+.116+i*.092,h/2,f+.011,.079,h-.28,
+            ['#b78562','#c68e56','#9b7453'][i%3],.67)
+        }
+        for(const v of [.142,bank?1.1:h-.31]) b.panel(0,v,f+.013,span-.065,.039,trim)
+        b.panel(0,h-.108,f+.014,span-.15,.025,'#fff2d4')
+      })
+    })
+  }
+}
