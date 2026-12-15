@@ -6,6 +6,7 @@ import { Pipeline } from './pipeline.js'
 import { createSentinel } from './sentinels.js'
 import { createHands, makeRelic } from './relics.js'
 import { contactShadow } from './contact.js'
+import { Brass } from './brass.js'
 import { Effects } from './fx.js'
 import { boltSprite, makeBolt, tickBolts } from './bolt.js'
 import { objectProfiles } from './objects.js'
@@ -163,6 +164,7 @@ export class View {
     this.burst = boltSprite(false)
     this.scene.add(this.burst)
     this.effects = new Effects(this.scene)
+    this.brass = new Brass(this.scene)
     this.props = new Breakables(this.scene,this.effects)
     this.figures = new Map()
     this.releases = new WeakMap()
@@ -185,6 +187,7 @@ export class View {
 
   start(game,settings) {
     this.effects.clear()
+    this.brass.clear()
     this.props.reset(game.map.props)
     for (const f of this.figures.values()) { this.scene.remove(f.root); f.dispose?.() }
     this.figures.clear()
@@ -312,6 +315,8 @@ export class View {
     hands.update(dt, { windup, time:this.elapsed, speed, side:input.x, air:clamp(game.vy/7.7,-1,1),
       slide:game.slide, swayX, swayY, launch:this.launch, camera,
       depth:this.launch?.depth ?? focusDistance(game) })
+    this.brass.update(world,camera,game.space)
+    if (this.launch && this.hands.item.name===this.launch.kind) this.brass.release(this.hands.item,camera)
     this.launch = null
     this.burst.visible = this.flash > 0
     this.burst.scale.setScalar(.128 * this.flash / .045)

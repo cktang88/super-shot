@@ -336,6 +336,18 @@ export class Soundscape {
           slam(.27,.061)
           rush(680, 90, .55, .24, .13)
         }
+        // A short click is audible through the low thump. During rapid
+        // repeats only an occasional fleck gets a separate metallic bounce.
+        rush(4650, 1480, .042, speed ? .082 : .158, .035, .001)
+        if (now - (this.last.fleck ?? -1) >= .255) {
+          this.last.fleck = now
+          const contact = .124 + Math.random() * .029
+          const f = 1510 + Math.random() * 425
+          const level = speed ? .027 : .048
+          tone(f, f * .992, .196, level, contact, 'sine', .001)
+          tone(f * 1.73, f * 1.71, .107, level * .45, contact)
+          tone(f * 1.062, f * 1.045, .124, level * .48, contact + .073)
+        }
         break
       }
       case 'enemyFire':

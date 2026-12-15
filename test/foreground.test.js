@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { Box3, PerspectiveCamera, Scene } from 'three/webgpu'
+import { createHands, makeRelic } from '../src/relics.js'
+import { Brass } from '../src/brass.js'
+
+test('the three foreground layers settle to the same silhouette as a dropped prop', () => {
+  const hands = createHands()
+  for (const kind of ['pulse','stream','scatter','lance']) {
+    hands.equip(kind)
+    hands.update(.75,{})
+    const [body,jacket,inset] = hands.item.children
+    assert.ok(body && jacket && inset)
+    hands.play('fire')
+    hands.update(.024,{})
+    assert.equal(body.position.length(),0)
+    assert.ok(jacket.position.z>inset.position.z && inset.position.z>0)
+    hands.update(.35,{})
+    assert.equal(jacket.position.length(),0)
+    assert.equal(inset.position.length(),0)
+    const held = new Box3().setFromObject(hands.item.clone())
+    const dropped = new Box3().setFromObject(makeRelic(kind,true))
+    assert.ok(held.equals(dropped),kind)
+  }
+})
+
+test('brass moves in world time, stays behind on a turn and is recycled', () => {
+  const hands = createHands()
+  const camera = new PerspectiveCamera(60,16/9,.045,180)
+  camera.position.y = 1.62
+  camera.updateMatrixWorld()
+  hands.equip('pulse')
+  hands.update(1,{})
+  const effects = new Brass(new Scene())
+  const space = {floor:()=>0}
+  effects.release(hands.item,camera)
+  const {mesh}=effects.pool[0]
+  const start = mesh.position.clone()
+  const initial = mesh.quaternion.clone()
+  camera.rotation.y = Math.PI/2
+  camera.updateMatrixWorld()
+  effects.update(0,camera,space)
+  assert.ok(start.equals(mesh.position))
+  effects.update(.075,camera,space)
+  assert.ok(mesh.position.x>start.x)
+  assert.ok(mesh.position.y>start.y)
+  assert.ok(mesh.quaternion.angleTo(initial)>.5)
+  for (let i=0;i<160;i++) {
+    effects.update(.01,camera,space)
+    assert.ok(mesh.position.y>=0)
+  }
+  assert.equal(mesh.visible,false)
+  const capacity = effects.pool.length
+  for (let i=0;i<30;i++) effects.release(hands.item,camera)
+  assert.equal(effects.pool.length,capacity)
+  effects.clear()
+  assert.ok(effects.pool.every(p=>!p.mesh.visible))
+})

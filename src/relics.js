@@ -71,18 +71,21 @@ function surfaceMaterial(drop) {
   const warm = vec3(1,.81,.64).mul(gloss.add(band(.1,.19,.1).mul(.016)))
   const light = matte.add(cool).add(warm)
   const finish = light.mul(reflectance).mul(drop ? .56 : 1)
+  const brass = vec3(1,.51,.12).mul(light.mul(3.35).add(.17))
+    .add(vec3(.92,.72,.45).mul(smoothstep(.15,.33,gloss)))
   const nickel = vec3(.49,.54,.61).mul(light.mul(2.4).add(.15))
   const pearl = vec3(.74,.68,.56).mul(light.mul(2).add(.45))
   const enamel = vec3(.13,.97,.78).mul(light.mul(3).add(.64))
-  mat.colorNode = reflectance.lessThan(-4).select(nickel,
+  const silver = reflectance.lessThan(-4).select(nickel,
     reflectance.lessThan(-2).select(pearl,reflectance.lessThan(0).select(enamel,finish)))
+  mat.colorNode = reflectance.lessThan(-8).select(brass,silver)
   return mat
 }
 const material = surfaceMaterial(false)
 const dropMaterial = surfaceMaterial(true)
 const cache = new Map()
 const values = {
-  nickel: -6, pearl: -3, mint: -1, ink: .16, carbon: .43, graphite: .87, glass: 1.46,
+  brass: -10, nickel: -6, pearl: -3, mint: -1, ink: .16, carbon: .43, graphite: .87, glass: 1.46,
   polish: 2.7, hide: .86, suede: .39, twill: .58, seam: 1.15,
 }
 const corners = [[1,.69],[.96,.79],[.8,.96],[.68,1],[-.68,1],[-.8,.96],[-.96,.79],[-1,.69],
@@ -188,7 +191,7 @@ function part(id, build) {
 
 // Keep the large silhouette changes that distinguish the four profiles.
 // A long sloped face and a small raised plane catch the key light.
-function frame(m, kind) {
+function frame(m, kind, jacket=m, inset=jacket) {
   const compact = kind === 'stream', wide = kind === 'scatter'
   const small = kind === 'pulse', long = kind === 'lance'
   const w = small ? 24 : wide ? 39 : 33
@@ -202,6 +205,11 @@ function frame(m, kind) {
   m.at(0,mid,0,0,0,0, () => {
     m.shell('ink', [[front+8,w-8,9,0,-11],[front+34,w-3,17,0,-15],
       [-85,w-2,18,0,-20],[16,w-3,21,0,-25],[rear-11,w-8,13,0,-18]], 1)
+    // A recessed lining keeps the dark silhouette continuous under the
+    // animated panels. Distant and dropped models merge the same surfaces.
+    m.shell('carbon',[[front+3,w-6,h-6],[front+12,w-4,h-4],[-90,w-4,h-5]])
+  })
+  jacket.at(0,mid,0,0,0,0, m => {
     m.shell('graphite', [[front,w-5,h-5],[front+11,w,h],[-75,w-1,h-2],
       [rear-15,w+1,h+1],[rear,w-5,h-6]], 1.4)
     // A tapered polished arris gives the long bevel a single moving glint.
@@ -219,6 +227,9 @@ function frame(m, kind) {
       m.loft('glass',6,[[front+40,.35,.28,s*(w+1),h*hem],
         [-68,.78,.56,s*(w+.64),h*(hem-.14)],[edge-15,.6,.52,s*(w+1.76),h*hem]])
     }
+  })
+  inset.at(0,mid,0,0,0,0, m => {
+    const edge = rear-27
     // An inset in satin, bordered by two different finishes. Its proportions
     // and silhouette change with the width of each design.
     const inlay = compact ? w*.54 : wide ? w*.31 : w*.42
@@ -234,6 +245,8 @@ function frame(m, kind) {
         [edge-23,.42,.4,s*inlay*.75,h+2.51],[edge-7,.12,.2,s*inlay*.55,h+2.12]])
     }
 
+  })
+  jacket.at(0,mid,0,0,0,0, m => {
     // Deep black inset and stepped bevel at the near end. The small diagonal
     // motif is repeated on the cloth and enamel trims.
     m.shell('carbon',[[rear-9,w-5,h-3],[rear+3,w-6,h-8]],.75)
@@ -266,6 +279,8 @@ function frame(m, kind) {
       m.shell(compact ? 'suede' : 'glass', [[rear-29,w*.33,1,0,h+7],
         [rear-13,w*.32,1.7,0,h+8],[rear-10,w*.29,1.2,0,h+7]])
     }
+  })
+  m.at(0,mid,0,0,0,0, () => {
     if (small) {
       m.shell('carbon', [[front+6,4,1,0,h-1],[front+15,5,5,0,h+2],[front+22,4,4,0,h+2]],.4)
     } else if (compact) {
@@ -326,6 +341,16 @@ function frame(m, kind) {
   })
 }
 
+// Graphic brass accent with a shadowed end cap and a thin rim highlight.
+export function makeBrass() {
+  return part('brass',m=>{
+    m.loft('brass',14,[[-19,7],[-17,9],[14,9],[18,8]],.6)
+    m.loft('ink',14,[[17,6],[18.3,6]])
+    m.loft('pearl',14,[[-16,9.1],[-14,9.1]])
+    m.loft('carbon',14,[[-19.4,4],[-18.9,5]])
+  })
+}
+
 function blade(m) {
   m.loft('carbon',16,[[-111,18,26],[-47,21,26],[65,18,23],[94,23,30],[105,20,27]],1)
   m.loft('graphite',16,[[-123,20,65,0,-8],[-110,25,72,0,-7],[-96,20,62,0,-5]],1)
@@ -364,10 +389,24 @@ function ring(m) {
 }
 const isRanged = kind => kind === 'pulse' || kind === 'scatter' || kind === 'stream' || kind === 'lance'
 
-export function makeRelic(kind, isDrop = false) {
+export function makeRelic(kind, isDrop = false, animated = false) {
   const root = new THREE.Group()
   root.name = kind
   if ((!tips[kind] && !objectProfiles[kind]) || kind === 'fists') return root
+  if (animated && isRanged(kind)) {
+    const keys = ['body','jacket','inset'].map(id=>kind+'-'+id)
+    if (!cache.has(keys[0])) {
+      const layers = keys.map(()=>new Shape())
+      frame(layers[0],kind,layers[1],layers[2])
+      layers.forEach((layer,i)=>cache.set(keys[i],layer.mesh()))
+    }
+    for (const key of keys) {
+      const panel = new THREE.Mesh(cache.get(key),material)
+      panel.name = key
+      root.add(panel)
+    }
+    return root
+  }
   const model = part(kind, m => {
     if (objectProfiles[kind]) objectProfiles[kind].build(m)
     else if (isRanged(kind)) frame(m,kind)
@@ -537,7 +576,7 @@ export function createHands() {
     } : null
     kind = tips[next] || objectProfiles[next] ? next : 'fists'
     if (relic) mount.remove(relic)
-    if (!models.has(kind)) models.set(kind, makeRelic(kind))
+    if (!models.has(kind)) models.set(kind, makeRelic(kind,false,true))
     relic = models.get(kind)
     relic.position.set(0,0,0)
     relic.quaternion.identity()
@@ -660,6 +699,14 @@ export function createHands() {
         open = .26
       }
     } else {
+      // Short asymmetric strokes read as two distinct highlights at speed.
+      // Cosmetic layers stay local to the prop, separate from the palm.
+      const travel = kind==='pulse' ? .043 : kind==='stream' ? .022 : kind==='scatter' ? .029 : .017
+      const panelTime = a.fire/(fast ? .094 : .154)
+      const pass = beat(panelTime,.24,.78)
+      const delay = beat(panelTime-.05,.32,.94)
+      relic.children[1].position.z = travel * (pass-.045*beat(panelTime-.78,.09,.22))
+      relic.children[2].position.z = travel * (.69*pass+.31*delay)
       const rest = neutralPose(kind,1/focus,root.parent?.aspect)
       r.position.copy(rest.position)
       r.rotation.setFromQuaternion(rest.rotation,'YXZ')
