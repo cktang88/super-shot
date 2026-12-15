@@ -1,12 +1,12 @@
 import * as T from 'three/webgpu'
-import { uv, length, positionView, smoothstep } from 'three/tsl'
+import { uv, length, smoothstep } from 'three/tsl'
 import { buildArena } from './levels.js'
 import { Breakables } from './breakables.js'
 import { Pipeline } from './pipeline.js'
 import { createSentinel } from './sentinels.js'
 import { createHands, makeRelic } from './relics.js'
 import { Effects } from './fx.js'
-import { boltSprite, tickBolts } from './bolt.js'
+import { boltSprite, makeBolt, tickBolts } from './bolt.js'
 import { gear } from './game.js'
 import { focusDistance, enemyPose, tips } from './shot.js'
 import { vec, up, clamp } from './space.js'
@@ -28,18 +28,6 @@ const shadow = () => {
 const basic = (color,opacity=1) => new T.MeshBasicMaterial({
   color, transparent: opacity < 1, opacity, depthWrite:opacity === 1, side:T.DoubleSide,
 })
-const streak = (color,alpha=1) => {
-  const material = new T.MeshBasicNodeMaterial({
-    color,transparent:true,depthWrite:false,side:T.FrontSide,
-  })
-  material.opacityNode = smoothstep(.14,.94,positionView.z.negate()).mul(alpha)
-  return material
-}
-const traceMat = [streak(0xffab31,.92),streak(0xff1804)]
-const fadeMat = [streak(0xffe488,.28),streak(0xff2605,.24)]
-const coreMat = streak(0xfff6c1)
-const ray = new T.CylinderGeometry(1,.016,1,7,1,true)
-const orb = new T.OctahedronGeometry(1,1)
 const ring = new T.RingGeometry(.326,.344,44,1,.65,4.8)
 const ringMat = basic(0x127c83,.65)
 const marker = new T.SpriteNodeMaterial({ transparent:true, depthWrite:false, fog:false })
@@ -49,9 +37,7 @@ const radius = kite.x.add(kite.y)
 marker.opacityNode = smoothstep(.46,.495,radius).oneMinus()
 marker.colorNode = radius.lessThan(.31).and(radius.greaterThan(.13))
   .select(new T.Color(0x47ffe0),new T.Color(0x051e2a))
-const jacketMat = [streak(0x4a2019),streak(0x720319)]
 const unitDrop = vec(1.2,1.2,1.2)
-const vertical = vec(0,1,0)
 const maxDpr = { low:1, medium:1.38, high:2 }
 
 function transferPose(model,transform) {
@@ -121,43 +107,6 @@ function makeDrop(d,release) {
     arc.visible = d.ground && chosen
     arc.scale.setScalar(.88)
   } }
-}
-
-function makeBolt(b) {
-  const root = new T.Group()
-  const center = new T.Mesh(orb,coreMat)
-  const body = new T.Mesh(orb,jacketMat[+b.hostile])
-  const trail = new T.Mesh(ray,traceMat[+b.hostile])
-  const glow = new T.Mesh(ray,fadeMat[+b.hostile])
-  let hostile = b.hostile, sprite = boltSprite(hostile)
-  root.add(center,body,sprite,trail,glow)
-  trail.renderOrder = 1
-  body.renderOrder = 2
-  center.renderOrder = 3
-  return {root,update() {
-    if (hostile !== b.hostile) {
-      root.remove(sprite)
-      hostile = b.hostile
-      sprite = boltSprite(hostile)
-      root.add(sprite)
-      body.material = jacketMat[+hostile]
-      trail.material = traceMat[+hostile]
-      glow.material = fadeMat[+hostile]
-    }
-    root.position.copy(b.pos)
-    root.quaternion.setFromUnitVectors(vertical,b.dir)
-    const len = Math.min(hostile ? 3.4 : 2.25,b.pos.distanceTo(b.source)) + .001
-    const r = hostile ? (b.kind === 'lance' ? .057 : .045) : .012
-    center.scale.set(r*1.43,r*2.84,r*1.43)
-    center.position.y = r * 2.66
-    body.scale.set(r*2.25,r*4,r*2.25)
-    body.position.y = -r
-    sprite.scale.setScalar(hostile ? .82 : .21)
-    sprite.position.y = r*4.8
-    trail.scale.set(r,len,r)
-    glow.scale.set(r*2.65,len,r*2.65)
-    trail.position.y = glow.position.y = -len/2
-  }}
 }
 
 function actor(e) {
@@ -332,6 +281,6 @@ export class View {
     const breaking = game.enemies.some(e => e.dead)
     this.props.update(world)
     this.effects.update(breaking && !game.stop ? Math.max(world,dt * .47) : world,camera)
-    this.pipeline.render(this.scene,camera,this.quality,this.front,this.lens)
+    this.pipeline.render(this.scene,camera,this.quality,this.front,this.lens,settings.optics)
   }
 }

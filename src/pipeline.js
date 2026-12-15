@@ -188,6 +188,28 @@ function grade(color) {
   return max(min(tint, .81).add(bright.div(bright.mul(4).add(1))).add(grain), 0)
 }
 
+// Work in display space, after compositing hands with the world. A flat
+// central field protects the reticle, the release point and nearby tracers.
+// Sample all three channels at the same position until the outer field.
+function lens(display, high, data) {
+  const p = uv().mul(2).sub(1)
+  const field = smoothstep(.47,2,dot(p,p)).mul(data.optics)
+  const coord = uv().sub(p.mul(field).mul(.011))
+  const base = high ? fxaa(display.sample(coord)) : display.sample(coord)
+  return Fn(() => {
+    const rgb = base.rgb.toVar()
+    const fringe = p.mul(data.pixel).mul(field).mul(1.38)
+    const red = display.sample(coord.sub(fringe)).r
+    const blue = display.sample(coord.add(fringe)).b
+    const shifted = vec3(red,rgb.g,blue)
+    // Subtle print texture in midtones, stable from one frame to the next.
+    const grain = interleavedGradientNoise(screenCoordinate).sub(.5)
+    const response = dot(rgb,vec3(.2126,.7152,.0722)).clamp(0,1)
+    const density = response.mul(response.oneMinus()).mul(.061).mul(data.optics)
+    return vec4(mix(rgb,shifted,field.mul(.7)).add(grain.mul(density)),1)
+  })()
+}
+
 export class Pipeline {
   constructor(renderer) {
     this.renderer = renderer
@@ -229,6 +251,7 @@ export class Pipeline {
       frustum: uniform(new Vector2()),
       up: uniform(new Vector3()),
       height: uniform(0),
+      optics: uniform(1),
       sun: uniform(new Vector3()),
     }
 
@@ -273,16 +296,16 @@ export class Pipeline {
     }
     const pipeline = this.pipeline = keep(new RenderPipeline(renderer))
     const output = vec4(surface, 1)
-    if (high) {
+    if (effects) {
       pipeline.outputColorTransform = false
       const display = target(renderOutput(output, renderer.toneMapping, renderer.outputColorSpace), 1, 'Display', UnsignedByteType)
-      pipeline.outputNode = fxaa(display)
+      pipeline.outputNode = lens(display,high,data)
     } else {
       pipeline.outputNode = output
     }
   }
 
-  render(scene, camera, quality = 'high', handsScene, handsCamera) {
+  render(scene, camera, quality = 'high', handsScene, handsCamera, optics=true) {
     if (!this.supported) quality = 'low'
     if (this.scene !== scene || this.camera !== camera || this.quality !== quality ||
         this.handsScene !== handsScene || this.handsCamera !== handsCamera) {
@@ -291,6 +314,7 @@ export class Pipeline {
 
     const renderer = this.renderer
     const data = this.data
+    data.optics.value = Number(optics)
     const projection = camera.projectionMatrix.elements
     camera.updateMatrixWorld()
     data.frustum.value.set(1 / projection[0], 1 / projection[5])

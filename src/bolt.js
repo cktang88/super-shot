@@ -1,7 +1,7 @@
-import { AdditiveBlending, Sprite, SpriteNodeMaterial } from 'three/webgpu'
+import { AdditiveBlending, Sprite, SpriteNodeMaterial, Group, LatheGeometry, Mesh, MeshBasicNodeMaterial, Vector2, Vector3 } from 'three/webgpu'
 import {
   Fn, atan, exp, float, fract, fwidth, length, materialColor, mix, positionView,
-  sin, smoothstep, uniform, uv, vec3,
+  sin, smoothstep, uniform, uv, vec3, normalFlat, positionGeometry, step,
 } from 'three/tsl'
 
 // The projectile clock follows simulation time, including slow motion and pauses.
@@ -68,4 +68,72 @@ export function boltSprite(hostile) {
 
 export function tickBolts(time) {
   clock.value = time
+}
+
+// Local +Y follows the flight vector. Keep the silhouette, accent and
+// reflected highlight on one surface so there's no overlapping bright cap.
+const along = new Vector3(0,1,0)
+const lathe = (rows, sides) => new LatheGeometry(rows.map(([r,y])=>new Vector2(r,y)), sides)
+const silhouette = lathe([
+  [0,-2], [.88,-2], [.99,-1.86], [.99,-1.68], [.935,-1.57],
+  [1,-1.46], [1,-1.25], [.98,-1.19], [.97,.63], [.93,1.04],
+  [.80,1.62], [.60,2.10], [.35,2.50], [.15,2.69], [0,2.73],
+],12)
+const wake = lathe([[.007,-1],[.54,-.43],[.95,-.05],[1,0]],10)
+const fade = smoothstep(.15,.88,positionView.z.negate())
+const backlight = normalFlat.dot(vec3(-.56,.82,.13))
+const sidelight = smoothstep(.54,.77,backlight)
+const dark = mix(vec3(.009,.005,.011),vec3(.084,.034,.042),backlight.mul(.5).add(.5))
+const copper = mix(dark,vec3(.91,.34,.14),sidelight.mul(.88))
+const glint = step(.89,backlight).mul(vec3(.51,.48,.35))
+const stripe = positionGeometry.y.add(1.37).abs().lessThan(.13)
+const rim = smoothstep(.05,.27,normalFlat.dot(positionView.normalize()).abs()).oneMinus()
+
+function boltPaint(hostile) {
+  const accent = hostile ? vec3(1.44,.008,.003) : vec3(1.6,.48,.015)
+  const options = { transparent:true, depthWrite:false, fog:false }
+  const body = new MeshBasicNodeMaterial(options)
+  body.colorNode = stripe.select(accent, copper.add(glint).add(accent.mul(rim.mul(.41))))
+  body.opacityNode = fade
+  const trail = new MeshBasicNodeMaterial(options)
+  const intensity = positionGeometry.y.add(1).saturate()
+  trail.colorNode = accent.add(vec3(.84,.30,.075).mul(intensity.pow(12)))
+  trail.opacityNode = fade.mul(smoothstep(0,.22,intensity))
+  const halo = new MeshBasicNodeMaterial(options)
+  halo.colorNode = accent
+  halo.opacityNode = fade.mul(intensity).mul(.17)
+  return {body,trail,halo,light:hostile ? hostileLight : friendlyLight}
+}
+
+const paints = [boltPaint(false),boltPaint(true)]
+
+export function makeBolt(b) {
+  const root = new Group()
+  const paint = paints[+b.hostile]
+  const head = new Mesh(silhouette,paint.body)
+  const trail = new Mesh(wake,paint.trail)
+  const glow = new Mesh(wake,paint.halo)
+  const light = boltSprite(b.hostile)
+  root.add(head,trail,glow,light)
+  trail.renderOrder = 1
+  head.renderOrder = 3
+  return {root, update() {
+    const palette = paints[+b.hostile]
+    if (palette.body !== head.material) {
+      head.material = palette.body
+      trail.material = palette.trail
+      glow.material = palette.halo
+      light.material = palette.light
+    }
+    root.position.copy(b.pos)
+    root.quaternion.setFromUnitVectors(along,b.dir)
+    const r = b.hostile ? (b.kind==='lance' ? .046 : .038) : .013
+    const len = Math.max(.0001, Math.min(b.hostile ? 3.4 : 2.25,b.pos.distanceTo(b.source)) - r*1.85)
+    head.scale.setScalar(r)
+    light.scale.setScalar(r * 5.6)
+    light.position.y = -r * 2.04
+    trail.scale.set(.79*r,len,.79*r)
+    glow.scale.set(1.36*r,len,1.36*r)
+    trail.position.y = glow.position.y = -r * 1.85
+  }}
 }

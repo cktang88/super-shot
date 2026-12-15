@@ -33,7 +33,7 @@ const load = () => {
   try { return JSON.parse(localStorage.getItem('last-shot')) ?? {} }
   catch { return {} }
 }
-const settings = { quality:'auto', master:84, music:58, sensitivity:50, shake:true, difficulty:1,
+const settings = { quality:'auto', optics:true, master:84, music:58, sensitivity:50, shake:true, difficulty:1,
   muted:false, scores:{}, ...load() }
 const save = () => {
   try { localStorage.setItem('last-shot',JSON.stringify(settings)) } catch {}
@@ -112,7 +112,8 @@ function show(name) {
         select('quality','Graphics',[['auto','Automatic'],['high','High'],['medium','Medium'],['low','Low']])+
         range('sensitivity', 'Look sensitivity',5)+range('master','Master volume')+range('music','Music')+
         `<label>Camera shake<input type="checkbox" name="shake" ${settings.shake?'checked':''}></label>
-        <p>High enables GT-VBAO, light shafts and reflections. Lower the graphics setting for smoother play.</p>`
+        <label>Lens effects<input type="checkbox" name="optics" ${settings.optics?'checked':''}></label>
+        <p>Medium and High add lens distortion and chromatic aberration when enabled. High adds ambient occlusion and light shafts.</p>`
       break
     case 'pause':
       html = `<small>${arenaName} &nbsp; / &nbsp; Wave 0${game.wave}</small><h2>Paused</h2>`+
