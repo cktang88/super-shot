@@ -1,6 +1,6 @@
 # Last Shot
 
-A first-person city thriller played in slow motion. Stand still to slow the world to 7% speed. Each enemy forms over five seconds, with a band of heat rising from their feet to their head. Press P or Esc to pause. Move to accelerate time, dash through a glass partition, or knock an item loose and catch it before it lands.
+A first-person city thriller in black ink, vermilion and warm paper. Stand still to slow the world to 7% speed. Each enemy forms over five seconds, with a band of heat rising from their feet to their head. Press P or Esc to pause. Move to accelerate time, dash through a glass partition, or knock an item loose and catch it before it lands.
 
 ![The opening encounter on Rooftop, captured in the game](docs/gameplay.webp)
 
@@ -16,7 +16,7 @@ Run `npm ci` and `npm run dev` with Node.js 22.12 or later, then open [localhost
 - **Shuffle** varies the entrances, roles and timing for the selected level. A replay uses the same random seed.
 - **Endless** keeps adding waves and restores one life after every third clear.
 
-Starting in level two, look for **gold suits**. The first hit breaks their armor and turns the suit red. Until then they keep moving and holding their item, even if you hit them with a thrown object. An entire spread counts as one impact against armor. Once the suit turns red you can disarm or stagger them normally.
+Starting in level two, watch for **black suits** with ivory lapels and red armbands. The first hit breaks their armor and turns the suit red. Until then they keep moving and holding their item, even if you hit them with a thrown object. An entire spread counts as one impact against armor. Once the suit turns red you can disarm or stagger them normally.
 
 | Location | What to look for |
 | --- | --- |
@@ -27,7 +27,11 @@ Starting in level two, look for **gold suits**. The first hit breaks their armor
 | Northbank | Teller windows, a central staircase and a wraparound mezzanine |
 | Canal Street | A subway concourse, platform stairs and an overhead footbridge |
 
-[Starting views](docs/locations.webp) · [Pickup locations](docs/pickups.webp) · [Side routes](docs/routes.webp) · [Floorplans and sightlines](docs/sightlines.svg)
+[All six locations in Red Ink](docs/locations.webp) · [Floorplans and sightlines](docs/sightlines.svg) · [The Rooftop art reference](docs/art/rooftop-red-ink.png)
+
+### Earlier builds and motion studies
+
+The following videos and model comparisons show the animation work before Red Ink. [Pickup locations](docs/pickups.webp) and [side routes](docs/routes.webp) also use the earlier palette.
 
 [Compare the old and new character motion](docs/stride.mp4) side by side. The 30 fps clip isolates five movements on a plain stage so you can see foot contact, shoulder rotation and elbow movement. Both characters use the same earlier prop designs.
 
@@ -52,9 +56,9 @@ On your last hit, the camera pulls back to show the stumble and landing. **Enter
 | Dash, jump, crouch | Shift, Space, C |
 | Retry or pause | R to retry, Esc or P to pause |
 
-On a touchscreen, drag the left stick to move and swipe to look. Use the labeled buttons for actions. On desktop, try **E** up close to disarm a figure and **E** again to make an airborne catch. The crimson trails show incoming shots. Black objects with a mint marker can be picked up.
+On a touchscreen, drag the left stick to move and swipe to look. Use the labeled buttons for actions. On desktop, try **E** up close to disarm a figure and **E** again to make an airborne catch. The crimson trails show incoming shots. Black objects with an ivory diamond can be picked up.
 
-Both sides’ shots travel at 7.5 units per world second. At rest they cover 0.525 units per real second. Running brings the world up to 74% speed, or 5.55 units per real second. Aim ahead of moving targets. Entrance effects run on active play time and freeze on pause. Amber arrows brighten as hidden enemies form. If someone blocks a marked spot, the replacement entrance gets a fresh five seconds.
+Both sides’ shots travel at 7.5 units per world second. At rest they cover 0.525 units per real second. Running brings the world up to 74% speed, or 5.55 units per real second. Aim ahead of moving targets. Entrance effects run on active play time and freeze on pause. White arrows brighten as hidden enemies form. If someone blocks a marked spot, the replacement entrance gets a fresh five seconds.
 
 Move within 1.5 units of an airborne item to see **Catch**. Press **E** or tap **Grab** before the item leaves reach. Walls and intact glass block a catch. The returning disc still catches itself if your hands are empty.
 
@@ -79,8 +83,9 @@ After a run, **Watch replay** resimulates the same inputs and random seed with p
 - [Encounter scripts](src/encounters.js) set group timing, entrances and opening routes. Reinforcements in levels two and three wait for both their scheduled time and enough eliminations to keep the combined number of announced and active opponents at five or fewer.
 - [Entrance cues](src/arrival.js) use a rising reveal on the character, clothing and held object, with a heated floor and sparks. [Footwork](src/gait.js) tracks planted feet while the upper body turns. [Tailoring](src/suiting.js), [fabric shading](src/fabric.js) and [portraits](src/portrait.js) distinguish the three roles.
 - [Title](src/title.js), [characters](src/sentinels.js), [hands](src/relics.js), [prop designs](src/collection.js) and [locations](src/levels.js) use procedural geometry. The title tracks the pointer and respects reduced motion. [Audio](src/audio.js) is synthesized with Web Audio.
-- [Three.js r187](https://threejs.org/) uses WebGPU with a WebGL2 fallback. The [TSL pipeline](src/pipeline.js) combines painted surfaces, screen-space bounce light and ray-marched floor reflections. High adds denoised [GT-VBAO](https://github.com/norio/three-gtvbao), sun shafts and FXAA. Screen-space lighting can only sample surfaces in the camera view. Low skips the expensive screen effects.
-- Medium and High enable optional lens effects. Switch them off in Settings for a flat projection. The [framing study](docs/references.md#field-of-view-and-motion) explains the 60° vertical field of view and how the two camera passes line up.
+- [Three.js r187](https://threejs.org/) uses WebGPU with a WebGL2 fallback. The [TSL pipeline](src/pipeline.js) combines the world and foreground in linear light. [The print pass](src/print.js) reads their shared depth contours, separates the red and black inks, and adds paper grain and halftone to the washes. **Print effects** toggles screen tone, grain and edge distortion. The character, scenery and prop artwork remains inked at every setting.
+- [Planar reflections](src/reflection.js) use a second camera mirrored across the ground, so the floor can show moving figures and architecture outside the main view. The depth gap between the floor and the virtual image controls how sharply they meet. Higher quality settings raise reflection resolution. Medium and High add screen-space bounce light and ray-marched gallery reflections, limited to visible surfaces. High adds denoised [GT-VBAO](https://github.com/norio/three-gtvbao) and FXAA.
+- [The live cover](src/title.js) uses a reverse portrait camera for the two large shards. During play, broken panes sample the current image with a different offset on each rotating facet. The [framing study](docs/references.md#field-of-view-and-motion) explains the 60° vertical field of view and how the two camera passes line up.
 - [Surface scan credits](docs/textures.md) explain how the TSL materials use diffuse, roughness and projected normal data. [Arena dimensions](docs/scale.md) list the references for furniture, stairs and props.
 - `npm test` runs the framing, simulation and replay tests. These include an input-driven clear on all three difficulty settings for every location. `npm run build` produces the static site and replaces the contents of `dist/`.
 - [Reference notes](docs/references.md) cover motion, color and level studies. [Project skills](.agents/skills) and [Codex agents](.codex/agents) cover shader development, animation review, gameplay QA and independent playtesting.

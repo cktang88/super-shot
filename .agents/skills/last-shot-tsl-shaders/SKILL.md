@@ -16,8 +16,8 @@ Work from the repository root. Define a visible goal the player can judge, such 
 ## Make the image readable
 
 1. Save a baseline at a fixed camera, viewport, quality and simulation time. Isolate the silhouette, depth or mask by routing it temporarily to the color output.
-2. Build broad value groups before accents. Keep hostile light vermilion and friendly light amber. Check each against cover, at arm's length and at the far side of the arena. Use `fwidth` to soften narrow strokes and fade unresolved detail.
-3. Keep illumination linear through composition. Check display conversion once at output. Trace depth, view normals, AO and denoising in dependency order before changing contact shadows. Inspect the unlit foreground hands separately.
+2. Compare broad value groups with `docs/art/rooftop-red-ink.png`. Keep hostile trails vermilion, outgoing trails ink with ivory edges, and pickups marked with an ivory diamond. Check each against cover, at arm's length and at the far side of the arena. Use `fwidth` to soften narrow strokes and fade unresolved detail.
+3. Keep illumination linear through composition. Apply display conversion with opaque alpha before packing log distance into the fourth channel. Compare first and second frames for reflection alignment at the soles after a resize or a backend change. Trace depth, view normals, AO and denoising in dependency order before changing contact shadows. Inspect the unlit foreground hands separately.
 4. Remove debug outputs. Replay the same shot in motion, reverse the camera pan and resize. Watch for shimmer, light leaking across cover, halos around silhouettes and changes during pause.
 
 ## Verify
