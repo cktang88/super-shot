@@ -140,9 +140,9 @@ class Shape {
   // Cross sections ordered along local +Z.
   // [z, radiusX, radiusY, centerX, centerY]
   shell(paint, rings, outline = 0) {
-    this.loft(paint,corners.length,rings,outline,0,true)
+    this.loft(paint,corners.length,rings,outline,0,corners)
   }
-  loft(paint, sides, rings, outline = 0, angle = PI / sides, bevel = false) {
+  loft(paint, sides, rings, outline = 0, angle = PI / sides, crossSection = null) {
     const vertex = (x, y, z) => new V(x, y, z).applyMatrix4(this.frame)
     const make = extra => {
       let previous
@@ -152,8 +152,8 @@ class Shape {
         const next = []
         const center = vertex(x, y, depth)
         for (let i = 0; i < sides; i++) {
-          if (bevel) {
-            const [u,v] = corners[i]
+          if (crossSection) {
+            const [u,v] = crossSection[i]
             next.push(vertex(x+u*(w+extra),y+v*(h+extra),depth))
             continue
           }
