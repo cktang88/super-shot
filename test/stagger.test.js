@@ -138,6 +138,7 @@ test('the head and shoulders recoil before the knee bend, with a bracing step an
 
 test('the catch prompt switches to the loose item only after contact and stays clear after pickup',()=>{
   const {game,e}=scene()
+  game.look(.15,0)
   game.toss()
   game.update(.24,idle)
   const outgoing=game.drops.find(d=>d.playerThrown)
@@ -145,7 +146,7 @@ test('the catch prompt switches to the loose item only after contact and stays c
   assert.equal(game.target(),undefined)
   game.take()
   assert.equal(game.item.kind,'fists')
-  game.update(.33,idle)
+  game.update(3.93,idle)
   assert.equal(e.kind,'fists')
   const target=game.target()
   assert.equal(target.action,'Catch')

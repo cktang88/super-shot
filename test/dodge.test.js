@@ -70,3 +70,41 @@ test('disarming mid-burst cancels the follow-up shots and glint',()=>{
   assert.equal(e.burst,0)
   assert.equal(shots.length,1)
 })
+
+test('three simultaneous warnings resolve as separate volleys',()=>{
+  const times=[]
+  const g=skipOpening(new Game({
+    bounds:[18,18], start:[0,9], spawns:[[-4,-5],[0,-6],[4,-5]],
+    waves:[[[0,'stream',0],[1,'pulse',0],[2,'lance',0]]],
+    boxes:[],items:[],
+  },1,1,false,(name,d)=>{ if(name==='enemyFire') times.push([d.kind,g.time]) }))
+  for(const e of g.enemies) { e.wait=0; e.charge=.71 }
+  for(let i=0;i<200 && times.length<5;i++) {
+    g.update(1/60,{x:1,z:0})
+    assert.ok(g.enemies.filter(e=>e.lock).length<=1)
+  }
+  assert.deepEqual(times.map(t=>t[0]),['stream','stream','stream','pulse','lance'])
+  assert.ok(times[3][1]-times[2][1]>.3 && times[4][1]-times[3][1]>.3)
+})
+
+test('at full speed the player can react after the flash and avoid all three rounds',()=>{
+  for(const hz of [30,60,120]) for(const side of [-1,1]) {
+    const {g,e,shots}=trial('stream',2,4)
+    const dt=1/hz
+    // Hold against the rear boundary to keep the world at real time.
+    g.pos.z=13.67
+    e.pos.z=9.67
+    g.scale=1
+    const run={x:0,z:-1}
+    for(let i=0;i<2*hz&&!e.lock;i++) g.update(dt,run)
+    assert.ok(e.lock)
+    const clock=g.time
+    for(let i=0;i<Math.ceil(.22*hz);i++) g.update(dt,run)
+    for(let i=0;i<Math.ceil(.24*hz);i++) g.update(dt,{x:side,z:0})
+    for(let i=0;i<hz;i++) g.update(dt,run)
+    assert.equal(shots.length,3)
+    assert.equal(g.life,1)
+    assert.ok(g.time-clock>=1.45)
+    assert.equal(g.scale,1)
+  }
+})

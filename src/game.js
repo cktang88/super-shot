@@ -9,6 +9,11 @@ import { Scenery } from './scenery.js'
 import { loadouts } from './levels.js'
 // Bolts share a single speed in world time, including volleys and reversals.
 export const boltSpeed = 7.5
+// Tune flight in world seconds, including the return trip. A throw takes
+// longer to cross a lane than a bolt. Soften the arc to keep its reach.
+export const throwSpeed = kind => kind==='disc' ? 7.2 : kind==='brick' ? 5.8 : 6.6
+const discTurn = .95
+const discReturn = 7.4
 export const gear = {
   pulse:   { name: 'Pistol', ammo: 5, delay: .29, speed: boltSpeed },
   scatter: { name: 'Shotgun', ammo: 3, delay: .54, speed: boltSpeed },
@@ -179,7 +184,7 @@ export class Game {
     // normal shot. Leave it out if the player has already moved away.
     const start=vec(0,0,this.map.bounds[1]-3.2)
     if (this.pos.distanceTo(start)>.45 || this.slide>.05 || this.waveStart!==this.time) return
-    const target=this.eye.add(vec(-1.37,.64,0))
+    const target=this.eye.add(vec(-3.32,.64,0))
     const {source,axis}=enemyShot(enemy,target)
     if (!this.space.clear(source,target,.04) || this.scenery.obstructs(source,target)) return
     enemy.attack=1
@@ -377,9 +382,11 @@ export class Game {
     const edge=this.scenery.first(eye,offset,.19)
     const fraction=Math.min(this.space.trace(eye,offset,.19),edge ? eye.distanceTo(edge.point)/offset.length() : 1)
     const origin=eye.addScaledVector(offset,clamp(fraction-.015))
-    const speed=item.kind==='disc' ? 21 : item.kind==='brick' ? 16 : 19
+    const speed=throwSpeed(item.kind)
     const d=this.drop(item,origin,dir.multiplyScalar(speed),true)
-    d.vel.y+=item.kind==='disc' ? .68 : 1.08
+    d.vel.y+=item.kind==='disc' ? .19 : .48
+    d.vel.clampLength(0,speed)
+    if(item.kind==='disc') d.launch=origin.clone()
     d.grace=.23-throwTime(item.kind)
     this.beat=.25
     this.emit('throw',d)
@@ -588,7 +595,12 @@ export class Game {
     if (!melee && !e.lock && e.charge>=.72) {
       // Back out of contact range instead of spawning a bolt inside the
       // player's collision volume. Leave a readable final beat to evade.
-      if (distance<1.85) { e.charge=.71; return }
+      // Keep the last flash and volley distinct when several opponents
+      // round a corner together. Earlier shots can still be in flight.
+      if (distance<1.85 || this.enemies.some(other=>other!==e && other.lock)) {
+        e.charge=.71
+        return
+      }
       e.lock=up(this.eye,-.39)
     }
     if (e.charge < 1 && !e.burst) return
@@ -661,20 +673,28 @@ export class Game {
     d.grace = dec(d.grace,realDt)
     d.age += dt
     if (d.ground || d.remove) return
-    d.spin += dt * (d.thrown ? (objectProfiles[d.kind]?.spin ?? 14) : 8)
+    d.spin += dt * (d.thrown ? (objectProfiles[d.kind]?.spin ?? 14)*.46 : 6)
     if (d.thrown && d.kind === 'disc') {
-      if (d.age > .46) {
-        d.vel.copy(this.eye).sub(d.pos).normalize().multiplyScalar(24)
-        if (this.eye.distanceTo(d.pos) < .45 && this.item.kind === 'fists') {
+      if (d.age >= discTurn) {
+        // Retrace the open lane before steering toward a player who
+        // sidestepped around a corner. Never return through a partition.
+        const eye=this.eye
+        const clear=this.space.clear(d.pos,eye,.19)
+        if (clear || d.launch?.distanceToSquared(d.pos)<.08) d.launch=null
+        d.vel.copy(d.launch || eye).sub(d.pos).normalize().multiplyScalar(discReturn)
+        if (clear && eye.distanceTo(d.pos) < .45 && this.item.kind === 'fists') {
           this.item = armed('disc')
           d.remove = true
           this.catches++
           this.emit('catch', d)
           return
         }
-        if (d.age > 1.35) d.thrown = false
+        if (d.age > discTurn + 6) d.thrown = false
       }
-    } else d.vel.y -= dt * (d.thrown ? 8.6 : 10.5)
+    } else if (d.thrown) {
+      d.vel.y-=dt*1.36
+      d.vel.clampLength(0,throwSpeed(d.kind))
+    } else d.vel.y -= dt * 10.5
     const delta = d.vel.clone().multiplyScalar(dt)
     const t = this.space.trace(d.pos,delta,.19)
     if (d.thrown) {
@@ -683,7 +703,7 @@ export class Game {
     }
     d.pos.addScaledVector(delta,clamp(t - .01))
     if (t <= 1) {
-      if (d.thrown && d.kind === 'disc' && d.age < .46) { d.age = .46; return }
+      if (d.thrown && d.kind === 'disc' && d.age < discTurn) { d.age = discTurn; return }
       if (d.thrown) {
         const object=objectProfiles[d.kind] || d.kind==='shard'
         this.emit(object?'objectHit':'wall',{kind:d.kind,pos:d.pos,dir:d.vel.clone().normalize()})

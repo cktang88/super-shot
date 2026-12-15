@@ -32,6 +32,7 @@ for (const kind of Object.keys(objectProfiles)) {
   test(kind+' stays in hand through windup and disarms on impact', () => {
     const { game, events, enemy } = rooftop()
     game.item = { kind, ammo:1 }
+    game.look(.14,0) // Lead the opening sidestep.
     game.attack()
     game.take()
     game.kick()
@@ -43,6 +44,8 @@ for (const kind of Object.keys(objectProfiles)) {
     assert.equal(prop.kind,kind)
     assert.equal(game.item.kind,'fists')
     game.update(.45,idle)
+    assert.ok(prop.thrown)
+    for(let i=0;i<300 && prop.thrown;i++) game.update(1/60,idle)
     assert.equal(enemy.kind,'fists')
     assert.equal(enemy.dead,false)
     assert.ok(events.includes('objectHit'))
@@ -106,9 +109,9 @@ test('replay reproduces the rooftop mug throw, midair catch and kick finish', ()
   tape.apply(g,'look',Math.atan2(ray.x,-ray.z),-Math.asin(ray.y))
   tape.apply(g,'take')
   tape.record(g,.15,idle)
-  tape.apply(g,'look',g.yaw,g.pitch)
+  tape.apply(g,'look',g.yaw+.15,g.pitch)
   tape.record(g,.33,idle)
-  for (const [method,dt] of [['toss',.475],['take',.075],['evade',.225],['kick',.45]]) {
+  for (const [method,dt] of [['toss',3.8],['take',.075],['evade',.225],['kick',.45]]) {
     tape.apply(g,method,...(method==='evade' ? [{x:0,z:1}] : []))
     tape.record(g,dt,idle)
   }

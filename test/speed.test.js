@@ -105,3 +105,27 @@ test('opposing bolts can still cancel in midair', () => {
   assert.equal(game.score,40)
   assert.equal(game.life,game.maxLife)
 })
+
+test('all player throws and the returning disc stay slower than a shot at full speed',()=>{
+  for(const kind of Object.keys(gear).filter(k=>k!=='fists')) {
+    const g=lane()
+    g.item={kind,ammo:1}
+    g.toss()
+    g.release()
+    const d=g.drops.find(d=>d.thrown)
+    const initial=d.pos.clone()
+    let returned=false
+    for(let i=0;i<360&&d.thrown&&!d.remove;i++){
+      const last=d.pos.clone()
+      g.stepDrop(d,dt,dt)
+      if(d.vel.z>0) returned=true
+      assert.ok(d.pos.distanceTo(last)<boltSpeed*dt,kind)
+      if(i===71) assert.ok(d.pos.distanceTo(initial)>2.7,kind)
+    }
+    if(kind==='disc') {
+      assert.ok(returned)
+      assert.equal(g.item.kind,'disc')
+      assert.equal(g.catches,1)
+    }
+  }
+})
