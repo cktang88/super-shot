@@ -50,7 +50,8 @@ function surfaceMaterial(drop) {
   if (drop) {
     const body = mix(vec3(.002,.003,.007), vec3(.024,.041,.061), col.r)
     const edge = vec3(.015,1.53,1.36).mul(rim.mul(.9))
-    mat.colorNode = mix(vec3(.001,.002,.005), mix(body.add(edge), vec3(.024,1.72,1.6), trim), face)
+    const outline = vec3(.004,.29,.31).add(edge.mul(.5))
+    mat.colorNode = mix(outline, mix(body.add(edge), vec3(.024,1.72,1.6), trim), face)
   } else {
     const halfVector = positionViewDirection.add(vec3(-.53,.83,.32)).normalize()
     const gloss = smoothstep(.933,.947,normalView.dot(halfVector))
@@ -476,7 +477,7 @@ function sleeve(m,side) {
   m.band('leather',10,21,44,46,31,0,0,.9)
   m.band('seam',10,9,45,47,2)
   m.band('seam',10,32,45,47,2)
-  m.at(-.19*side,42,21,0,0,0,()=>{
+  m.at(-3*side,42,21,0,0,0,()=>{
     m.band('graphite',4,0,17,3,21,0,0,.6)
     for(let i=0;i<5;i++) m.band('seam',4,8,1.5,.8,1.5,i*6-12,3)
   })
@@ -643,7 +644,7 @@ export function createHands() {
         open = .18
       }
     } else {
-      if (kind === 'pulse') place(r, 1, .249, -.189, -.392, -.046, .285, -.052)
+      if (kind === 'pulse') place(r, 1, .263, -.208, -.392, -.057, .285, -.052)
       else place(r, 1, .256, -.225, -.462, -.074, .202, .031)
       r.position.y += recoil*.019 + charge*.006
       r.position.z += recoil*.036

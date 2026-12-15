@@ -108,6 +108,36 @@ function pavement(group, random) {
       c.fillRect(l-t,top-t,w+t*2,d+t*2)
     }
   }
+  // Paper trails rest flush with the floor. Their printed headings give
+  // the lobby a human scale even when the player is looking straight down.
+  for(const [x,z] of [[-3.5,6.08],[4,8.55],[2,-5.57],[-6.53,-13.5],[10.25,11.6]]) {
+    for(let i=0;i<5;i++) {
+      c.save()
+      c.translate(x+random()*1.53-.77,z+random()*1.35-.7)
+      c.rotate(random()*3.14)
+      c.fillStyle='#23335572'
+      c.fillRect(-.14,-.173,.293,.39)
+      c.fillStyle=i===1?'#506a81':'#ecf4fd'
+      c.fillRect(-.14,-.196,.276,.392)
+      c.fillStyle=i===1?'#e6f3fa':'#48617d'
+      c.fillRect(-.094,-.15,.132,.035)
+      for(let j=0;j<5;j++) c.fillRect(-.094,.05*j-.063,.182-j*.014,.012)
+      c.restore()
+    }
+  }
+  for(const [x,z,w,d,,dir] of map.stairs) {
+    c.save()
+    c.translate(x,z)
+    if(dir==='z') c.rotate(PI)
+    c.translate(0,d*.5+.58)
+    c.fillStyle='#3c556fbc'
+    c.font='bold .51px sans-serif'
+    c.textAlign='center'
+    c.fillText('28',.224,.18)
+    stroke(c,'#3c556fbc',.082,-.47,.23,-.47,-.247)
+    stroke(c,'#3c556fbc',.082,-.68,-.018,-.47,-.247,-.26,-.018)
+    c.restore()
+  }
   const m = new T.Mesh(new T.PlaneGeometry(32,34),new T.MeshBasicMaterial({map:paint(c)}))
   m.rotation.x=-PI/2
   group.add(m)
@@ -376,13 +406,13 @@ function sign(group,x,y,z,yaw,w,h,text,background,foreground,brand=false) {
   c.textBaseline='middle'
   c.textAlign='center'
   c.fillStyle=foreground
-  c.font='bold '+Math.floor(H*(brand?.38:.61))+'px sans-serif'
+  c.font='bold '+Math.floor(H*(brand ? .38 : .61))+'px sans-serif'
   if(brand) {
     c.save()
     c.transform(1,0,-.4,1,0,0)
     for(let i=0;i<3;i++) c.fillRect(139+53*i,H*.28,39,H*.43)
     c.restore()
-    c.fillText(text,588,H*.512,700)
+    c.fillText(text,556,H*.512,668)
   } else c.fillText(text,512,H*.521,921)
   const plaque=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:paint(c)}))
   plaque.position.set(x,y,z)
@@ -481,7 +511,7 @@ function facade(group,b) {
         b.panel(0,y+.046,.099,size,.027,white)
       }
       if(k%2) {
-        const shift=k===1?.46:6.23
+        const shift=k===1 ? .46 : 6.23
         for(const floor of [0,gallery]) b.at(shift,floor,0,0,()=>{
           officeFloor(b,0,(k===3)===(floor===gallery))
           b.box(0,1.073,-.092,11,.08,.022,white)
@@ -566,7 +596,7 @@ function reports(group,random) {
     for(let j=0;j<seeds.length;j++) {
       const [x,z,offset,phase]=seeds[j]
       const a=phase+t*.794
-      const y=4.02+(offset+t*.383)%6.5
+      const y=5.65+1.47*sin(offset+t*.424)
       for(let i=0;i<6;i++) {
         const u=((i>>1)-1)*.146, v=(i%2-.5)*.22
         pos.setXYZ(j*6+i,x+1.2*sin(a)+u*cos(a)-v*sin(a), y+u*sin(a*3)+v*cos(a*3)+Math.abs(u)*.35,
