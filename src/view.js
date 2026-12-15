@@ -5,6 +5,7 @@ import { Breakables } from './breakables.js'
 import { Pipeline } from './pipeline.js'
 import { createSentinel } from './sentinels.js'
 import { createHands, makeRelic } from './relics.js'
+import { Fall, resetCamera, resetDuration } from './fall.js'
 import { contactShadow } from './contact.js'
 import { Arrivals, preview } from './arrival.js'
 import { Brass } from './brass.js'
@@ -205,7 +206,22 @@ export class View {
     this.backend = backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2'
   }
 
+  beginFall(game) {
+    this.fall ??= new Fall(this.scene)
+    this.fall.begin(game,this.camera)
+    this.burst.visible=false
+    this.hands.root.visible=false
+  }
+
+  renderFall(game,seconds,settings) {
+    this.fall.frame(game,this.camera,seconds)
+    this.pipeline.render(this.scene,this.camera,this.quality,this.front,this.lens,settings.optics)
+  }
+
   start(game,settings) {
+    if (this.fall) this.fall.root.visible=false
+    this.hands.root.visible=true
+    this.resetTime=null
     this.effects.clear()
     this.brass.clear()
     this.arrivals.clear()
@@ -349,7 +365,6 @@ export class View {
     const tremor = () => this.shake * Math.sin(this.elapsed*72) * shake
     camera.position.copy(game.eye)
     camera.position.y += Math.sin(this.bob) * stride * .014 * shake
-    if (game.finished === 'lost') camera.position.y -= .18
     camera.rotation.set(game.pitch + this.kick * shake + tremor(),game.yaw + tremor()*.68,
       (this.lean + tremor()) * shake,'YXZ')
     camera.updateMatrixWorld()
@@ -357,6 +372,11 @@ export class View {
     hands.update(dt, { windup, time:this.elapsed, speed, side:input.x, air:clamp(game.vy/7.7,-1,1),
       slide:game.slide, swayX, swayY, launch:this.launch, camera,
       depth:this.launch?.depth ?? focusDistance(game) })
+    if (this.resetTime!==null) {
+      resetCamera(game,camera,this.resetTime)
+      hands.root.visible=this.resetTime>resetDuration*.48
+      hands.root.position.y=-.62*(1-T.MathUtils.smoothstep(this.resetTime,resetDuration*.48,resetDuration))
+    } else hands.root.position.y=0
     this.arrivals.update(game.warnings,dt,camera)
     this.brass.update(world,camera,game.space)
     if (this.launch && this.hands.item.name===this.launch.kind) this.brass.release(this.hands.item,camera)

@@ -17,6 +17,8 @@ const inks = [
   [0x390b23,0x89122c,0xe02b34], // oxblood
   [0x693332,0xeaa752,0xffefb9], // brass
   [0x770923,0xfe2027,0xff6746], // piping
+  [0x050b19,0x182735,0x43566a], // midnight
+  [0x575664,0xcbd7d8,0xffffeb], // lining
 ]
 export function paintSwatches(geometry, ids, gilded) {
   // One palette lookup per vertex at build time. Use four channels for

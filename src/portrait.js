@@ -144,7 +144,7 @@ function haircut({pt,ribbon,tri,broad,lean}) {
   // follows the back of the skull closely enough to clear a raised collar.
   const edge=[[0,59,97],[18,64,96],[35,68,90],[49,62,85],[61,51,74],
     [68,34,62],[74,18,43],[78,16,20],[80,20,-4],[78,15,-22],
-    [72,-12,-42],[61,-37,-57],[43,-53,-69],[23,-63,-78],[0,-65,-82]]
+    [74,-12,-46],[64,-37,-62],[46,-53,-76],[25,-63,-83],[0,-65,-85]]
   const wrap=[...edge,...edge.slice(1,-1).reverse().map(([x,y,z])=>[-x,y,z])]
   const rowAt=(rise,radial)=>wrap.map(([x,y,z])=>pt(x*radial,y+rise,z*radial))
   let prev=rowAt(-7,.79)

@@ -44,7 +44,9 @@ function sculpt(kind) {
       joint.push(pivot)
       pos.push(x/1000,y/1000,z/1000)
       flow.push(finger ? -finger : t)
-      codes.push(value<1.5 ? 0 : Math.round(value))
+      const code=value<1.5 ? 0 : Math.round(value)
+      // The player wears midnight blue with a pale silk lining.
+      codes.push(kind==='player' ? ({0:9,6:3,8:10}[code] ?? code) : code)
       // Broad contact shadows at the armholes and inside the cuffs keep
       // the two overlapping red sleeves legible from across the floor.
       let shade=1
@@ -304,7 +306,7 @@ export function createSentinel(kind = 'ranger') {
   const controls = [HIP,CHEST,FACE,HAND,HAND+SIDE,BOOT,BOOT+SIDE]
   function animate({
     id = 0, time = 0, phase = 0, speed = 0, charge = 0, attack = 0,
-    stun = 0, armed = true, armored = false, aim = 0, death = 0, strafe = 0, melee = fast || heavy, pose,
+    stun = 0, armed = true, armored = false, aim = 0, death = 0, strafe = 0, melee = fast || heavy, pose, collapse,
     kind: item = 'pulse', gait, reel, pickup, pos, dead = death>0, firingPose,
   } = {}) {
     if (gait) {
@@ -433,6 +435,7 @@ export function createSentinel(kind = 'ranger') {
         pole.set(side*(.26+.18*bendFocus)+bendStrafe*.54,0,1)
       }
       if (!reel || dead) react(BOOT+j)
+      collapse?.leg(boot,pole,i)
       solve(thigh,shin,boot,pole,true)
       feet[i].position.set(0,-.099,.064).applyQuaternion(boot.quaternion).add(boot.position)
       feet[i].quaternion.copy(boot.quaternion)
@@ -568,6 +571,7 @@ export function createSentinel(kind = 'ranger') {
         .117*bendFocus+.385*reachUp+.12*dip
       pole.set(side*out,-max(.21,offset.z),min(-.06,offset.y))
       pole.applyQuaternion(torso.quaternion)
+      collapse?.arm(pole,i)
       solve(arm,wrist,hand,pole,false)
       // The sleeve head follows the shoulder but not the axial twist of
       // the arm, preventing it from rolling over during the support gesture.
@@ -577,12 +581,13 @@ export function createSentinel(kind = 'ranger') {
       const sleeveRoll = reaction ? torso.rotation.z : roll
       cap.rotation.set(-.82 * offset.z, .64 * torso.rotation.y, sleeveRoll * .47 + 1.5 * offset.x, 'YXZ')
     }
+    if (collapse) for(let i=0;i<2;i++) joints[CAP+i].quaternion.copy(torso.quaternion)
     for (const j of joints) j.updateMatrix()
     motion.value.set(time + id * .36, move, strafe, focus)
     if(reaction) motion.value.lerp(reaction.motion,1-blend)
     const openHand = pickup && !pickup.held ? .6*scoop : blend*(dead ? 1 : ramp(stun*1.86))
     impact.value.set(max(stun ** 12 * .62, death ? .31 + .52 * death : 0),
-      death, openHand, armored ? 1 : 0)
+      death, collapse?.open ?? openHand, armored ? 1 : 0)
   }
   animate()
   const pair = index => [joints[index],joints[index+SIDE]]

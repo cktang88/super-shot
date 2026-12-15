@@ -278,14 +278,17 @@ export class Game {
     return scatter
   }
 
-  hurt(origin) {
+  hurt(origin,contact=up(this.pos,1.18)) {
     if (this.invuln || this.dash || this.finished) return
     this.invuln = 1.12
     this.combo = 0
     this.focus = .23
     this.life--
     this.emit('hurt', { pos: origin })
-    if (!this.life) this.finished = 'lost'
+    if (!this.life) {
+      this.impact={source:origin.clone(),point:contact.clone()}
+      this.finished='lost'
+    }
   }
 
   // A gold suit absorbs one impact without interrupting the actor's
@@ -654,7 +657,7 @@ export class Game {
     if (b.hostile) {
       const dist = horizontal(b.pos.clone().sub(this.pos)), height = b.pos.y - this.pos.y
       if (dist < .325 && height > .02 && height < 1.82 - .75 * this.slide) {
-        this.hurt(b.source)
+        this.hurt(b.source,b.pos)
         b.remove = true
       } else if (!b.near && dist < .85 && height > 0 && height < 2.1) {
         b.near = true

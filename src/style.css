@@ -213,3 +213,8 @@ body[data-panel=loading] #panel{background:none;box-shadow:none;border:none;text
 #replay span:before{content:"";display:inline-block;margin-right:.6em;background:var(--fire);width:.62em;height:.62em;border-radius:50%}
 #replay button{pointer-events:auto;background:#071520c9;color:var(--ivory);padding:.45em .94em}
 body[data-mode=replay] #replay{display:flex}
+/* The bars close over the last overhead frame and open on the new start. */
+body:is([data-mode=falling],[data-mode=resetting])::after{content:"";position:fixed;inset:0;pointer-events:none;border-block:5.5vmin solid #06121b;animation:matte-in .48s both}
+body[data-mode=resetting]::after{animation:matte-out .64s both}
+@keyframes matte-in{from{border-width:0;background:#ffe5c3c4}65%{background:transparent}to{border-width:5.5vmin}}
+@keyframes matte-out{from{border-width:18vmin;background:#fff4d6b8}to{border-width:0;background:transparent}}

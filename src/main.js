@@ -21,6 +21,7 @@ import { Take } from './replay.js'
 import { objectProfiles } from './objects.js'
 import { gear, dashCooldown } from './game.js'
 import { arenas, loadouts, campaign } from './levels.js'
+import { fallDuration,resetDuration } from './fall.js'
 import { View } from './view.js'
 import { clamp } from './space.js'
 
@@ -46,7 +47,8 @@ const save = () => {
 }
 save()
 let mode = 'menu', screen = '', level = 0, stage = 0, endless = false, shuffle = false
-let tape, playback, endHold=0
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+let tape, playback, endHold=0,cutTime=0
 let game,title,last = 0, focus = -1, locked = false
 let messageEnd = 0, noticeEnd = 0, damage = 0, hit = 0
 const keys = new Set()
@@ -206,7 +208,7 @@ function act(id,el) {
       break
     case 'level': level = +el.dataset.level; start(); break
     case 'play': level=stage=0; endless=shuffle=false; start(); break
-    case 'retry': start(); break
+    case 'retry': start(mode==='lost'); break
     case 'next':
       if (hasNextStage()) stage++
       else {
@@ -302,12 +304,22 @@ window.addEventListener('pointermove',e=>{
   title.targetY = e.clientY/innerHeight*2-1
 })
 
-function start() {
+function enterPlay() {
+  mode='play'
+  view.resetTime=null
+  updateHud(0)
+  show('')
+  last=performance.now()
+  canvas.focus({preventScroll:true})
+  if (document.hidden) pause()
+}
+function start(retry=false) {
   if (mode==='loading') return
   resetInput()
   lock()
+  const reset=retry && !reduced.matches
   mode = 'loading'
-  show('loading')
+  show(reset?'':'loading')
   damage=hit=messageEnd=noticeEnd=0
   audio.play('start')
   requestAnimationFrame(()=>requestAnimationFrame(async()=>{
@@ -316,6 +328,7 @@ function start() {
       tape = new Take(level,settings.difficulty,endless,shuffle,stage)
       game = tape.create(event)
       view.start(game,settings)
+      if (reset) view.resetTime=0
       tape.apply(game,'viewport',view.camera.aspect)
       view.render(game,.47,0,input,settings)
       // The first render can block while the browser builds its shader
@@ -323,12 +336,11 @@ function start() {
       // of that time is charged to the opening entrance countdown.
       await new Promise(requestAnimationFrame)
       $('#place').textContent = arenas[level]+'  /  '+stageLabel()
-      mode = 'play'
-      updateHud(0)
-      show('')
-      last = performance.now()
-      canvas.focus({preventScroll:true})
-      if (document.hidden) pause()
+      if (reset) {
+        mode='resetting'
+        show('')
+        last=performance.now()
+      } else enterPlay()
     } catch(err) {
       console.error(err)
       mode='menu'
@@ -350,7 +362,12 @@ function finish() {
   save()
   release()
   audio.play(mode==='won'?'win':'lose')
-  show(mode)
+  if (mode==='lost' && !reduced.matches) {
+    view.beginFall(game)
+    mode='falling'
+    cutTime=0
+    show('')
+  } else show(mode)
 }
 
 function change(el,str) {
@@ -489,6 +506,17 @@ function menuKey(e) {
   }
 }
 window.addEventListener('keydown',e=>{
+  if (mode==='falling' || mode==='lost') {
+    if (e.code==='KeyR' && !e.repeat) return start(true)
+    if (mode==='falling') {
+      if (!e.repeat && ['Enter','Space','Escape'].includes(e.code)) {
+        mode='lost'
+        show(mode)
+      }
+      return
+    }
+  }
+  if (mode==='resetting' || mode==='loading') return
   if (mode==='replay') { if(['Escape','Space','Enter'].includes(e.code)) returnToResults();return }
   if (mode!=='play') { if(!e.repeat) menuKey(e);return }
   if(e.altKey || e.ctrlKey || e.metaKey) return
@@ -507,7 +535,7 @@ window.addEventListener('blur',pause)
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) pause() })
 window.addEventListener('resize',()=>{
   if (mode==='menu') title?.resize()
-  else if (mode==='play' || mode==='replay' || mode==='pause') {
+  else if (['play','replay','pause','resetting','falling'].includes(mode)) {
     view.resize(settings)
     if (mode!=='replay') tape.apply(game,'viewport',view.camera.aspect)
   }
@@ -573,12 +601,33 @@ function frame(now) {
   }
   audio.update(mode==='replay'?'play':mode,mode==='replay'?1:game?.scale||0)
   if (mode==='replay') {
-    const clip = playback.advance(dt)
-    view.render(playback.game,dt,clip.world,clip.input,settings)
-    if (clip.complete) endHold+=dt
-    if (endHold>.65) returnToResults()
-  }
-  if (mode==='play') {
+    const g=playback.game
+    if (!endHold) {
+      const clip=playback.advance(dt)
+      view.render(g,dt,clip.world,clip.input,settings)
+      if (clip.complete) {
+        endHold=dt
+        if (g.finished==='lost' && !reduced.matches) view.beginFall(g)
+      }
+    } else {
+      endHold+=dt
+      const fall=g.finished==='lost' && !reduced.matches
+      if (fall) view.renderFall(g,endHold,settings)
+      if (endHold>(fall ? fallDuration : .65)) returnToResults()
+    }
+  } else if (mode==='falling') {
+    cutTime+=dt
+    view.renderFall(game,cutTime,settings)
+    if (cutTime>=1.15 && cutTime-dt<1.15) audio.play('land')
+    if (cutTime>=fallDuration) {
+      mode='lost'
+      show(mode)
+    }
+  } else if (mode==='resetting') {
+    view.resetTime=Math.min(resetDuration,view.resetTime+dt)
+    view.render(game,dt,0,input,settings)
+    if (view.resetTime>=resetDuration) enterPlay()
+  } else if (mode==='play') {
     input.x=axis('KeyD','KeyA')+dragX
     input.z=axis('KeyW','KeyS')+dragZ
     input.crouch=keys.has('KeyC')
