@@ -117,3 +117,22 @@ The reference set consists of six 120 Hz Acclaim trials. The viewer links on CMU
 The analysis converted each skeleton and its joint rotations to world coordinates, aligned the direction of travel and removed forward movement. The walk samples span frames 142–275, 62–193 and 62–211 respectively, counting from zero. The faster samples span 48–140, 34–123 and 25–116. The last two begin with the other leg forward, so their cycles were shifted by half a stride. The left and mirrored right sides were averaged to reduce individual asymmetry.
 
 [Stride](../src/stride.js) interpolates 16 samples per cycle. The recordings supply the rise and fall of the hips, opposing pelvis and shoulder turns, and the timing of elbow, wrist and ankle motion. [Gait](../src/gait.js) sets the length and duration of each step from actual game movement. Planted feet remain fixed in world space, including on stairs. A moving hand follows a blend of the captured swing and a pose authored for its carried object. Turns, sidesteps, grips, reactions and pickups use the game rig.
+
+### Stumble and landing
+
+![Side views of the three motion studies sampled at 120 Hz](fall-study.png)
+
+The [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) provided the motion studies. The frames above are indexed from zero. [104_13](http://mocap.cs.cmu.edu/subjects/104/104_13.amc) shows a stumble in which the torso tips forward while the pelvis stays nearly level for the first 0.4 seconds. In [90_18](http://mocap.cs.cmu.edu/subjects/90/90_18.amc), the pelvis descends most rapidly between 0.3 and 0.5 seconds. The shoulders continue turning after contact. In [90_16](http://mocap.cs.cmu.edu/subjects/90/90_16.amc), one hand reaches the floor before the other.
+
+[The game animation](../src/fall.js) uses those timings to drive the hips and upper body. The rig solves for the elbows and knees from separate hand and foot targets. The final contact point changes which foot steps out and how early the knees fold. The direction of travel and nearby walls determine which way the character turns and lands. The sequence runs at 79% of the studied speed, independently of the play clock.
+
+### Prop silhouette review
+
+[Before and after](profiles.jpg) shows the original models on the left and the sculpted revisions on the right. Each view fits the silhouette to the same width. We measured the width and height of the silhouette in a side projection, using the [game art gallery](https://valorant-api.com/v1/weapons) for visual comparison. These ratios describe screen space. Hand contacts and animation pivots stay consistent across first-person and world views.
+
+| In-game prop | Earlier width ÷ height | Revised width ÷ height |
+| --- | ---: | ---: |
+| Pistol | 1.40 | 1.63 |
+| SMG | 1.87 | 2.55 |
+| Shotgun | 4.09 | 5.25 |
+| Rifle | 3.50 | 4.67 |
