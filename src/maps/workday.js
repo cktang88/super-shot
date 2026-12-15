@@ -70,7 +70,7 @@ export function paperTrail(c,bank) {
 }
 
 // Set the ceiling art slightly in motion about its hanging rail. These are
-// original screenprints on canvas, with the reverse in unprinted linen.
+// original double-sided prints visible from the lobby and upper walkways.
 export function print(parent,b,x,top,z,w,h,yaw,ceiling,bank) {
   const c=paper(384,768), rand=randomGenerator(x<0?452:32)
   const warm=x<0
@@ -131,13 +131,15 @@ export function print(parent,b,x,top,z,w,h,yaw,ceiling,bank) {
   parent.add(mount)
   const geometry=new T.PlaneGeometry(w,h).translate(0,-h/2,0)
   const art=new T.Mesh(geometry,new T.MeshBasicMaterial({map:paint(c)}))
-  const linen=new T.Mesh(geometry,new T.MeshBasicMaterial({color:'#b4b8b1',side:T.BackSide}))
-  mount.add(art,linen)
+  // Rotate the second print so its lettering reads from the mezzanine.
+  const reverse=art.clone()
+  reverse.rotation.y=PI
+  mount.add(art,reverse)
   b.at(x,top,z,yaw,()=>{
     b.box(0,.013,0,w+.12,.061,.056,ink)
     for(const s of [-1,1]) b.box(s*w*.4,(ceiling-top)/2,0,.016,ceiling-top,.016,ink)
   })
-  return time=>{ art.rotation.x=linen.rotation.x=.036*sin(time*1.37+x)+.011*sin(time*2.33) }
+  return time=>{ art.rotation.x=reverse.rotation.x=.036*sin(time*1.37+x)+.011*sin(time*2.33) }
 }
 
 export function supplyTray(b,x,y,z,yaw) {

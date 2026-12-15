@@ -422,8 +422,8 @@ function concourse(b,panels,ctx) {
     })
   }
   // Directional fascia over the new breakable window.
-  b.box(-.125,3.115,1.383,4.14,.367,.137,iron)
-  panels.quad(-.125,3.115,1.46,3.12,.343,0,10)
+  b.box(-.125,3.115,1.43,4.14,.407,.194,iron)
+  panels.quad(-.125,3.115,1.536,2.53,.387,0,10)
 }
 
 // Wayfinding, printed route bulletins and illuminated arrival times share one atlas.
