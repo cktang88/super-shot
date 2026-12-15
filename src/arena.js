@@ -2,6 +2,37 @@ import { deckWear, exterior } from './exteriors.js'
 import * as THREE from 'three/webgpu'
 import { materialColor, normalView, positionViewDirection, positionWorld, texture, uv } from 'three/tsl'
 
+// Screens meet existing cover. Each footprint also drives the deck
+// shadows, the movement graph, and the visible trim on both faces.
+const terraces = [
+  // A windbreak turns the east entrance around the condenser.
+  [2.81, 5.46, 3.38, .46, 2.16], [4.78, 5.69, .56, 1.82, 2.16],
+  // Split the rear court into a service walk and a planting terrace.
+  [-5.6, -6.66, .86, 2.48, 2.31], [-7.55, -8.8, 2.1, .84, 2.31],
+  [-6.96, 4, .62, 5.2, 2.16],
+]
+const stationWalls = [
+  // Ticket machines grouped under the entrance canopy. Room on
+  // either end of the glass for a passenger to change platforms.
+  [-2.88, 6.3, 3.86, 1.7, 2.57],
+  [5.81, -2.59, .48, 4.18, 2.24], [7.2, -2.59, 2.3, .46, 2.24],
+  // Shuttered newsstand divides the island platform lengthwise.
+  [.34, -7.23, 3.98, 2.32, 2.81],
+  [-4.07, -12.25, .46, 3.1, 2.24],
+  [4.64, 10.4, .48, 3.1, 2.24],
+]
+const formwork = [
+  // Staggered pours leave a dogleg through the unfinished core.
+  [2.73, 4.24, 2.04, .46, 2.36], [3.52, 1.98, .46, 4.06, 2.36],
+  [-1.48, -4.08, 4.64, .46, 2.67], [-3.57, -3.575, .46, .55, 2.67],
+  // Walk around the west service bay or break through the glazing.
+  [-5.85, -.43, 3.7, .52, 2.67],
+  [-4.11, -1.395, .62, 1.41, 2.67],
+  [8.14, -3.46, .5, 3.32, 2.36], [6.73, -4.87, 2.32, .5, 2.36],
+  [-8.69, -8.34, 3.58, .46, 2.36],
+]
+const screens = new Set([...terraces, ...stationWalls, ...formwork])
+
 // World coordinates in metres. Cover dimensions are measured at the base.
 export const maps = [
   {
@@ -11,6 +42,7 @@ export const maps = [
       [-7.5, 0.4, 2, 2, 4.6], [7.5, 0.4, 2, 2, 4.6],
       [-3.6, -2.2, 2.5, 1.6, 1.05], [3.7, -2.2, 2.5, 1.6, 1.05],
       [-5.6, -8.8, 1.8, 1.8, 3.9], [6.5, -8.6, 2.4, 1.4, 1.05],
+      [-.82, -2.2, 3.06, 1.6, 2.14], ...terraces,
     ],
     props: [
       [-4.95,1.75,.08,3.3,2.52,'glass'],[4.95,1.75,.08,3.3,2.52,'glass'],
@@ -33,6 +65,7 @@ export const maps = [
       [-6, 1.1, 1.5, 3.2, 1.05], [6, 1.1, 1.5, 3.2, 1.05],
       [-2.4, -3, 1.4, 1.4, 3.4], [2.4, -3, 1.4, 1.4, 3.4],
       [5.8, -9.8, 3, 1.8, 1.05], [-5.8, -9.8, 3, 1.8, 1.05],
+      ...stationWalls,
     ],
     props: [
       [-3.3,4,3.6,.08,2.5,'glass'],[3.3,4,3.6,.08,2.5,'glass'],
@@ -56,6 +89,7 @@ export const maps = [
       [-9, -0.5, 2.6, 2.6, 5.2], [9, -0.5, 2.6, 2.6, 5.2],
       [2.8, -2.7, 2, 1.2, 1.05], [-2.8, -2.7, 2, 1.2, 1.05],
       [5.9, -8.2, 2, 2, 3.6], [-5.9, -8.2, 2, 2, 3.6],
+      ...formwork,
     ],
     props: [
       [-7,3.5,2.6,.08,2.55,'glass'],[7,3.5,2.6,.08,2.55,'glass'],
@@ -704,9 +738,81 @@ function cooler(b,w,d,h,tall) {
   }
 }
 
+// Station kiosks, louvred garden screens and temporary timber shuttering
+// are deep enough to take cover behind. Build in the architecture batch.
+function screen(b,[x,z,w,d,h],index,parent) {
+  const long=Math.max(w,d), depth=Math.min(w,d), yaw=w>d ? 0 : PI/2
+  const green='#426c6c', timber='#be9d80'
+  const frame=[steel,green,'#827365'][index]
+  const kiosk=index===1 && depth>1
+  b.at(x,0,z,yaw,()=>{
+    b.box(0,h/2,0,long-.022,h-.04,depth-.066,[ink,'#85969f','#c6b497'][index],.016)
+    b.box(0,.076,0,long,.152,depth,frame,.014)
+    b.box(0,h-.044,0,long,.088,depth,frame,.012)
+    b.box(0,h-.012,0,long,.024,depth,ice,.009)
+    for(const s of [-1,1]) b.box(s*(long*.5-.045),h*.5,0,.09,h-.091,depth,frame)
+    for(const side of [0,PI]) b.at(0,0,0,side,()=>{
+      const face=depth*.5, width=long-.18
+      if(index===0) {
+        // Cedar slats over an opaque acoustic barrier.
+        const count=Math.ceil(width/.125), step=width/count
+        for(let i=0;i<count;i++) {
+          const u=(i+.5)*step-width*.5
+          b.box(u,h*.5,face-.018,step-.011,h-.22,.031,i%3 ? '#ad9078' : timber,.007)
+        }
+        for(const v of [.38,h-.25]) b.panel(0,v,face,width,.057,steel)
+      } else if(kiosk) {
+        b.panel(0,h-.325,face-.02,width,.474,ink)
+        b.panel(0,h-.56,face-.017,width,.051,orange)
+        if(z<0) {
+          louvres(b,0,1.452,face-.016,width-.23,1.27,17)
+          b.box(0,.779,face-.015,width-.08,.103,.058,green)
+          for(let j=-7;j<=7;j++) b.panel(j*.235,.46,face-.021,.015,.57,steel)
+        } else {
+          // Three ticket dispensers, staggered blue screens and receipt slots.
+          for(let j=-1;j<=1;j++){
+            const u=j*1.16
+            b.box(u,1.032,face-.024,1.088,1.821,.035,'#587a8c',.015)
+            b.panel(u,1.386,face-.005,.959,.936,ink)
+            b.panel(u-.119,1.46,face,.551,.481,j ? '#87adbc' : '#7a92a6')
+            b.panel(u-.119,1.601,face+.003,.455,.096,ice)
+            for(let k=0;k<3;k++) b.panel(u-.113,1.28+k*.066,face+.003,.42,.031,steel)
+            b.panel(u+.302,1.45,face,.179,.068,orange)
+            b.panel(u,.641,face,.741,.175,ink)
+            b.panel(u,.575,face+.004,.741,.041,silver)
+          }
+        }
+        if(parent) label(parent,b,z<0?'NEWS':'Tickets',0,h-.327,face,1.27,.329,yaw+side,true)
+      } else if(index===1) {
+        b.panel(0,1.64,face-.019,width,.32,green)
+        b.panel(0,1.44,face-.016,width,.034,ice)
+        for(let u=-width*.5+.23;u<width*.5;u+=.23) b.panel(u,h/2,face-.012,.015,h-.22,steel)
+        b.box(0,.27,face-.019,width,.116,.046,green)
+      } else {
+        const count=Math.ceil(width/1.27)
+        for(let j=0;j<count;j++) {
+          const u=(j+.5)*width/count-width*.5
+          const offset=(j%2 ? -1 : 1)*width/count*.43
+          b.bar(u-offset,.27,u+offset,h-.23,face-.011,.079,.024,timber)
+          b.panel(u-width/count*.5,h*.5,face-.017,.028,h-.19,frame)
+        }
+        for(const v of [.24,1.15,h-.21]) {
+          b.box(0,v,face-.013,width,.105,.037,steel)
+          for(let j=0;j<count;j++) b.panel((j+.5)*width/count-width*.5,v,face+.01,.102,.134,orange)
+        }
+      }
+    })
+  })
+}
+
 function cover(b,map,pal,index,parent) {
   let id=0
-  for (const [x,z,w,d,h] of map.boxes) {
+  for (const box of map.boxes) {
+    if (screens.has(box)) {
+      screen(b,box,index,parent)
+      continue
+    }
+    const [x,z,w,d,h] = box
     b.at(x,0,z,0,()=>{
       const tall=h>1.5
       if (index===0 || (index===1 && !tall)) {
