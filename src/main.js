@@ -292,6 +292,7 @@ function start() {
       tape = new Take(level,settings.difficulty,endless,shuffle)
       game = tape.create(event)
       view.start(game,settings)
+      tape.apply(game,'viewport',view.camera.aspect)
       view.render(game,.47,0,input,settings)
       $('#place').textContent = arenas[level]
       mode = 'play'
@@ -357,7 +358,7 @@ function updateHud(dt,target) {
     el.y += target.action==='Disarm' ? .81 : target.action==='Take' ? .87 : .43
     el.project(view.camera)
     const visible = el.z<1 && el.z>-1
-    prompt.style.left = (visible ? clamp(el.x*.5+.5,.15,.85)*100 : 50)+'%'
+    prompt.style.left = `clamp(78px, ${visible ? clamp(el.x*.5+.5,.15,.85)*100 : 50}%, calc(100% - 78px))`
     prompt.style.top = (visible ? clamp(.5-el.y*.5,.18,.83)*100 : 67)+'%'
     const label = target.action+'  '+gear[target.obj.kind].name
     const node = `<kbd>${touch?'Grab':'E'}</kbd> ${label}`
@@ -435,7 +436,13 @@ window.addEventListener('keyup',e=>{
   if (e.code==='Enter') input.fire=false
 })
 window.addEventListener('blur',()=>{ if(mode==='play') pause() })
-window.addEventListener('resize',()=>{ if(mode==='menu') title?.resize();else if(mode==='play' || mode==='replay') view.resize(settings) })
+window.addEventListener('resize',()=>{
+  if (mode==='menu') title?.resize()
+  else if (mode==='play' || mode==='replay' || mode==='pause') {
+    view.resize(settings)
+    if (mode!=='replay') tape.apply(game,'viewport',view.camera.aspect)
+  }
+})
 document.addEventListener('pointerlockchange',()=>{
   const had = locked
   locked = document.pointerLockElement === canvas

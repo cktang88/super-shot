@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import { normalView, mix, smoothstep, vec3 } from 'three/tsl'
 import { Masonry, randomGenerator } from './arena.js'
 import { createSentinel } from './sentinels.js'
+import { lineUp, tips } from './shot.js'
 import { makeRelic } from './relics.js'
 import { boltSprite, tickBolts } from './bolt.js'
 
@@ -125,12 +126,18 @@ function freezeFrame(scene,flash) {
   return (camera,t)=>{
     const portrait=camera.aspect<=1
     trail.visible=wake.visible=bullet.visible=!portrait
+    const prop=flash.parent
+    prop.quaternion.identity()
     if (portrait) return
     flash.getWorldPosition(start)
     const p=bullet.position.copy(start).project(camera)
     p.x=Math.max(camera.aspect < 1.5 ? -.159 : -.275,p.x-.303-.028*sin(t*.73))
     p.y-=.302+.028*sin(t*.73)
     p.unproject(camera).lerp(camera.position,.408)
+    // Turn the prop about the hand, then measure from its new tip.
+    lineUp(prop.position,prop.quaternion,flash.position.clone().multiply(prop.scale).toArray(),
+      prop.parent.worldToLocal(dir.copy(p)))
+    flash.getWorldPosition(start)
     dir.subVectors(p,start)
     trail.scale.y=wake.scale.y=dir.length()-.018
     bullet.quaternion.setFromUnitVectors(axis,dir.normalize())
@@ -154,7 +161,7 @@ export class Title {
     const prop=makeRelic('pulse')
     prop.scale.setScalar(1.18)
     const flash=boltSprite(true)
-    flash.position.set(0,.078,-.232)
+    flash.position.fromArray(tips.pulse)
     flash.scale.setScalar(.155)
     prop.add(flash)
     this.lead.socket.add(prop)

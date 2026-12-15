@@ -8,6 +8,7 @@ import { createHands, makeRelic } from './relics.js'
 import { Effects } from './fx.js'
 import { boltSprite, tickBolts } from './bolt.js'
 import { gear } from './game.js'
+import { focusDistance, enemyPose, tips } from './shot.js'
 import { vec, up, clamp } from './space.js'
 
 // Use one vertical FOV for both passes. Wider canvases reveal more of the
@@ -124,13 +125,13 @@ function makeBolt(b) {
     }
     root.position.copy(b.pos)
     root.quaternion.setFromUnitVectors(vertical,b.dir)
-    const len = Math.min(hostile ? 3.4 : 2.25,b.speed * b.age) + .001
-    const r = b.kind === 'lance' ? .057 : hostile ? .045 : .026
+    const len = Math.min(hostile ? 3.4 : 2.25,b.pos.distanceTo(b.source)) + .001
+    const r = hostile ? (b.kind === 'lance' ? .057 : .045) : .012
     center.scale.set(r*1.43,r*2.84,r*1.43)
     center.position.y = r * 2.66
     body.scale.set(r*2.25,r*4,r*2.25)
     body.position.y = -r
-    sprite.scale.setScalar(hostile ? .82 : .52)
+    sprite.scale.setScalar(hostile ? .82 : .21)
     sprite.position.y = r*4.8
     trail.scale.set(r,len,r)
     glow.scale.set(r*2.65,len,r*2.65)
@@ -152,10 +153,12 @@ function actor(e) {
     if (!e.dead) group.rotation.y = Math.atan2(heading.x,heading.z)
     const armed = e.kind !== 'fists'
     item.visible = armed
-    sentinel.animate({ ...e, time, armed, melee: !!gear[e.kind].range })
+    const melee = !!gear[e.kind].range
+    const firingPose = melee ? null : enemyPose(e.kind, up(g.eye,-.39).sub(e.pos))
+    sentinel.animate({ ...e, time, armed, melee, firingPose })
     const focus = Math.max(e.charge, e.attack * .87) * (1 - e.stun)
     light.visible = focus > .16 && !e.dead && !gear[e.kind].range
-    light.position.set(0,.08,-.23)
+    if (light.visible) light.position.fromArray(tips[e.kind])
     light.scale.setScalar(focus * 1.12)
     shade.scale.set(1.66 * (1-e.death),1.08 * (1-e.death),1)
   }}
@@ -172,7 +175,7 @@ export class View {
     this.hands = createHands()
     this.lens.add(this.hands.root)
     this.burst = boltSprite(false)
-    this.hands.tip.add(this.burst)
+    this.scene.add(this.burst)
     this.effects = new Effects(this.scene)
     this.props = new Breakables(this.scene,this.effects)
     this.figures = new Map()
@@ -203,6 +206,8 @@ export class View {
       this.arena = buildArena(this.scene,game.index)
     }
     this.elapsed = this.kick = this.lean = this.flash = this.shake = this.bob = 0
+    this.launch = null
+    this.impulse = 0
     this.hands.equip(game.item.kind)
     this.resize(settings)
   }
@@ -226,9 +231,11 @@ export class View {
     this.hands.play(name === 'disarm' ? 'punch' : name)
     switch (name) {
       case 'fire':
-        this.flash = .073
-        this.kick = data.kind === 'stream' ? .013 : data.kind === 'scatter' ? .059 : .031
-        this.shake = this.kick * .25
+        this.launch = { ...data.shot, depth:data.depth }
+        this.burst.position.copy(data.shot.source)
+        this.flash = .045
+        this.impulse = data.kind === 'stream' ? .013 : data.kind === 'scatter' ? .059 : .031
+        this.shake = this.impulse * .25
         break
       case 'break': this.props.break(data.index,data.pos,data.dir); break
       case 'dash': fx.dash(data.pos,data.dir); this.lean += .052; break
@@ -283,10 +290,14 @@ export class View {
       (this.lean + tremor()) * shake,'YXZ')
     camera.updateMatrixWorld()
     hands.update(dt, { time:this.elapsed, speed, side:input.x, air:clamp(game.vy/7.7,-1,1),
-      slide:game.slide, swayX:input.dx, swayY:input.dy, charge:game.cool })
+      slide:game.slide, swayX:input.dx, swayY:input.dy, launch:this.launch, camera,
+      depth:this.launch?.depth ?? focusDistance(game) })
+    this.launch = null
     this.burst.visible = this.flash > 0
-    this.burst.scale.setScalar(.245 * this.flash / .073)
-    this.kick *= Math.exp(-dt * 15)
+    this.burst.scale.setScalar(.128 * this.flash / .045)
+    // Let the camera follow the hand over the next few frames.
+    this.kick = this.kick*Math.exp(-dt*15) + this.impulse*(1-Math.exp(-dt*42))
+    this.impulse *= Math.exp(-dt*42)
     this.shake *= Math.exp(-dt * 21)
     this.flash = Math.max(0,this.flash - dt)
     const breaking = game.enemies.some(e => e.dead)

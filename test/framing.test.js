@@ -1,0 +1,101 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { PerspectiveCamera, Vector2 } from 'three/webgpu'
+import { Game } from '../src/game.js'
+import { maps } from '../src/levels.js'
+import { createHands } from '../src/relics.js'
+import { createSentinel } from '../src/sentinels.js'
+import { enemyPose, enemyShot, focusDistance, tips } from '../src/shot.js'
+import { vec } from '../src/space.js'
+import { verticalFov } from '../src/view.js'
+
+const ranged = ['pulse', 'stream', 'scatter', 'lance']
+const screens = [[1920,1080],[1600,1200],[2520,1080],[1080,1920]]
+function close(a,b,tolerance=1e-7) {
+  assert.ok(Math.abs(a-b) < tolerance, `${a} differs from ${b} by ${Math.abs(a-b)}`)
+}
+
+test('rest, upward kick and recovery at the reference aspect', () => {
+  const camera = new PerspectiveCamera(verticalFov,16/9,.01,6)
+  close(verticalFov,60)
+  close(360/Math.PI*Math.atan(Math.tan(verticalFov*Math.PI/360)*camera.aspect),91.49,.01)
+  const hands=createHands()
+  camera.add(hands.root)
+  hands.equip('pulse')
+  function sample(dt) {
+    hands.update(dt,{depth:5})
+    const p=hands.tip.getWorldPosition(vec()).project(camera)
+    return new Vector2(.5+.5*p.x,.5-.5*p.y)
+  }
+  const rest=sample(1)
+  close(rest.x,.595,.015)
+  close(rest.y,.72,.025)
+  hands.play('fire')
+  const kick=sample(.052)
+  close(kick.x,.68,.045)
+  close(kick.y,.48,.05)
+  close(rest.distanceTo(sample(.36)),0)
+})
+
+test('first-person axis meets the central tracer to within 0.01 screen pixels', () => {
+  const hands=createHands()
+  for (const [width,height] of screens) {
+    const aspect=width/height
+    const lens=new PerspectiveCamera(verticalFov,aspect,.01,6)
+    lens.add(hands.root)
+    const camera=new PerspectiveCamera(verticalFov,aspect,.045,180)
+    function pixel(p,cam) {
+      p.project(cam)
+      return new Vector2((1+p.x)*width/2,(1-p.y)*height/2)
+    }
+    for (const kind of ranged) {
+      let launch
+      const game=new Game(maps[0],0,1,false,(name,data)=>{
+        if (name==='fire') launch=data.shot
+      })
+      game.viewport(aspect)
+      game.item={kind,ammo:3}
+      game.pitch=.14
+      game.yaw=.41
+      hands.equip(kind)
+      hands.update(.7,{depth:focusDistance(game)})
+      game.attack()
+      // The world camera continues to move between input and render.
+      camera.position.copy(game.eye).add(vec(.022,.003,0))
+      camera.rotation.set(game.pitch+.012,game.yaw-.015,.017,'YXZ')
+      camera.updateMatrixWorld()
+      hands.play('fire')
+      hands.update(1/60,{launch,camera})
+      const tip=hands.tip.getWorldPosition(vec())
+      const axis=vec(0,0,-1).transformDirection(hands.tip.matrixWorld)
+      close(tip.clone().applyMatrix4(camera.matrixWorld).distanceTo(launch.source),0)
+      close(axis.clone().transformDirection(camera.matrixWorld).dot(launch.dir),1)
+      const base=pixel(tip.clone().addScaledVector(axis,-.16),lens)
+      const line=pixel(tip,lens).sub(base).normalize()
+      for (let i=0;i<5;i++) {
+        game.stepBolt(launch,1/120)
+        const point=pixel(launch.pos.clone(),camera)
+        close(line.cross(point.sub(base)),0,.01)
+      }
+    }
+  }
+})
+
+test('opponent wrist stays aligned through the transition from aim to release', () => {
+  const actor=createSentinel()
+  for (const kind of ranged) for (const height of [-3,1.23,4]) {
+    const e={kind,pos:vec(5,0,-4)}, target=vec(-2,height,1)
+    const offset=target.clone().sub(e.pos)
+    const firingPose=enemyPose(kind,offset)
+    const {source,axis}=enemyShot(e,target)
+    actor.root.position.copy(e.pos)
+    actor.root.rotation.y=Math.atan2(offset.x,offset.z)
+    for (const attack of [0,1]) {
+      actor.animate({charge:1-attack,attack,armed:true,melee:false,firingPose})
+      const tip=actor.socket.localToWorld(vec(...tips[kind]))
+      close(tip.distanceTo(source),0)
+      close(vec(0,0,-1).transformDirection(actor.socket.matrixWorld).dot(axis),1)
+      close(target.clone().sub(source).normalize().dot(axis),1)
+    }
+  }
+})

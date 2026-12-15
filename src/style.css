@@ -150,8 +150,11 @@ body[data-panel=loading] #panel{background:none;box-shadow:none;border:none;text
 #prompt:empty,#tip:empty{display:none}
 #prompt kbd{margin-right:.5em}
 #toast{top:41%;font-weight:bold;text-shadow:0 1px 5px #05121c,0 0 12px #05121c}
-#tip{top:auto;bottom:var(--edge);translate:-50% 0;background:#051827bd;padding:.61em 1em}
+#tip{top:var(--edge);translate:-50% 0;background:#051827bd;padding:.61em 1em}
 #notice{top:24%;font-size:2.65em;transform:skewX(-8deg);letter-spacing:.03em}
+@media(max-width:800px),(pointer:coarse){
+  #tip{top:68px;white-space:normal;width:max-content;max-width:96vw}
+}
 #touch{display:none}
 @media (pointer:coarse){
   #touch{display:block;pointer-events:auto}
@@ -174,7 +177,6 @@ body[data-panel=loading] #panel{background:none;box-shadow:none;border:none;text
   #stages button span{font-size:1.25em;padding:.28em .62em .1em}
   #stages button>small{padding-bottom:.4em}
   #binds{font-size:.84em}
-  #tip{white-space:normal;bottom:11vh;width:max-content;max-width:96vw}
   #notice{font-size:2em;white-space:nowrap}
 }
 

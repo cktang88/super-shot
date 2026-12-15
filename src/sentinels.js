@@ -256,6 +256,7 @@ function solve(upper, lower, tip, bend, leg) {
 
 const pole = new V(), offset = new V()
 const ease = x => x * x * (3 - 2 * x)
+const ramp = x => ease(min(1,max(0,x)))
 export function createSentinel(kind = 'ranger') {
   const fast = kind === 'runner', heavy = kind === 'warden'
   const root = new THREE.Group()
@@ -272,29 +273,96 @@ export function createSentinel(kind = 'ranger') {
   root.name = kind
   root.add(mesh, joints[HAND])
 
+  // Use the distance actually travelled to pace the feet. A sidestep,
+  // retreat or stop against a wall should not look like running forwards.
+  // Sampling a flash twice at the same simulation time never advances a step.
+  let lastTime, lastX, lastZ, pace = 0, cycle = 0, across = 0, forward = 1
+  function walk(time,pos,phase,speed,strafe) {
+    const dt = time-lastTime
+    if (dt===0) return
+    if (lastTime===undefined || dt<0 || dt>.3) {
+      cycle=phase
+      pace=speed
+      across=strafe
+      forward=sqrt(max(0,1-strafe*strafe))
+    } else {
+      const dx=pos.x-lastX, dz=pos.z-lastZ
+      const distance=Math.hypot(dx,dz)
+      const blend=1-Math.exp(-18*dt)
+      const velocity=min(1,distance/(3.1*dt))
+      pace+=(velocity-pace)*blend
+      if (distance>1e-7) {
+        const yaw=root.rotation.y
+        const lateral=(dx*cos(yaw)-dz*sin(yaw))/distance
+        const longitudinal=(dx*sin(yaw)+dz*cos(yaw))/distance
+        const turn=pace<.04 ? 1 : blend
+        across+=(lateral-across)*turn
+        forward+=(longitudinal-forward)*turn
+        cycle+=distance / max(.093,.277*sqrt(pace)*(1-.38*Math.abs(across)))
+      }
+    }
+    lastX=pos.x
+    lastZ=pos.z
+    lastTime=time
+  }
+
+  // Disarming changes the animation set immediately. Capture the previous
+  // body and end effectors, then blend those targets before solving the limbs.
+  // A fatal hit also has its own clock during slow motion and hit-stop.
+  let reaction, wasDead=false, previousStun=0
+  const controls = [HIP,CHEST,FACE,HAND,HAND+SIDE,BOOT,BOOT+SIDE]
   function animate({
     id = 0, time = 0, phase = 0, speed = 0, charge = 0, attack = 0,
     stun = 0, armed = true, aim = 0, death = 0, strafe = 0, melee = fast || heavy, pose,
+    pos, dead = death>0, firingPose,
   } = {}) {
+    let stride = sqrt(max(0,1-strafe*strafe))
+    if (pos && !pose) {
+      walk(time,pos,phase,speed,strafe)
+      speed=pace
+      phase=cycle
+      strafe=across*min(1,pace*3)
+      stride=forward
+    }
+    if ((dead && !wasDead) || stun>previousStun) {
+      reaction={ motion:motion.value.clone() }
+      for(const key of controls) {
+        const j=joints[key]
+        reaction[key]={ p:j.position.clone(), q:j.quaternion.clone() }
+      }
+    }
+    previousStun=stun
+    wasDead=dead
+    const blend=dead ? ramp(death/.66) : ramp((1-stun)/.235)
+    if(blend===1) reaction=undefined
+    function react(index) {
+      if(!reaction) return
+      const j=joints[index]
+      j.position.lerp(reaction[index].p,1-blend)
+      j.quaternion.slerp(reaction[index].q,1-blend)
+    }
     const move = speed * (1 - stun) * (1 - death)
     const close = melee || !armed
     const maul = heavy && armed && melee
-    // The last fifth of the wind-up is the forward swing, so first contact
-    // coincides with attack = 1. The arm then follows through and returns.
-    const swing = close ? ease(max(0, (charge - .78) / .22)) : 0
-    const focus = ease(close ? min(1, charge / .78) : max(charge, attack)) * (1 - stun) * (1 - swing)
-    const kick = close ? 0 : attack * attack
+    // Charge ends in exactly the pose attack starts in. Keep the stance
+    // through consecutive flashes while the wrists kick and settle.
+    const swing = close ? ramp((charge - .70) / .30) : 0
+    const ready = close ? charge/.70 : max(charge,attack/.53)
+    const focus = ramp(ready) * (1 - stun) * (1 - swing)
+    const kick = close ? 0 : ramp((1-attack)/.135) * ramp((attack-.58)/.285)
     const lunge = close ? max(swing, ease(attack)) : 0
     const arc = 4 * swing * (1 - swing)
-    const follow = close ? sin(PI * attack) : 0
+    const follow = close ? sin(PI * ease(attack)) : 0
     const sway = cos(phase) * move
-    const breath = sin(time * 3.5 + id * 2.4) * (1 - charge) * (1 - move)
+    const breath = sin(time * 3.5 + id * 2.4) * (1 - max(charge,attack)) * (1 - move)
     const stagger = sin(stun * PI) * .74 + stun * .36
     const fall = ease(death)
     const roll = -.07 * sway - .12 * strafe - .24 * stagger - .44 * fall + (close ? 0 : .076)
+    const bendFocus = reaction ? reaction.motion.w*(1-blend)+focus*blend : focus
+    const bendStrafe = reaction ? reaction.motion.z*(1-blend)+strafe*blend : strafe
     const crouch = (close ? .09 : .026) * focus + .046 * lunge + .16 * stagger + .12 * fall
-    const h = .915 - .033 * move - (fast ? .061 : 0) - crouch +
-      move * .026 * cos(phase * 2) + breath * .007
+    const h = .915 - .023 * move - (fast ? .061 : 0) - crouch -
+      move * .025 * cos(phase * 2) + breath * .007
     hip.position.set(.026 * sway + .06 * stagger, h, .15 * lunge - .24 * fall)
     hip.rotation.set(.065, .22 * sway - .13, .06 * sway - .14 * fall)
     torso.position.copy(hip.position)
@@ -310,21 +378,26 @@ export function createSentinel(kind = 'ranger') {
       .026 * breath - .14 * focus * Number(close) + .7 * fall,
       roll * .56 - .085 * focus - .12 * kick, 'YXZ')
 
+    react(HIP)
+    react(CHEST)
+    react(FACE)
     pose?.({hip, torso, head})
-    const stride = sqrt(max(0, 1 - strafe * strafe))
     for (let i = 0; i < 2; i++) {
       const side = i === 0 ? -1 : 1, j = i * SIDE
       const thigh = joints[THIGH + j], shin = joints[SHIN + j], boot = joints[BOOT + j]
       const step = side * sway
-      const lift = move * max(0, -side * sin(phase))
+      const lift = move * max(0, -side * sin(phase)) ** 2
+      const travel = side * cos(phase) * sqrt(move)
+      const width = (heavy ? .252 : .21) - .12 * move + .15 * Math.abs(strafe)
       thigh.position.set(.104 * side, 0, 0).applyQuaternion(hip.quaternion).add(hip.position)
       boot.position.set(
-        side * ((heavy ? .252 : .21) - .12 * move) + step * .37 * strafe,
+        side * width + travel * .18 * strafe,
         .1 + lift * (.224 - .094 * step),
-        side * (.216 * (1 - move) + .08 * (focus + lunge) * Number(close)) + step * .35 * stride,
+        side * (.216 * (1 - sqrt(move)) + .08 * (focus + lunge) * Number(close)) + travel * .35 * stride,
       )
       boot.rotation.set(lift * (.62 - .52 * step), side * (.23 - .15 * move) + .45 * strafe, 0)
-      solve(thigh, shin, boot, pole.set(side * (.26 + .18 * focus) + strafe * .54, 0, 1), true)
+      react(BOOT+j)
+      solve(thigh, shin, boot, pole.set(side * (.26 + .18 * bendFocus) + bendStrafe * .54, 0, 1), true)
 
       const arm = joints[ARM + j], wrist = joints[WRIST + j], hand = joints[HAND + j]
       arm.position.set(side * (heavy ? .249 : fast ? .19 : .207), .516, 0)
@@ -338,6 +411,12 @@ export function createSentinel(kind = 'ranger') {
           .31 - .003 * i + .152 * focus + .064 * kick + .39 * sin(aim) + brace * sin(pitch) - .017 * sway,
           .416 + brace + .067 * focus - .119 * kick - .075 * move - .04 * sway)
         hand.rotation.set(-pitch, .025, -.16 + i * 1.27, 'YXZ')
+        if (!i && firingPose) {
+          const weight = focus*(1-kick)
+          hand.position.copy(offset).add(torso.position).lerp(firingPose.position,weight)
+          offset.copy(hand.position).sub(torso.position)
+          hand.quaternion.slerp(firingPose.rotation,weight)
+        }
       } else if (maul) {
         // For the heavy overhead arc, the off-hand rides the moving shaft.
         if (i === 0) {
@@ -364,21 +443,26 @@ export function createSentinel(kind = 'ranger') {
         hand.rotation.set(-.46, -.2, -.58)
       }
       hand.position.copy(offset).add(torso.position)
-      if (stun || fall) {
-        hand.position.lerp(offset.set(.84 * side, h + .69 * stun - .08 * stagger + .92 * fall,
-          -.09 + .37 * fall), min(1, stun + stagger + fall))
+      if (dead) {
+        hand.position.set(.78 * side, h + .48 + .23 * fall + side*.12, .26 - .34 * fall)
+      } else if (stun) {
+        hand.position.lerp(offset.set(.79 * side, h + .69 * stun - .08 * stagger,
+          -.09), ramp(stun + stagger))
       }
+      react(HAND+j)
       pose?.({hand, i})
-      solve(arm, wrist, hand, pole.set(side * (.39 + .28 * focus + .26 * fall), -.89, -.6), false)
+      solve(arm, wrist, hand, pole.set(side * (.39 + .28 * bendFocus + .26 * fall), -.89, -.6), false)
       // The sleeve head follows the shoulder but not the axial twist of
       // the arm, preventing it from rolling over during the support gesture.
       const cap = joints[CAP + i]
       cap.position.copy(arm.position)
       offset.subVectors(wrist.position, arm.position)
-      cap.rotation.set(-.82 * offset.z, .64 * torso.rotation.y, roll * .47 + 1.5 * offset.x, 'YXZ')
+      const sleeveRoll = reaction ? torso.rotation.z : roll
+      cap.rotation.set(-.82 * offset.z, .64 * torso.rotation.y, sleeveRoll * .47 + 1.5 * offset.x, 'YXZ')
     }
     for (const j of joints) j.updateMatrix()
     motion.value.set(time + id * .36, move, strafe, focus)
+    if(reaction) motion.value.lerp(reaction.motion,1-blend)
     impact.value.set(max(stun ** 12 * .62, death ? .31 + .52 * death : 0), death)
   }
   animate()

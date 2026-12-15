@@ -221,7 +221,11 @@ function wrap(angle) {
 function playFrame(game, dt) {
   const distance = e => e.pos.distanceTo(game.pos)
   const active = game.enemies.filter(e => !e.dead).sort((a, b) => distance(a) - distance(b))
-  if (!active.length) return game.update(dt, idle)
+  if (!active.length) {
+    // A shot can outlive its owner while reinforcements are pending.
+    if (game.bolts.some(b => b.hostile && b.pos.distanceTo(game.eye) < 2.1)) game.attack(true)
+    return game.update(dt, idle)
+  }
   const eye = game.eye
   const enemy = active.find(e => game.space.clear(eye, up(e.pos, 1.3))) ?? active[0]
   const target = up(enemy.pos, 1.32)
@@ -241,7 +245,9 @@ function playFrame(game, dt) {
     const direction = b.pos.clone().sub(eye).normalize()
     return !game.scenery.obstructs(eye,b.pos) && game.dir.dot(direction) > .2 && b.dir.dot(direction) < -.86
   })
-  if (approaching && range > 1.82) game.attack(!reach)
+  const barrier = reach && game.scenery.first(eye,target.clone().sub(eye))
+  if (aligned && barrier?.prop.kind==='glass' && eye.distanceTo(barrier.point)<reach) game.attack()
+  else if (approaching && range > 1.82) game.attack(!reach)
   else if (!item.ammo || (item.kind === 'maul' && aligned && clear && range > 4 && range < 9)) game.toss()
   else if (item.kind === 'fists' && game.target()) game.take()
   else if (aligned && clear && (ranged || range < reach - .2)) game.attack()

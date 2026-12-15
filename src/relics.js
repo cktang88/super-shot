@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { neutralPose, tips } from './shot.js'
 import { attribute, normalView, positionViewDirection, vec3, smoothstep } from 'three/tsl'
 
 const { sin, cos, PI } = Math
@@ -205,11 +206,6 @@ function ring(m) {
     }
   }
 }
-const tips = {
-  pulse: [0,.078,-.226], stream: [0,.081,-.318], scatter: [0,.087,-.565],
-  lance: [0,.081,-.768], saber: [0,0,-.784], maul: [0,0,-.765],
-  disc: [0,0,0], shard: [0,0,-.252], fists: [0,0,-.055],
-}
 const isRanged = kind => kind === 'pulse' || kind === 'scatter' || kind === 'stream' || kind === 'lance'
 
 export function makeRelic(kind, isDrop = false) {
@@ -329,7 +325,7 @@ export function createHands() {
   const actions = { fire: 10, dry: 10, punch: 10, swing: 10, dash: 10, throw: 10, catch: 10, parry: 10 }
   const models = new Map()
   let kind, relic, raised = 1, step = 0, punchSide = -1, kickSide = -1
-  let yaw = 0, pitch = 0, run = 0, strafe = 0, bounce = 0
+  let yaw = 0, pitch = 0, run = 0, strafe = 0, bounce = 0, focus = 1/5
   function equip(next) {
     kind = tips[next] ? next : 'fists'
     if (relic) mount.remove(relic)
@@ -349,8 +345,9 @@ export function createHands() {
     if (action === 'throw' || action === 'catch') raised = 1
   }
   function update(dt, pose) {
-    const { time = 0, speed = 0, side = 0, swayX = 0, swayY = 0, air = 0, slide = 0, charge = 0 } = pose
+    const { time = 0, speed = 0, side = 0, swayX = 0, swayY = 0, air = 0, slide = 0 } = pose
     for (const key in actions) actions[key] += dt
+    if (pose.launch) actions.fire = 0
     const smooth = 1 - Math.exp(-dt*14)
     yaw += (swayX-yaw)*smooth
     pitch += (swayY-pitch)*smooth
@@ -359,6 +356,9 @@ export function createHands() {
     bounce += (air-bounce)*smooth
     step += dt * (6 + run*5)
     raised += dt
+    // Blend inverse depth, so a focus change from a distant skyline to a
+    // nearby figure doesn't jump visibly in one frame.
+    focus += (1/(pose.depth ?? 5) - focus)*smooth
     const a = actions
     const lift = 1 - ease(raised/.29)
     const land = beat(raised, .27, .46)
@@ -368,7 +368,7 @@ export function createHands() {
     const reach = 1 - ease(a.catch/.31)
     const recoilTime = kind === 'stream' ? .109 : kind === 'pulse' ? .275 : .35
     const strength = { pulse: 1, stream: .43, scatter: 1.52, lance: 1.34 }[kind] || .4
-    const recoil = strength * (beat(a.fire, .033, recoilTime) - .12*beat(a.fire, recoilTime, recoilTime*1.35)) + .13*beat(a.dry, .025, .14)
+    const recoil = strength * (beat(a.fire, .052, recoilTime) - .075*beat(a.fire, recoilTime, recoilTime*1.28)) + .13*beat(a.dry, .025, .14)
     const melee = kind === 'saber' || kind === 'maul', throwing = kind === 'shard' || kind === 'disc'
     const both = isRanged(kind) && kind !== 'pulse'
     const swing = a.swing/(kind === 'maul' ? 1.35 : 1)
@@ -418,24 +418,23 @@ export function createHands() {
         mount.position.set(-.011,.016,-.012)
         open = .26
       }
-    } else if (kind === 'pulse') {
-      // Idle shows the top plane in deep perspective. The wrist rises
-      // and rolls outward on the kick, then settles back below the frame.
-      place(r, 1, .138, -.272, -.455, .096, .012, -.035)
-      r.position.x += (.052 + kickSide*.004)*recoil
-      r.position.y += .112*recoil
-      r.position.z += .036*recoil
-      r.rotation.x += .368*recoil
-      r.rotation.z -= (.007 + kickSide*.02)*recoil
     } else {
-      if (kind === 'stream') place(r, 1, .153, -.238, -.396, .114, .03, -.034)
-      if (kind === 'scatter') place(r, 1, .16, -.285, -.427, .067, .02, -.046)
-      if (kind === 'lance') place(r, 1, .17, -.289, -.485, .029, .018, -.042)
-      r.position.y += recoil*.019 + charge*.006
-      r.position.z += recoil*.036
-      r.position.x += kickSide*recoil*.012 - charge*.03
-      r.rotation.x += recoil*.18
-      r.rotation.z += kickSide*recoil*.059 - charge*.08
+      const rest = neutralPose(kind,1/focus,root.parent?.aspect)
+      r.position.copy(rest.position)
+      r.rotation.setFromQuaternion(rest.rotation,'YXZ')
+      if (kind === 'pulse') {
+        r.position.x += (.052 + kickSide*.004)*recoil
+        r.position.y += .112*recoil
+        r.position.z += .036*recoil
+        r.rotation.x += .41*recoil
+        r.rotation.z -= (.007 + kickSide*.02)*recoil
+      } else {
+        r.position.y += recoil*.019
+        r.position.z += recoil*.036
+        r.position.x += kickSide*recoil*.012
+        r.rotation.x += recoil*.18
+        r.rotation.z += kickSide*recoil*.059
+      }
     }
 
     const punch = beat(a.punch, .105, .323)
@@ -470,7 +469,7 @@ export function createHands() {
     // Compress the stance and lower both arms on phones, retaining a single
     // grip transform so the leading palm stays connected to the casing.
     const aspect = root.parent?.aspect
-    if (aspect && aspect < 1.35) {
+    if (aspect && aspect < 1.35 && !isRanged(kind)) {
       const factor = aspect / 1.35
       for (const h of [r, l]) {
         h.position.x *= factor
@@ -483,6 +482,14 @@ export function createHands() {
         if (kind === 'maul') mount.rotation.z -= .7*(1 - factor)
       }
     }
+    // Sample the actual world-space launch before the wrist recoils. This
+    // also accounts for camera movement between input and the first frame.
+    if (pose.launch && kind===pose.launch.kind) {
+      const {source,dir}=pose.launch
+      const inv=pose.camera.matrixWorldInverse
+      r.quaternion.setFromUnitVectors(axis, aim.copy(dir).transformDirection(inv))
+      r.position.copy(source).applyMatrix4(inv).sub(aim.fromArray(tips[kind]).applyQuaternion(r.quaternion))
+    }
     if (both) {
       const grip = leftTarget.set(-.033, kind === 'lance' ? .048 : .038, kind === 'stream' ? -.21 : -.278)
         .applyQuaternion(r.quaternion).add(r.position)
@@ -494,7 +501,7 @@ export function createHands() {
     right.update(open, melee || kind === 'shard' ? 1.06 : 0)
     left.update(Math.min(1, support), 0, brace)
   }
-  const leftTarget = new V()
+  const leftTarget = new V(), axis = new V(0,0,-1), aim = new V()
   equip('fists')
   return { root, equip, play, update, tip }
 }

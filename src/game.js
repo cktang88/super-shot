@@ -1,5 +1,6 @@
 import { Space, vec, clamp, up, flat } from './space.js'
 
+import { enemyShot, playerShot, tips } from './shot.js'
 import { Scenery } from './scenery.js'
 import { loadouts } from './levels.js'
 export const gear = {
@@ -65,6 +66,7 @@ export class Game {
     }
   }
 
+  viewport(aspect) { this.aspect = aspect }
   get eye() { return up(this.pos, 1.62 - .75 * this.slide) }
   get dir() { return forward(this.yaw, this.pitch) }
   get remaining() { return this.enemies.filter(e => !e.dead).length }
@@ -317,14 +319,16 @@ export class Game {
     }
     this.item.ammo--
     this.beat = kind === 'stream' ? .09 : .225
-    this.bolt(eye, dir, g.speed, kind)
+    const {source,axis,depth} = playerShot(this,kind)
+    const shot = this.bolt(source,axis,g.speed,kind)
     if (kind === 'scatter') {
       for (let i = 0; i < 8; i++) {
-        this.bolt(this.eye, forward(this.yaw + Math.sin(i * Math.PI / 4) * .137,
-          this.pitch + Math.cos(i * Math.PI / 4) * .077), g.speed, kind)
+        const spread=forward(this.yaw + Math.sin(i * Math.PI / 4) * .137,
+          this.pitch + Math.cos(i * Math.PI / 4) * .077)
+        this.bolt(shot.source.clone(),spread.sub(dir).add(axis).normalize(),g.speed,kind)
       }
     }
-    this.emit('fire',{ kind })
+    this.emit('fire',{ kind,shot,depth })
   }
 
   stepEnemy(e, dt, elapsed) {
@@ -378,7 +382,9 @@ export class Game {
     e.wait = dec(e.wait,dt)
     if (!valid) { e.charge = dec(e.charge, dt * 2); e.burst = 0; return }
     if (e.wait) return
-    const windup = melee ? .48 : e.kind === 'lance' ? 1.13 : .79
+    // Keep the warning-to-contact interval as launches move from the body to the prop.
+    const windup = melee ? .48 : (e.kind === 'lance' ? 1.13 : .79) +
+      (.06 - tips[e.kind][2]) / (e.kind === 'lance' ? 14.3 : 9.4)
     e.charge += dt * ease / windup
     if (e.charge < 1 && !e.burst) return
     e.charge = 0
@@ -391,10 +397,7 @@ export class Game {
       else this.hurt(e.pos)
       return
     }
-    const start = up(e.pos,1.35).addScaledVector(delta,.38)
-    const aim = this.eye.sub(start)
-    aim.y -= .39
-    aim.normalize()
+    const {source:start,axis:aim} = enemyShot(e,up(this.eye,-.39))
     const speedBolt = (e.kind === 'lance' ? 14.3 : 9.4) * ease
     this.bolt(start,aim,speedBolt,e.kind,true)
     if (e.kind === 'scatter') {
