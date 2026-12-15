@@ -7,7 +7,8 @@ import {
   renderOutput, rtt, screenCoordinate, sin, smoothstep, textureSize, uniform,
   uv, vec2, vec3, vec4,
 } from 'three/tsl'
-import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
+import { print, logDistance } from './print.js'
+import { floorMirror, reflectCamera } from './reflection.js'
 import { applyGtvbaoPreset, gtvbao, gtvbaoDenoise, renderPassAfter } from 'three-gtvbao'
 import { getDepthNormal } from 'three-gtvbao/src/GTVBAODepthNormal.js'
 
@@ -104,7 +105,7 @@ function indirectLight(scene, depth, normals, camera, high) {
       result.rgb.assign(bounce.mul(pigment.mul(.75).add(.22)).mul(falloff))
       // Medium uses the diffuse sample weights for a cheaper contact shadow.
       if (!high) result.a.assign(min(shade.mul(2.1).mul(falloff), .53))
-      const deck = abs(dot(p, up).add(height)).lessThan(.025).and(dot(n, up).greaterThan(.94))
+      const deck = abs(dot(p, up).add(height).sub(3.6)).lessThan(.025).and(dot(n, up).greaterThan(.94))
       If(deck, () => {
         const spec = floorReflection(p, scene, depth, camera, high)
         const weight = spec.a.mul(smoothstep(.015, .095, max(pigment.r, pigment.g)))
@@ -136,78 +137,6 @@ function interpolate(light, depth, planes) {
     }
   }
   return weighted.div(sum)
-}
-
-// A compact highlight pyramid with a soft knee. The short and wide halos
-// have independent weights, so the glowing clock face retains its markings.
-function glow(source, extract = false) {
-  return Fn(() => {
-    const offset = vec2(extract ? 1 : 1.66).div(vec2(textureSize(source, 0)))
-    const tap = sign => {
-      const c = source.sample(uv().add(offset.mul(sign))).rgb
-      if (!extract) return c
-      const peak = max(max(c.r, c.g), c.b)
-      return min(c, 4).mul(smoothstep(.55, 1.18, peak))
-    }
-    const sum = tap(vec2(1)).add(tap(vec2(-1))).add(tap(vec2(-1, 1))).add(tap(vec2(1, -1)))
-    return vec4(extract ? sum.mul(.25) : sum.mul(.125).add(source.rgb.mul(.5)), 1)
-  })()
-}
-
-// Short screen-space integration towards the painted sun. Only gaps in
-// the skyline contribute, so the towers and cables break up the shafts.
-function shafts(depth, sun, frustum) {
-  return Fn(() => {
-    const ray = sun.xy.sub(uv())
-    const radius = ray.mul(frustum).length()
-    const power = sun.z.mul(smoothstep(.03, .63, radius).oneMinus())
-    const sum = float(0).toVar()
-    If(power.greaterThan(.002), () => {
-      const dimensions = vec2(textureSize(depth, 0))
-      const jitter = interleavedGradientNoise(screenCoordinate)
-      Loop(24, ({ i }) => {
-        const f = float(i).add(jitter).div(24)
-        const coord = uv().add(ray.mul(f))
-        const z = depth.load(ivec2(coord.mul(dimensions))).r
-        sum.addAssign(smoothstep(.99997, 1, z).mul(f.oneMinus()))
-      })
-    })
-    return vec4(vec3(1, .74, .44).mul(sum).mul(power).mul(.015), 1)
-  })()
-}
-
-function grade(color) {
-  // Cool ink in deep shadows and a soft shoulder on gold and energy effects.
-  const r = uv().mul(2).sub(1)
-  const base = color.mul(float(1.045).sub(dot(r, r).mul(.115)))
-  const luma = dot(base, vec3(.2126, .7152, .0722))
-  const shadow = vec3(-.0045, -.001, .0035).mul(smoothstep(.02, .31, luma).oneMinus())
-  const tint = mix(vec3(luma), base, 1.055).add(shadow).toVar()
-  const bright = max(tint.sub(.81), 0)
-  const grain = interleavedGradientNoise(screenCoordinate).sub(.5).mul(.005)
-  return max(min(tint, .81).add(bright.div(bright.mul(4).add(1))).add(grain), 0)
-}
-
-// Work in display space, after compositing hands with the world. A flat
-// central field protects the reticle, the release point and nearby tracers.
-// Sample all three channels at the same position until the outer field.
-function lens(display, high, data) {
-  const p = uv().mul(2).sub(1)
-  const field = smoothstep(.47,2,dot(p,p)).mul(data.optics)
-  const coord = uv().sub(p.mul(field).mul(.011))
-  const base = high ? fxaa(display.sample(coord)) : display.sample(coord)
-  return Fn(() => {
-    const rgb = base.rgb.toVar()
-    const fringe = p.mul(data.pixel).mul(field).mul(1.38)
-    const red = display.sample(coord.sub(fringe)).r
-    const blue = display.sample(coord.add(fringe)).b
-    const shifted = vec3(red,rgb.g,blue)
-    // Subtle print texture in midtones, stable from one frame to the next.
-    const grain = interleavedGradientNoise(screenCoordinate).sub(.5)
-    const response = dot(rgb,vec3(.2126,.7152,.0722)).clamp(0,1)
-    const density = response.mul(response.oneMinus()).mul(.061).mul(data.optics)
-    return vec4(mix(rgb,shifted,field.mul(.7)).add(grain.mul(density)),1)
-  })()
 }
 
 export class Pipeline {
@@ -252,7 +181,7 @@ export class Pipeline {
       up: uniform(new Vector3()),
       height: uniform(0),
       optics: uniform(1),
-      sun: uniform(new Vector3()),
+
     }
 
     let surface = color.rgb
@@ -264,7 +193,7 @@ export class Pipeline {
       const normals = target(vec4(normal, 1), scale, 'SurfaceNormals')
       const indirect = target(indirectLight(color, depth, normals, data, high), scale, 'ReflectedLight')
       let visibility = float(1)
-      let atmosphere = vec3(0)
+
       if (high) {
         const ao = keep(gtvbao(depth, normals, camera))
         const denoise = keep(gtvbaoDenoise(ao.getTextureNode(), depth, normals, camera, { linearDepthSource: ao }))
@@ -274,35 +203,33 @@ export class Pipeline {
         this.ao = ao
         const coverage = ao.createDepthAwareAoFromBuffers(denoise.getTextureNode(), depth, normals, uv())
         visibility = mix(.33, 1, coverage)
-        atmosphere = target(shafts(depth, data.sun, data.frustum), .25, 'SunShafts').rgb
+
       }
-      const bright = target(glow(color, true), .25, 'Highlights')
-      const halo = target(glow(bright), .125, 'NearBloom')
-      const haze = target(glow(halo), .0625, 'WideBloom')
       surface = Fn(() => {
         const light = interpolate(indirect, depth, data.planes).toVar()
         const shaded = color.rgb.mul(light.a.oneMinus()).add(light.rgb).mul(visibility)
-        return grade(shaded.add(halo.rgb.mul(.16)).add(haze.rgb.mul(.18)).add(atmosphere))
+        return shaded
       })()
     }
 
+    let distance=logDistance(depth.r,camera.near,camera.far)
     if (handsScene && handsCamera) {
+      this.mirror=floorMirror(scene,quality,keep)
+      surface=this.mirror.combine(surface,depth,data)
       const front = keep(pass(handsScene, handsCamera, { samples: 0 }))
       const hands = front.getTextureNode()
       // Use the opaque geometry's depth for coverage. The additive flash
       // writes light without depth and must never occlude the scene behind it.
-      const uncovered = front.getTextureNode('depth').r.greaterThanEqual(1)
+      const frontDepth=front.getTextureNode('depth').r
+      const uncovered=frontDepth.greaterThanEqual(1)
+      distance=uncovered.select(distance,logDistance(frontDepth,handsCamera.near,handsCamera.far))
       surface = uncovered.select(surface, vec3(0)).add(hands.rgb)
     }
     const pipeline = this.pipeline = keep(new RenderPipeline(renderer))
-    const output = vec4(surface, 1)
-    if (effects) {
-      pipeline.outputColorTransform = false
-      const display = target(renderOutput(output, renderer.toneMapping, renderer.outputColorSpace), 1, 'Display', UnsignedByteType)
-      pipeline.outputNode = lens(display,high,data)
-    } else {
-      pipeline.outputNode = output
-    }
+    const output=renderOutput(vec4(surface,1),renderer.toneMapping,renderer.outputColorSpace)
+    pipeline.outputColorTransform=false
+    const display=target(vec4(output.rgb,distance),1,'Plates',UnsignedByteType)
+    pipeline.outputNode=print(display,high,data)
   }
 
   render(scene, camera, quality = 'high', handsScene, handsCamera, optics=true) {
@@ -321,16 +248,7 @@ export class Pipeline {
     data.planes.value.set(1 / camera.near, 1 / camera.far)
     data.height.value = camera.matrixWorld.elements[13]
     data.up.value.setFromMatrixColumn(camera.matrixWorldInverse, 1)
-    const sun = data.sun.value.set(0, 0, 0)
-    const sky = quality === 'high' && scene.children.find(child => child.userData.sunPosition)
-    if (sky) {
-      sun.copy(sky.userData.sunPosition).applyMatrix4(camera.matrixWorldInverse)
-      if (sun.z < -1) {
-        sun.applyMatrix4(camera.projectionMatrix)
-        const fade = (1 - Math.max(Math.abs(sun.x), Math.abs(sun.y))) * 6
-        sun.set(.5 + .5 * sun.x, .5 - .5 * sun.y, Math.min(1, Math.max(0, fade)))
-      } else sun.z = 0
-    }
+    if (this.mirror) reflectCamera(camera,this.mirror.camera)
     renderer.getDrawingBufferSize(data.pixel.value)
     // Prime the AO resolution before the denoiser reads it on the very
     // first frame. The denoiser's texture dependency then schedules the AO.
@@ -357,5 +275,6 @@ export class Pipeline {
     this.resources.length = 0
     this.scene = null
     this.ao = null
+    this.mirror = null
   }
 }

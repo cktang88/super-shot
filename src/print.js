@@ -1,0 +1,67 @@
+// Process the complete spread in display space, including the separately
+// projected hands. The fourth channel carries log distance in both passes.
+import { Fn, abs, dot, float, interleavedGradientNoise, max, min, mix,
+  screenCoordinate, sin, smoothstep, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
+
+export function logDistance(z,near,far) {
+  return mix(1/near,1/far,z).log2().mul(-1/12).add(.36).saturate()
+}
+
+const ink=vec3(.064,.055,.047)
+const stock=vec3(1,.921,.807)
+const luma=c=>dot(c,vec3(.25,.63,.12))
+const grain=interleavedGradientNoise(screenCoordinate).sub(.5)
+
+export function print(display,high,data) {
+  const p=uv().mul(2).sub(1)
+  const field=smoothstep(.53,2,dot(p,p)).mul(data.optics)
+  const coord=uv().sub(p.mul(field).mul(.009))
+  const base=high ? fxaa(display.sample(coord)) : display.sample(coord)
+  return Fn(()=>{
+    const px=screenCoordinate
+    const center=display.sample(coord).toVar()
+    const c=base.rgb.toVar()
+    const value=luma(c).toVar()
+    // Find occluding strokes on the nearer side of depth discontinuities.
+    // Thin, bright cuts face the key light on the opposite side of the form.
+    const nib=data.pixel.mul(float(.94).add(grain.mul(.26)))
+    const left=display.sample(coord.sub(vec2(nib.x,0))).toVar()
+    const right=display.sample(coord.add(vec2(nib.x,0))).toVar()
+    const above=display.sample(coord.sub(vec2(0,nib.y))).toVar()
+    const below=display.sample(coord.add(vec2(0,nib.y))).toVar()
+    const far=max(max(above.a,left.a),max(right.a,below.a))
+    const outer=smoothstep(.005,.024,far.sub(center.a))
+    const relief=max(luma(above.rgb),luma(left.rgb)).sub(value)
+    const fall=value.sub(min(luma(below.rgb),luma(right.rgb)))
+    const pressure=smoothstep(.145,.48,relief).mul(.78)
+    const cut=smoothstep(.14,.45,fall).mul(.37)
+    const farWash=smoothstep(.695,.88,center.a)
+    const edge=max(outer.mul(.94),pressure).mul(farWash.mul(.84).oneMinus()).toVar()
+
+    // Flat pools of black and ivory with a narrower range of wash tones.
+    const v=value.add(grain.mul(.021)).toVar()
+    const wash=smoothstep(.29,.81,v).mul(.68)
+      .add(smoothstep(.4,.455,v).mul(.13))
+      .add(smoothstep(.581,.643,v).mul(.15))
+      .add(smoothstep(.69,.91,v).mul(.04)).toVar()
+    const tone=wash.add(cut.mul(wash.oneMinus())).mul(edge.oneMinus()).toVar()
+    const strength=c.r.sub(max(c.g,c.b).mul(1.53))
+    const plate=smoothstep(.032,.26,strength).mul(smoothstep(.2,.43,c.r)).toVar()
+    const vermilion=mix(ink,vec3(.73,.047,.008),smoothstep(.21,.68,c.r))
+      .add(vec3(.266,.131,.057).mul(smoothstep(.69,1,c.r)))
+    const red=mix(vermilion,ink,edge.mul(.94))
+    const print=mix(mix(ink,stock,tone),red,plate).toVar()
+
+    // Fine screen tone on the washes, coarser broken fibres in the stock.
+    // Screen-locked dots keep their spacing as the camera changes distance.
+    const u=dot(px,vec2(1.39,.67)), w=dot(px,vec2(-.67,1.39))
+    const middle=wash.mul(wash.oneMinus()).mul(4)
+    const screen=smoothstep(.64,1.81,sin(u).add(sin(w)))
+    const speckle=interleavedGradientNoise(px.div(2.5).floor()).sub(.5)
+    const pulp=grain.mul(.039).add(speckle.mul(.018))
+    const stipple=screen.mul(.085).sub(.012).mul(middle.pow2()).mul(plate.oneMinus())
+    const texture=pulp.mul(wash.mul(.67).add(.33)).sub(stipple)
+    return vec4(print.add(texture.mul(data.optics)),1)
+  })()
+}
