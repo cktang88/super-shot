@@ -1,0 +1,282 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { maps } from '../src/arena.js'
+import { Game, gear, arenas } from '../src/game.js'
+import { up, vec } from '../src/space.js'
+
+const idle = { x: 0, z: 0 }
+const forward = { x: 0, z: 1 }
+const back = { x: 0, z: -1 }
+const right = { x: 1, z: 0 }
+
+function start(index = 0, difficulty = 1, endless = false) {
+  const events = []
+  const game = new Game(maps[index], index, difficulty, endless, type => events.push(type))
+  return { game, events }
+}
+
+test('all arena starts, spawn locations and pickups are outside solid cover', () => {
+  for (const [index, map] of maps.entries()) {
+    const { game } = start(index)
+    const check = (p, r) => {
+      const where = arenas[index] + ' at ' + p.toArray().join(', ')
+      assert.ok(game.space.clear(p, p, r), where)
+      assert.ok(Math.abs(p.x) + r <= map.bounds[0] && Math.abs(p.z) + r <= map.bounds[1], where)
+    }
+    check(game.pos, .33)
+    for (const enemy of game.enemies) check(enemy.pos, .365)
+    for (const [x, z] of map.spawns) check(vec(x, 0, z), .365)
+    for (const item of game.drops) {
+      assert.ok(gear[item.kind])
+      check(item.pos, .19)
+    }
+  }
+})
+
+test('a live bolt almost freezes at rest, then resumes when the player moves', () => {
+  const { game } = start()
+  game.look(0, -.35) // Above the first sentinel to measure a continuous flight.
+  game.attack()
+  game.update(.38, idle)
+  const [bolt] = game.bolts
+  const position = bolt.pos.clone()
+  const slowTime = game.update(.4, idle)
+  const slowDistance = bolt.pos.distanceTo(position)
+  assert.ok(slowDistance > 0 && slowTime < .025)
+  position.copy(bolt.pos)
+  const movingTime = game.update(.12, right)
+  assert.ok(movingTime > .07)
+  assert.ok(bolt.pos.distanceTo(position) > slowDistance * 5)
+})
+
+test('a crate blocks walking, but supports a landing after a jump', () => {
+  const { game } = start()
+  game.update(1.05, { x: -1, z: 0 })
+  game.update(.55, forward)
+  const [, z, , depth, height] = maps[0].boxes[0]
+  assert.ok(game.pos.z > z + depth / 2)
+  assert.equal(game.pos.y, 0)
+  game.jump()
+  game.update(.37, forward)
+  assert.ok(game.pos.y > height)
+  game.update(.30, idle)
+  assert.equal(game.pos.y, height)
+  assert.equal(game.air, 0)
+})
+
+test('caster cooldowns limit fire and only Stream repeats while held', () => {
+  for (const index of maps.keys()) {
+    const { game } = start(index)
+    const { kind, ammo } = game.item
+    game.attack()
+    game.attack()
+    assert.equal(game.item.ammo, ammo - 1)
+    assert.equal(game.bolts.length, kind === 'scatter' ? 9 : 1)
+    game.update(.33, { ...idle, fire: true })
+    assert.equal(game.item.ammo, ammo - (kind === 'stream' ? 4 : 1))
+  }
+})
+
+test('repeated grabs cannot farm catch points by swapping with a ground pickup', () => {
+  const { game } = start()
+  game.take()
+  assert.equal(game.item.kind, 'saber')
+  for (let i = 0; i < 10; i++) {
+    game.update(.4, idle)
+    game.take()
+  }
+  assert.equal(game.score, 0)
+  assert.equal(game.catches, 0)
+})
+
+test('a hand-thrown relic stays ineligible for points after hitting a wall', () => {
+  const { game, events } = start()
+  game.look(Math.PI, 0)
+  game.toss()
+  game.update(.3, idle)
+  assert.ok(events.includes('wall'))
+  assert.equal(game.target().action, 'Catch')
+  game.take()
+  assert.equal(game.item.kind, 'pulse')
+  assert.equal(game.score, 0)
+  assert.equal(game.catches, 0)
+})
+
+test('dash, disarm a sentinel, catch the tumbling relic and finish the encounter', () => {
+  const { game, events } = start()
+  game.evade(forward)
+  game.evade(forward)
+  game.update(.19, idle)
+  assert.deepEqual(events, ['dash'])
+  const disarm = game.target()
+  assert.equal(disarm.action, 'Disarm')
+  const kind = disarm.obj.kind
+  game.take()
+  game.update(.1, idle)
+  assert.equal(disarm.obj.kind, 'fists')
+  assert.ok(disarm.obj.stun > 0)
+  assert.equal(game.kills, 0)
+  const pickup = game.target()
+  assert.equal(pickup.action, 'Catch')
+  assert.equal(pickup.obj.kind, kind)
+  assert.ok(pickup.obj.vel.y > 0)
+  game.take()
+  game.update(.12, idle)
+  assert.equal(game.catches, 1)
+  assert.ok(!game.drops.includes(pickup.obj))
+  game.attack()
+  game.update(.42, idle)
+  assert.ok(disarm.obj.dead)
+  assert.equal(game.item.ammo, gear[kind].ammo - 1)
+  assert.equal(game.kills, 1)
+  assert.deepEqual(events, ['dash', 'disarm', 'catch', 'fire', 'kill'])
+})
+
+test('throwing a caster disarms the opponent and leaves the player unarmed', () => {
+  const { game, events } = start()
+  game.toss()
+  assert.equal(game.item.kind, 'fists')
+  game.update(.35, right)
+  assert.deepEqual(events, ['throw', 'disarm'])
+  assert.equal(game.kills, 0)
+  assert.equal(game.enemies[0].kind, 'fists')
+})
+
+test('the Prism bursts on impact and is consumed', () => {
+  const { game, events } = start()
+  game.update(1.44, { x: -1, z: 0 })
+  game.take()
+  game.update(.14, idle)
+  assert.equal(game.item.kind, 'shard')
+  const runner = game.enemies.find(e => e.type === 'runner')
+  const yaw = Math.atan2(game.pos.x - runner.pos.x, game.pos.z - runner.pos.z)
+  game.look(game.yaw - yaw, 0)
+  game.attack()
+  game.update(.55, forward)
+  assert.ok(runner.dead)
+  assert.ok(events.includes('cancel'))
+  assert.equal(game.item.kind, 'fists')
+  assert.ok(!game.drops.some(d => d.kind === 'shard'))
+})
+
+test('the Skyrail lance passes through a target and stays in flight', () => {
+  const { game } = start(1)
+  game.take()
+  game.update(.15, idle)
+  assert.equal(game.item.kind, 'lance')
+  game.attack()
+  game.update(.25, idle)
+  assert.equal(game.kills, 1)
+  assert.ok(game.bolts.some(b => b.kind === 'lance' && b.hit.size === 1))
+})
+
+test('the returning disc catches itself while the player moves sideways', () => {
+  const { game } = start(2)
+  game.take()
+  game.update(.15, idle)
+  assert.equal(game.item.kind, 'disc')
+  game.attack()
+  assert.equal(game.item.kind, 'fists')
+  game.update(1.1, right)
+  assert.equal(game.item.kind, 'disc')
+  assert.equal(game.catches, 1)
+  assert.equal(game.kills, 1)
+})
+
+test('parrying an incoming volley reverses a live bolt without spending ammo', () => {
+  const { game, events } = start()
+  let incoming
+  for (let i = 0; i < 200 && !incoming; i++) {
+    game.update(1/60, back)
+    incoming = game.bolts.find(b => b.hostile && b.pos.distanceTo(game.eye) < 2.5)
+  }
+  assert.ok(incoming)
+  game.attack(true)
+  assert.equal(incoming.hostile, false)
+  assert.ok(incoming.reflected)
+  assert.equal(game.parries, 1)
+  game.update(.8, back)
+  assert.equal(game.kills, 1)
+  assert.equal(game.life, game.maxLife)
+  assert.equal(game.item.ammo, gear.pulse.ammo)
+  assert.ok(events.includes('parry'))
+})
+
+test('without a defense the player loses and simulation stops', () => {
+  const { game, events } = start()
+  game.update(15, forward)
+  assert.equal(game.finished, 'lost')
+  assert.equal(game.life, 0)
+  assert.equal(events.filter(e => e === 'hurt').length, game.maxLife)
+  assert.equal(game.update(1, forward), 0)
+})
+
+function wrap(angle) {
+  return Math.atan2(Math.sin(angle), Math.cos(angle))
+}
+
+// Input-only campaign driver. Approach the closest exposed sentinel using the
+// room's navigation graph and turn at a bounded rate. All damage, inventory,
+// cooldowns, time dilation and wave transitions go through normal gameplay.
+function playFrame(game, dt) {
+  const distance = e => e.pos.distanceTo(game.pos)
+  const active = game.enemies.filter(e => !e.dead).sort((a, b) => distance(a) - distance(b))
+  if (!active.length) return game.update(dt, idle)
+  const eye = game.eye
+  const enemy = active.find(e => game.space.clear(eye, up(e.pos, 1.3))) ?? active[0]
+  const target = up(enemy.pos, 1.32)
+  const range = distance(enemy)
+  const yaw = Math.atan2(eye.x - target.x, eye.z - target.z)
+  const pitch = Math.atan2(target.y - eye.y, range)
+  const turn = angle => Math.max(-dt * 9, Math.min(dt * 9, angle))
+  game.look(turn(wrap(game.yaw - yaw)), turn(game.pitch - pitch))
+
+  const item = game.item
+  const reach = gear[item.kind].range
+  const ranged = item.ammo && !reach
+  const clear = game.space.clear(eye, target, .03)
+  const aligned = Math.abs(wrap(game.yaw - yaw)) < .03
+  const approaching = game.bolts.some(b => {
+    if (!b.hostile || b.pos.distanceTo(eye) >= 2.3) return false
+    const direction = b.pos.clone().sub(eye).normalize()
+    return game.dir.dot(direction) > .2 && b.dir.dot(direction) < -.86
+  })
+  if (approaching && range > 2.5) game.attack(true)
+  else if (!item.ammo) game.toss()
+  else if (item.kind === 'fists' && game.target()) game.take()
+  else if (aligned && clear && (ranged || range < reach - .2)) game.attack()
+
+  const keepDistance = ranged ? 6 : item.kind === 'fists' ? 1.6 : reach - .45
+  if (clear && range <= keepDistance) return game.update(dt, idle)
+  const path = game.space.waypoint(game.pos, enemy.pos)
+  const theta = game.yaw - Math.atan2(game.pos.x - path.x, game.pos.z - path.z)
+  const input = { x: Math.sin(theta), z: Math.cos(theta) }
+  if (game.pos.distanceTo(path) > 4.2) game.evade(input)
+  game.update(dt, input)
+}
+
+for (const [index, name] of arenas.entries()) {
+  for (const difficulty of [0, 1, 2]) {
+    const lives = [4, 2, 1][difficulty]
+    test(name + ' can be cleared using player inputs at ' + lives + ' HP', () => {
+      const { game, events } = start(index, difficulty)
+      assert.equal(game.maxLife, lives)
+      for (let i = 0; i < 45 * 60 && !game.finished; i++) playFrame(game, 1/45)
+      assert.equal(game.finished, 'won', 'ended in wave ' + game.wave + ' after ' + game.kills + ' kills')
+      assert.ok(game.life > 0)
+      assert.equal(game.remaining, 0)
+      assert.equal(game.kills, [11, 14, 18][index])
+      assert.equal(events.filter(type => type === 'clear').length, 3)
+      assert.ok(game.score > 0)
+    })
+  }
+}
+
+test('endless mode continues into a new wave after clearing the third', () => {
+  const { game } = start(0, 1, true)
+  for (let i = 0; i < 45 * 60 && game.wave < 4 && !game.finished; i++) playFrame(game, 1/45)
+  assert.equal(game.wave, 4)
+  assert.equal(game.finished, '')
+  assert.ok(game.remaining > 0)
+  assert.ok(game.life <= game.maxLife)
+})

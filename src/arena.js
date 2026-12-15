@@ -263,6 +263,7 @@ function panorama(parent, palette, index, rand) {
 
   const sunX = W * [.606, .39, .577][index]
   const sunY = [815, 795, 782][index]
+  parent.userData.sunPosition = new THREE.Vector3().setFromSphericalCoords(102, Math.PI * sunY / H, Math.PI * 2 * sunX / W)
   const sun = index === 1 ? '#ffede4' : '#fff1b6'
   smear(ctx, sunX, sunY, 440, sun, .56)
 

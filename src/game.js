@@ -107,7 +107,7 @@ export class Game {
   }
 
   drop(item, pos, vel, thrown = false) {
-    const d = { ...item, pos, vel, thrown, age: 0, ground: false, grace: thrown ? .23 : 0,
+    const d = { ...item, pos, vel, thrown, playerThrown: thrown, age: 0, ground: false, grace: thrown ? .23 : 0,
       id: ++this.id, hit: new Set(), spin: 0 }
     this.drops.push(d)
     return d
@@ -205,7 +205,7 @@ export class Game {
     }
     this.item = { kind:obj.kind, ammo:obj.ammo }
     this.cool = .1
-    if (!obj.ground && !obj.thrown) { this.catches++; this.score += 75; this.focus = .18 }
+    if (!obj.ground && !obj.playerThrown) { this.catches++; this.score += 75; this.focus = .18 }
     this.emit('catch', obj)
   }
 
