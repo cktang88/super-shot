@@ -212,9 +212,38 @@ export class Game {
     const speed = toward ? Math.min(5, d.length() * 1.9) : 2.1
     const v = d.normalize().multiplyScalar(speed)
     v.y = toward ? 3.35 : 2.95
-    this.drop(armed(e.kind), up(e.pos, 1.36), v)
+    const loose=this.drop(armed(e.kind), up(e.pos, 1.36), v)
     e.kind = 'fists'
     e.burst = 0
+    return loose
+  }
+
+  thrownHit(e,d,dir) {
+    if (e.kind==='fists') {
+      this.hit(e,dir,2,d.kind==='shard' ? 'Burst' : 'Trick shot')
+      return
+    }
+    // Save the approach in the actor's frame. Looking away after release
+    // must not redirect either the recoil or the step that catches it.
+    const push=flat(dir).normalize()
+    const c=Math.cos(e.gait.yaw), s=Math.sin(e.gait.yaw)
+    const lateral=push.x*c-push.z*s, back=-push.x*s-push.z*c
+    const side=(d.pos.x-e.pos.x)*push.z-(d.pos.z-e.pos.z)*push.x
+    const turn=Math.abs(side)>.035 ? clamp(side*3,-1,1) : e.id%2 ? .62 : -.62
+    const heavy=['brick','maul','lance','scatter'].includes(d.kind)
+    const light=['can','phone','shard'].includes(d.kind)
+    const force=(heavy ? 1.24 : light ? .81 : 1)*(e.type==='warden' ? .78 : 1)
+    const loose=this.dislodge(e,true)
+    e.reel={back,lateral,turn,force,duration:.56+.24*force}
+    e.push=push.multiplyScalar(3.26*force)
+    e.attack=e.charge=e.speed=e.strafe=e.path=0
+    e.flyby=null
+    e.stun=1
+    e.wait=.14
+    if (d.kind!=='disc') this.focus=Math.max(this.focus,.24)
+    this.beat=Math.max(this.beat,.18)
+    this.score+=50
+    this.emit('disarm',{enemy:e,loose,pos:e.pos,dir,thrown:true})
   }
 
   hurt(origin) {
@@ -229,6 +258,7 @@ export class Game {
 
   hit(e, dir, strength = 1, style = '') {
     if (e.dead) return
+    e.reel=null
     e.life -= strength
     e.charge = 0
     e.attack = 0
@@ -469,7 +499,8 @@ export class Game {
       e.death += Math.max(dt, this.stop ? 0 : elapsed * .53) / .24
       return
     }
-    e.stun = dec(e.stun, dt * 1.5)
+    e.stun = dec(e.stun, e.reel ? dt/e.reel.duration : dt*1.5)
+    if (!e.stun && e.reel) e.reel=null
     e.attack = dec(e.attack, dt * 2.75)
     if (e.flyby && !e.attack) e.flyby=null
     e.path -= dt
@@ -483,7 +514,7 @@ export class Game {
       if (e.pos.y===floor) e.vy=0
       if (e.push.lengthSq()<.01) e.push=null
     }
-    if (e.stun > .15) { e.speed = 0; return }
+    if (e.reel || e.stun > .15) { e.speed = 0; return }
     const ray = this.eye.sub(up(e.pos,1.35))
     const delta = flat(ray), distance = delta.length()
     e.aim = Math.atan2(ray.y, distance)
@@ -645,23 +676,18 @@ export class Game {
       const dir = d.vel.clone().normalize()
       d.hit.add(e.id)
       if (objectProfiles[d.kind] || d.kind==='shard') this.emit('objectHit',{kind:d.kind,pos:d.pos.clone(),dir})
+      this.thrownHit(e,d,dir)
       if (d.kind === 'shard') {
+        // The bottle still bursts. Neighbours recoil away from its centre.
         for (const other of this.enemies) {
-          if (other.pos.distanceTo(e.pos) < 3.6 && this.space.clear(d.pos,up(other.pos,1))) this.hit(other,dir,2,'Burst')
+          if (other===e || other.dead || other.pos.distanceTo(e.pos)>=3.6) continue
+          const center=up(other.pos,1)
+          if (this.space.clear(d.pos,center) && !this.scenery.obstructs(d.pos,center))
+            this.thrownHit(other,d,center.sub(d.pos).normalize())
         }
         this.emit('cancel', {pos:d.pos,dir})
         d.remove = true
         return
-      }
-      if (d.kind === 'disc' || gear[d.kind].range || e.kind === 'fists' || e.stun > 0) {
-        this.hit(e,dir,2,'Trick shot')
-      } else {
-        this.dislodge(e,true)
-        e.stun = 1
-        e.charge = 0
-        this.focus = .31
-        this.score += 50
-        this.emit('disarm',{...e,thrown:true})
       }
       if (d.kind !== 'disc') {
         d.thrown = false

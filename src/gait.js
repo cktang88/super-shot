@@ -94,7 +94,12 @@ export class Gait {
     this.vz+=(dz*rate-this.vz)*blend
     const v=sqrt(this.vx*this.vx+this.vz*this.vz)
     this.slope+=(clamp(abs(dy)*2/max(.00001,dist))-this.slope)*blend
-    this.steer(actor,target,dt,v)
+    // Absorb the shove in the current stance. Reacquire the player as
+    // balance returns, without swivelling the planted foot during recoil.
+    if (actor.reel && actor.stun>.34) {
+      this.turn*=exp(-12*dt)
+      this.look*=exp(-8*dt)
+    } else this.steer(actor,target,dt,v)
     const c=cos(this.yaw), s=sin(this.yaw)
     const lateral=(c*this.vx-s*this.vz)/max(.12,v)
     const forward=(s*this.vx+c*this.vz)/max(.12,v)
@@ -107,6 +112,9 @@ export class Gait {
     const stagger=.151*(1-ramp(abs(forward)*v/.86))
     const stepLength=(.25+.267*sqrt(v))*(1-.34*abs(lateral))*(1-.35*this.slope)
     let cadence=max(1.92+abs(this.turn)*2.8,v/stepLength)
+    // Take a quick bracing step and a slower adjustment with the other
+    // boot. Preserve any swing already in progress when contact occurs.
+    if (actor.reel) cadence=max(cadence,2.8+1.95*actor.stun)
     const contacts=this.contacts
     if (!this.moving) {
       // On take-off, lift the trailing foot first. On a turn, move whichever

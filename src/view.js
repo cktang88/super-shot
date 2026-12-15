@@ -129,7 +129,7 @@ function actor(e) {
   const prints = sentinel.feet.map(shadow)
   group.add(shade.mesh,...prints)
   sentinel.socket.add(light)
-  return {root:group, dispose(){ group.children[0].material.dispose(); shade.mesh.material.dispose() }, update(time, target, g) {
+  return {root:group, item, dispose(){ group.children[0].material.dispose(); shade.mesh.material.dispose() }, update(time, target, g) {
     group.position.copy(e.pos)
     group.rotation.y = e.gait.yaw
     const armed = e.kind !== 'fists'
@@ -256,7 +256,19 @@ export class View {
         fx.impact(data.pos,data.dir.clone().negate(),data.kind==='mug'?0xffffff:mint,.87)
         break
       case 'parry': fx.flash(data.pos,mint,1.45); this.kick = .048; break
-      case 'disarm': fx.impact(up(data.pos,1.3),game.dir.clone().negate(),mint); break
+      case 'disarm': {
+        // Preserve the held transform right through the first tumbling frame.
+        const held=this.figures.get(data.enemy)?.item
+        if (held && data.loose) {
+          const release=transferPose(held,new T.Matrix4())
+          release.origin=data.loose.pos.clone()
+          this.releases.set(data.loose,release)
+        }
+        const dir=data.dir || game.dir
+        fx.impact(up(data.pos,1.3),dir.clone().negate(),mint)
+        if (data.thrown) this.shake=.009
+        break
+      }
       case 'enemyFire': fx.flash(data.pos,fire,.83); break
       case 'wall': fx.impact(data.pos.clone().addScaledVector(data.dir,-.046),data.dir.clone().negate(),data.hostile ? fire : mint,.6); break
       case 'cancel': fx.impact(data.pos,data.dir,mint,1.25); break

@@ -144,7 +144,7 @@ test('throwing a held weapon disarms the opponent and leaves the player unarmed'
   assert.equal(game.enemies[0].kind, 'fists')
 })
 
-test('the bottle bursts on impact and is consumed', () => {
+test('the bottle bursts, staggers the runner and is consumed', () => {
   const { game, events } = start()
   game.update(1.44, { x: -1, z: 0 })
   game.take()
@@ -155,7 +155,10 @@ test('the bottle bursts on impact and is consumed', () => {
   game.look(game.yaw - yaw, 0)
   game.attack()
   game.update(.55, forward)
-  assert.ok(runner.dead)
+  assert.equal(runner.dead,false)
+  assert.equal(runner.kind,'fists')
+  assert.ok(runner.stun>0 && runner.reel)
+  assert.ok(events.includes('disarm'))
   assert.ok(events.includes('cancel'))
   assert.equal(game.item.kind, 'fists')
   assert.ok(!game.drops.some(d => d.kind === 'shard'))
@@ -190,7 +193,8 @@ test('the returning disc catches itself while the player moves sideways', () => 
   game.update(1.1, right)
   assert.equal(game.item.kind, 'disc')
   assert.equal(game.catches, 1)
-  assert.equal(game.kills, 1)
+  assert.equal(game.kills, 0)
+  assert.ok(game.enemies.some(e=>e.kind==='fists' && e.reel && e.stun>0))
 })
 
 test('parrying an incoming volley reverses a live bolt without spending ammo', () => {

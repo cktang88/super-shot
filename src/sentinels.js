@@ -286,7 +286,7 @@ export function createSentinel(kind = 'ranger') {
   function animate({
     id = 0, time = 0, phase = 0, speed = 0, charge = 0, attack = 0,
     stun = 0, armed = true, aim = 0, death = 0, strafe = 0, melee = fast || heavy, pose,
-    kind: item = 'pulse', gait, dead = death>0, firingPose,
+    kind: item = 'pulse', gait, reel, dead = death>0, firingPose,
   } = {}) {
     if (gait) {
       speed=gait.speed
@@ -304,7 +304,8 @@ export function createSentinel(kind = 'ranger') {
     }
     previousStun=stun
     wasDead=dead
-    const blend=dead ? ramp(death/.66) : ramp((1-stun)/.235)
+    const progress=1-stun
+    const blend=dead ? ramp(death/.66) : ramp(progress/(reel ? .095 : .235))
     if(blend===1) reaction=undefined
     function react(index) {
       if(!reaction) return
@@ -333,31 +334,40 @@ export function createSentinel(kind = 'ranger') {
     const breath = sin(time*(heavy?2.72:3.36) + id*2.4)*idle
     const balance = sin(time*1.73 + id*3.28)*idle
     const glance = sin(time*2.1+id)*cos(time*.93+id*2)*idle
-    const stagger = sin(stun * PI) * .74 + stun * .36
+    // A sharp shoulder recoil leads the head. The knees give later,
+    // then the torso pitches over the supporting foot and rises to guard.
+    const stagger = reel ? 0 : sin(stun * PI) * .74 + stun * .36
+    const recoil = reel ? (1-ramp((progress-.105)/.32))*reel.force : 0
+    const plant = reel ? ramp((progress-.06)/.31)*(1-ramp((progress-.42)/.58)) : 0
+    const brace = reel ? ramp((progress-.19)/.32)*(1-ramp((progress-.55)/.45)) : 0
+    const twist = reel ? reel.turn*(recoil+.39*plant-.21*brace) : 0
+    const back = reel ? reel.back*recoil : 0
+    const swayHit = reel ? reel.lateral*recoil : 0
     const fall = ease(death)
-    const roll = -.066*sway - .084*strafe - .24*stagger - .44*fall +
+    const roll = -.37*swayHit + .21*twist - .066*sway - .084*strafe - .24*stagger - .44*fall +
       (close ? 0 : .048) + .024*balance - .071*turn - .052*kick
     const bendFocus = reaction ? reaction.motion.w*(1-blend)+focus*blend : focus
     const bendStrafe = reaction ? reaction.motion.z*(1-blend)+strafe*blend : strafe
-    const crouch = (close ? .09 : .026) * focus + .046 * lunge + .16 * stagger + .12 * fall
+    const crouch = .144*plant + .046*brace + (close ? .09 : .026) * focus + .046 * lunge + .16 * stagger + .12 * fall
     const base = gait?.hip
     const rest = .915 - .023*move - (fast ? .061 : 0) - move*.025*cos(phase*2)
     const h = (base?.y ?? rest) - crouch + breath*.004
-    hip.position.set((base?.x ?? .026*sway) + .011*balance + .06*stagger,
-      h, (base?.z ?? 0) + .115*lunge - .24*fall)
-    hip.rotation.set(.065, (base?.yaw ?? .22*sway-.13) + .025*balance,
+    hip.position.set((base?.x ?? .026*sway) + .011*balance + .06*stagger + .04*swayHit,
+      h, (base?.z ?? 0) + .115*lunge - .24*fall - .037*back)
+    hip.rotation.set(.065, (base?.yaw ?? .22*sway-.13) + .025*balance + .26*twist,
       (base?.roll ?? .06*sway) - .14*fall)
     torso.position.copy(hip.position)
     const wind = !armed ? leading*(.27*focus-.42*lunge) :
       maul ? -.23-.16*focus+.41*lunge : close ? .1-.57*focus+.47*lunge : -.16-.13*focus
     torso.rotation.set(
       .102 + (close ? .25 : .087)*move + .096*focus + .19*lunge - .018*breath -
-      .074*kick - .6*stun + .35*stagger - 1.05*fall,
-      -.152*sway + wind + look*.48 + turn*.068 + .042*balance + .5*stagger + .78*fall,
+      .074*kick - (reel ? .47*back-.38*brace : .6*stun) + .35*stagger - 1.05*fall,
+      -.152*sway + .71*twist + wind + look*.48 + turn*.068 + .042*balance + .5*stagger + .78*fall,
       roll,'YXZ')
     head.position.set(.006*balance, .767+.003*breath, .062).applyQuaternion(torso.quaternion).add(torso.position)
-    head.rotation.set(.093 - .88*aim + .02*breath + .019*sway - .23*stun + .47*stagger - 1.6*fall,
-      look + .092*glance - .115*focus*Number(close) + .7*fall,
+    const whiplash=reel ? ramp((progress-.025)/.14)*(1-ramp((progress-.17)/.27)) : 0
+    head.rotation.set(.093 - .88*aim + .02*breath + .019*sway - (reel ? .63*reel.back*whiplash-.52*brace : .23*stun) + .47*stagger - 1.6*fall,
+      look + .77*twist + .092*glance - .115*focus*Number(close) + .7*fall,
       roll*.39 - .061*focus - .095*kick + .032*turn,'YXZ')
 
     react(HIP)
@@ -384,7 +394,7 @@ export function createSentinel(kind = 'ranger') {
         boot.rotation.set(lift*(.62-.52*step),side*(.23-.15*move)+.45*strafe,0)
         pole.set(side*(.26+.18*bendFocus)+bendStrafe*.54,0,1)
       }
-      react(BOOT+j)
+      if (!reel || dead) react(BOOT+j)
       solve(thigh,shin,boot,pole,true)
       feet[i].position.set(0,-.099,.064).applyQuaternion(boot.quaternion).add(boot.position)
       feet[i].quaternion.copy(boot.quaternion)
@@ -463,6 +473,19 @@ export function createSentinel(kind = 'ranger') {
       if (dead) {
         hand.position.set((.455+.12*fall)*side,h+.23+.27*fall+side*.11,.31-.28*fall)
         hand.rotation.set(-.32+.6*fall,-.48*side,.75*side)
+      } else if (reel) {
+        // The released hand flicks open and trails the dropped item.
+        // The free arm reaches for balance before folding across the chest.
+        const lead=i===0
+        const open=1-ramp((progress-(lead?.15:.25))/.39)
+        const fold=brace*(lead ? .78 : 1)
+        offset.set(side*((lead?.42:.49)+.048*open)+.105*swayHit,
+          h+(lead?.58:.29)+.074*recoil,.24+.09*back)
+        hand.position.lerp(offset,open)
+        hand.position.lerp(offset.set(side*(lead?.236:.102),h+(lead?.22:.427),
+          lead?.375:.455),fold)
+        rollPose.set(-.49*open+.34*fold,-side*(.41+.44*fold),side*(1.07*open+.64*fold),'YXZ')
+        hand.quaternion.slerp(grip.setFromEuler(rollPose),max(open,fold))
       } else if (stun) {
         const loose = ramp((stun-.04)*1.94)
         const rise = i===0 ? .455*stun : .225*stun
