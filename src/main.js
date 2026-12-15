@@ -407,13 +407,13 @@ function updateHud(dt,target) {
   const screenEdge = 1 / Math.hypot(1,1 / view.camera.projectionMatrix.elements[0])
   let count=0
   for (const e of g.enemies) {
-    if (e.dead || e.charge<.34) continue
+    if (e.dead || (!e.burst && e.charge<.34)) continue
     const bearing = Math.atan2(e.pos.x-g.pos.x,g.pos.z-e.pos.z)+g.yaw
     if (Math.cos(bearing) > screenEdge) continue
     const marker = danger.children[count] || danger.appendChild(document.createElement('i'))
     marker.className=''
     marker.style.transform = 'rotate('+bearing+'rad) translateY(-19vmin)'
-    marker.style.opacity = e.charge
+    marker.style.opacity = e.burst ? 1 : e.charge
     count++
   }
   // Use amber for entrances behind the player, leaving red to indicate

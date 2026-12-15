@@ -214,7 +214,8 @@ export class Game {
     v.y = toward ? 3.35 : 2.95
     const loose=this.drop(armed(e.kind), up(e.pos, 1.36), v)
     e.kind = 'fists'
-    e.burst = 0
+    e.lock = null
+    e.burst = e.attack = e.charge = 0
     return loose
   }
 
@@ -264,7 +265,8 @@ export class Game {
 
   hit(e, dir, strength = 1, style = '') {
     if (e.dead) return
-    e.reel=null
+    e.reel=e.lock=null
+    e.burst=0
     e.life -= strength
     e.charge = 0
     e.attack = 0
@@ -512,6 +514,7 @@ export class Game {
     if (!e.stun && e.reel) e.reel=null
     e.attack = dec(e.attack, dt * 2.75)
     if (e.flyby && !e.attack) e.flyby=null
+    if (!e.burst && e.wait>0 && e.attack<.55) e.lock=null
     e.path -= dt
     if (e.push && !e.stun) e.push=null
     if (e.push) {
@@ -526,14 +529,16 @@ export class Game {
       if (e.push.lengthSq()<.01 && e.pos.y===floor) e.push=null
     }
     if (e.reel || e.stun > .15) { e.speed = 0; return }
-    const ray = this.eye.sub(up(e.pos,1.35))
+    // Commit to the point signalled by the glint. A burst shares one
+    // world-space target, even when the player crosses the room mid-volley.
+    const ray = (e.lock?.clone() || this.eye).sub(up(e.pos,1.35))
     const delta = flat(ray), distance = delta.length()
     e.aim = Math.atan2(ray.y, distance)
     delta.normalize()
     const melee = !!gear[e.kind].range
     const los = this.space.clear(up(e.pos,1.35),this.eye,.04)
     const range = melee ? gear[e.kind].range * .69 : 23
-    const valid = los && distance <= range && Math.abs(ray.y) < (melee ? 1.55 : 10)
+    const valid = e.lock || (los && distance <= range && Math.abs(ray.y) < (melee ? 1.55 : 10))
     const ease = this.threat
     const chase = !valid || distance > (melee ? 1.25 : 8)
     if (e.path <= 0) {
@@ -557,6 +562,7 @@ export class Game {
     if (distance < 1 && Math.abs(ray.y)<2.1) stride.addScaledVector(delta,-1.6)
     let speed = e.type === 'warden' ? 2.34 : melee ? 3.5 : 1.65
     speed *= (1 - .85 * e.charge) * (1 - .62 * e.attack) * ease
+    if (e.lock) { stride.set(0,0,0); e.strafe=0 }
     e.speed = clamp(stride.length() * speed / 3.1)
     e.phase += e.speed * dt * 10.2
     const floor = this.space.move(e.pos,stride.clampLength(0,1).multiplyScalar(speed*dt),.365)
@@ -572,6 +578,12 @@ export class Game {
     const windup = melee ? .48/ease : (e.kind === 'lance' ? 1.13 : .79)/ease +
       (.06 - tips[e.kind][2]) / boltSpeed
     e.charge += dt / windup
+    if (!melee && !e.lock && e.charge>=.72) {
+      // Back out of contact range instead of spawning a bolt inside the
+      // player's collision volume. Leave a readable final beat to evade.
+      if (distance<1.85) { e.charge=.71; return }
+      e.lock=up(this.eye,-.39)
+    }
     if (e.charge < 1 && !e.burst) return
     e.charge = 0
     e.attack = 1
@@ -583,7 +595,7 @@ export class Game {
       else this.hurt(e.pos)
       return
     }
-    const {source:start,axis:aim} = enemyShot(e,up(this.eye,-.39))
+    const {source:start,axis:aim} = enemyShot(e,e.lock)
     this.bolt(start,aim,e.kind,true)
     if (e.kind === 'scatter') {
       for (const angle of [-.21,-.105,.105,.21]) {
@@ -783,7 +795,7 @@ export class Game {
     } else this.air = 1
     for (const e of this.enemies) {
       this.stepEnemy(e,world,dt)
-      e.gait.update(e,e.flyby || this.pos,world,this.space)
+      e.gait.update(e,e.flyby || e.lock || this.pos,world,this.space)
     }
     for (const b of this.bolts) if (!b.remove) this.stepBolt(b,world)
     for (const d of this.drops) this.stepDrop(d,world,dt)

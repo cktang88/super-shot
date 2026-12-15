@@ -1,0 +1,72 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Game, boltSpeed } from '../src/game.js'
+import { skipOpening } from '../tools/fixture.js'
+
+function trial(kind,level=1,distance=4) {
+  const shots=[]
+  const g=skipOpening(new Game({
+    bounds:[14,14], start:[0,5], spawns:[[0,1]], waves:[[[0,kind,0]]],
+    boxes:[],items:[],
+  },1,level,false,name=>{if(name==='enemyFire') shots.push(...g.bolts.filter(b=>b.age===0))}))
+  const [e]=g.enemies
+  // Move to a closer encounter after materialization.
+  e.pos.z=g.pos.z-distance
+  e.wait=0
+  return {g,e,shots}
+}
+
+const still={x:0,z:0}
+test('one short sidestep beats a whole automatic burst even on the last difficulty',()=>{
+  for(const hz of [30,60,120]) for(const side of [-1,1]) for(const distance of [2,4,8]) {
+    const {g,e,shots}=trial('stream',2,distance)
+    const dt=1/hz
+    for(let i=0;i<10*hz && !e.lock;i++) g.update(dt,still)
+    assert.ok(e.lock)
+    const start=g.time
+    const point=e.lock.clone()
+    // Dodge once, then stop. No invulnerability, parry, or further input.
+    for(let i=0;i<Math.round(.2*hz);i++) g.update(dt,{x:side,z:0})
+    for(let i=0;i<22*hz && g.time-start<1.9;i++) g.update(dt,still)
+    assert.equal(shots.length,3)
+    for(const b of shots) {
+      assert.equal(b.speed,boltSpeed)
+      assert.ok(b.source.distanceTo(shots[0].source)<1e-6)
+      assert.ok(b.dir.dot(point.clone().sub(b.source).normalize())>.999999)
+    }
+    assert.equal(g.life,1)
+    assert.equal(g.parries,0)
+  }
+})
+
+test('dodging at the flash works against the other ranged roles',()=>{
+  for (const kind of ['pulse','scatter','lance']) {
+    const {g,e}=trial(kind,2,4)
+    for(let i=0;i<600 && !e.lock;i++) g.update(1/60,still)
+    assert.ok(e.lock)
+    g.update(.44,{x:-1,z:0})
+    g.update(7,still)
+    assert.equal(g.life,1,kind)
+  }
+})
+
+test('standing in the marked lane still hurts and later bursts reacquire the player',()=>{
+  const {g,e,shots}=trial('stream')
+  for(let i=0;i<2000 && g.life===g.maxLife;i++) g.update(.02,still)
+  assert.equal(g.life,1)
+  assert.equal(shots.length,3)
+  g.update(.44,{x:1,z:0})
+  for(let i=0;i<2000 && !e.lock;i++) g.update(.02,still)
+  assert.ok(e.lock && e.lock.x>2)
+})
+
+test('disarming mid-burst cancels the follow-up shots and glint',()=>{
+  const {g,e,shots}=trial('stream')
+  for(let i=0;i<600 && !shots.length;i++) g.update(.02,still)
+  assert.equal(e.burst,1)
+  g.dislodge(e,true)
+  g.update(.5,{x:1,z:0})
+  assert.equal(e.lock,null)
+  assert.equal(e.burst,0)
+  assert.equal(shots.length,1)
+})

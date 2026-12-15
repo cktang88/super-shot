@@ -135,12 +135,12 @@ function actor(e) {
     const armed = e.kind !== 'fists'
     item.visible = armed
     const melee = !!gear[e.kind].range
-    const firingPose = melee ? null : enemyPose(e.kind, (e.flyby?.clone() || up(g.eye,-.39)).sub(e.pos))
+    const firingPose = melee ? null : enemyPose(e.kind, ((e.flyby || e.lock)?.clone() || up(g.eye,-.39)).sub(e.pos))
     sentinel.animate({ ...e, time, armed, melee, firingPose })
     const focus = Math.max(e.charge, e.attack * .87) * (1 - e.stun)
     light.visible = focus > .16 && !e.dead && !gear[e.kind].range
     if (light.visible) light.position.fromArray(tips[e.kind])
-    light.scale.setScalar(focus * 1.12)
+    light.scale.setScalar(focus * (e.lock && !e.attack ? 1.46 : 1.12))
     shade.update(e,g)
     for (let i=0; i<prints.length; i++) {
       const foot=sentinel.feet[i].position

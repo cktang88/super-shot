@@ -272,6 +272,19 @@ function playFrame(game, dt) {
   else if (item.kind === 'fists' && game.target() && !incoming) game.take()
   else if (aligned && clear && (ranged || range < reach - .2) && (!incoming || gear[item.kind].speed || reach)) game.attack()
 
+  // Let the input player step out of danger when a shot approaches from
+  // the side, from behind, or during an action cooldown.
+  for(const b of game.bolts) {
+    if (!b.hostile || (!game.cool && approaching)) continue
+    const toPlayer=up(game.pos,1).sub(b.pos)
+    const depth=toPlayer.dot(b.dir)
+    if (depth<0 || depth>3) continue
+    const off=toPlayer.addScaledVector(b.dir,-depth)
+    if (Math.hypot(off.x,off.z)>.47 || Math.abs(off.y)>1) continue
+    const side=off.x*b.dir.z-off.z*b.dir.x<0 ? -1 : 1
+    const theta=game.yaw-Math.atan2(b.dir.x,b.dir.z)
+    return game.update(dt,{x:side*Math.cos(theta),z:-side*Math.sin(theta)})
+  }
   const keepDistance = ranged ? 6 : item.kind === 'fists' ? 1.6 : reach - .45
   if (clear && range <= keepDistance) return game.update(dt, idle)
   const path = game.space.waypoint(game.pos, enemy.pos)
