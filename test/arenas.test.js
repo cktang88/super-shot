@@ -100,13 +100,13 @@ test('active play advances warnings independently from world time and blocks an 
   assert.equal(g.remaining,3)
   g.update(4,idle)
   assert.equal(g.warnings.length,0)
-  assert.ok(Math.abs(g.time-g.waveStart-.4)<1e-8)
+  assert.ok(Math.abs(g.time-g.waveStart-.28)<1e-8)
   for (const e of g.enemies) g.hit(e,g.dir,2)
   g.update(1.45,idle)
   assert.equal(g.wave,1)
   assert.equal(g.remaining,0)
   assert.equal(g.warnings.length,0)
-  g.update(.81,idle)
+  g.update(.93,idle)
   assert.equal(g.warnings.length,2)
   g.update(4.96,idle)
   assert.equal(g.remaining,0)
@@ -191,11 +191,11 @@ test('a cast pierces glass and breaks solid cover that absorbs the bolt',()=>{
   // Keep the target in the line of fire through both shots.
   g.enemies[0].stun=1
   g.attack()
-  g.update(.35,idle)
+  g.update(2.4,idle)
   assert.ok(g.scenery.objects.every(s=>!s.intact))
   assert.equal(g.kills,0)
   g.attack()
-  g.update(.55,forward)
+  g.update(.76,forward)
   assert.equal(g.kills,1)
 })
 
@@ -203,7 +203,7 @@ test('a core cascade breaks nearby scenery, hurts nearby sentinels and respects 
   const map = {...maps[0],props:[[0,6,.8,.8,1.8,'core'],[1,6,.7,.7,1.1,'vase'],[8,5,.7,.7,1.1,'vase']]}
   const g = skipOpening(new Game(map,0,1,false))
   g.attack()
-  g.update(2,idle)
+  g.update(4,idle)
   assert.deepEqual(g.scenery.objects.map(p=>p.intact),[false,false,true])
   assert.equal(g.life,g.maxLife)
   assert.ok(g.enemies[0].dead || g.kills>=1)

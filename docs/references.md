@@ -14,7 +14,7 @@ I sampled frames from six official trailers and the short embedded loops on the 
 
 In [a 2018 Steam reply](https://steamcommunity.com/app/322500/discussions/1/1727575977560396290/#c1736589519987260829), Sandra from the SUPERHOT Team attributes the slow passage of time at rest to small involuntary body movements. The [No Restart challenge description](https://www.trueachievements.com/game/SUPERHOT/walkthrough/4) separately lists a complete time stop as a special rule.
 
-Last Shot uses its own idle rate of 10% from the opening frame. A two-second wait advances the simulation by 200 milliseconds. Entrance warnings use a separate five-second active clock, so the player gets the same notice at rest or in motion. The [replay test](../test/replay.test.js) checks that, after the countdown, the opening projectile and runner move at 30, 60 and 120 Hz and arrive at the same positions on replay. Pause halts the simulation.
+Last Shot uses its own idle rate of 7% from the opening frame. A two-second wait advances the simulation by 140 milliseconds. Entrance warnings use a separate five-second active clock, so the player gets the same notice at rest or in motion. The [replay test](../test/replay.test.js) checks that, after the entrance effect, the opening projectile and runner move at 30, 60 and 120 Hz and arrive at the same positions on replay. Pause halts the simulation.
 
 ## Throwing and catching
 
@@ -79,6 +79,12 @@ The maps use original geometry and graphics. Photos of real places guided the ma
 - **Northbank** combines the bright grid ceiling of the [Manufacturers Trust Company Building](https://en.wikipedia.org/wiki/Manufacturers_Trust_Company_Building) with customer seating and greenery inspired by the [Union Square bank café](https://www.capitalone.com/local/union-square/). Teller partitions form side passages leading back to the central stair.
 - **Canal Street** uses [platform tile and columns](https://commons.wikimedia.org/wiki/File:IRT_Lexington_Canal_Street_Northbound_Platform.jpg), [bilingual wayfinding](https://commons.wikimedia.org/wiki/File:Canal_St_Chinese_vc.jpg) and [ceramic motifs](https://commons.wikimedia.org/wiki/File:Canal_Street_wall.jpg). A newsstand, ticket office with a breakable window, and maintenance passages divide the concourse. Screens shelter sections of the elevated route.
 
+### Glass and circulation
+
+The roof nursery takes its framed panes and planting beds from [Sky Garden](https://commons.wikimedia.org/wiki/File:The_Sky_Garden.jpg) and [a greenhouse for seedlings](https://commons.wikimedia.org/wiki/File:TomateJungpflanzenAnzuchtNiederlande.jpg). The [glazed shelter study](https://commons.wikimedia.org/wiki/File:Yorkshire_bus_stop.jpg) informed how the High Line ticket enclosure meets its beams. The Works leaves the structure open around the unfinished entrance, following [construction photographs from Wuhan](https://commons.wikimedia.org/wiki/File:Partially_completed_buildings_in_Wuhan.jpg).
+
+Indoors, the office partitions flank a doorway. Teller windows rise from counters, leaving the bank stairs open. The station keeps its ticket window and glazing along upper edges. In each location the pane can break while the frame stays in place.
+
 ### Checking the layouts
 
 Run `node tools/layout.mjs` to regenerate the [floorplans](sightlines.svg). The script checks a navigation route from the start to every authored spawn. It also flood-fills the walkable samples on each deck to find sealed pockets. Stairs are drawn separately. The review included the entrance, a side view and three additional first-person camera positions per location. Compare the [entrances](locations.webp) with the [alternate views](routes.webp).
@@ -87,9 +93,9 @@ The percentages below measure ground floor area visible from the starting point,
 
 | Location | From player before | From player now | From all three now |
 | --- | ---: | ---: | ---: |
-| Rooftop | 89% | 54% | 39% |
-| High Line | 81% | 45% | 27% |
-| The Works | 80% | 54% | 7% |
+| Rooftop | 89% | 53% | 39% |
+| High Line | 81% | 44% | 23% |
+| The Works | 80% | 54% | 6% |
 | Headquarters | 76% | 48% | 16% |
 | Northbank | 86% | 61% | 39% |
 | Canal Street | 69% | 47% | 19% |

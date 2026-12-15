@@ -45,7 +45,7 @@ for (const kind of Object.keys(objectProfiles)) {
     assert.equal(game.item.kind,'fists')
     game.update(.45,idle)
     assert.ok(prop.thrown)
-    for(let i=0;i<300 && prop.thrown;i++) game.update(1/60,idle)
+    for(let i=0;i<600 && prop.thrown;i++) game.update(1/60,idle)
     assert.equal(enemy.kind,'fists')
     assert.equal(enemy.dead,false)
     assert.ok(events.includes('objectHit'))
@@ -113,14 +113,18 @@ test('replay reproduces the rooftop mug throw, midair catch and kick finish', ()
   tape.record(g,.15,idle)
   tape.apply(g,'look',g.yaw+.15,g.pitch)
   tape.record(g,.33,idle)
-  for (const [method,dt] of [['toss',3.8],['evade',.225],['take',.15],['kick',.45]]) {
+  tape.apply(g,'toss')
+  for(let i=0;i<600 && !events.includes('disarm');i++) tape.record(g,1/60,idle)
+  for (const [method,dt] of [['evade',.225],['take',.15],['kick',.45]]) {
     tape.apply(g,method,...(method==='evade' ? [{x:0,z:1}] : []))
     tape.record(g,dt,idle)
   }
   assert.equal(g.kills,1)
   assert.equal(g.catches,1)
   const replay = tape.playback(name=>replayed.push(name))
-  assert.ok(replay.advance(5).complete)
+  let complete=false
+  for(let i=0;i<50 && !complete;i++) complete=replay.advance(.5).complete
+  assert.ok(complete)
   assert.deepEqual(replayed,events)
   assert.equal(replay.game.score,g.score)
 })

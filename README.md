@@ -1,6 +1,6 @@
 # Last Shot
 
-A first-person city thriller played in slow motion. Stand still to slow the world to 10% speed. Every arrival starts with five seconds of rising heat, sparks and a visible countdown. Press P or Esc to pause. Move to accelerate time, dash through a glass partition, or knock an item loose and catch it before it lands.
+A first-person city thriller played in slow motion. Stand still to slow the world to 7% speed. Each enemy forms over five seconds, with a band of heat rising from their feet to their head. Press P or Esc to pause. Move to accelerate time, dash through a glass partition, or knock an item loose and catch it before it lands.
 
 ![The opening encounter on Rooftop, captured in the game](docs/gameplay.webp)
 
@@ -10,12 +10,18 @@ A first-person city thriller played in slow motion. Stand still to slow the worl
 
 Run `npm ci` and `npm run dev` with Node.js 22.12 or later, then open [localhost on port 3000](http://localhost:3000/). A current browser with WebGPU or WebGL2 is required. Use `npm run package` to create a self-contained `dist/Last-Shot.html` with the game, fonts, previews and license notices embedded. That command also builds the static site in `dist/`.
 
-**Play** starts on Rooftop. **Locations** lets you start anywhere and choose a mode. Scripted has three hand-staged waves per location with timed reinforcements. Shuffle changes entrances, roles and timing. Endless keeps adding waves and restores one life after every third clear. Scores are saved locally by location, mode and difficulty.
+**Play** starts on Rooftop. **Locations** lets you choose any of the 18 levels. Each location has three levels of three waves each. Clear a level to move to the next one in the same location. After level three, you can continue to the next location. A check mark records each clear for the selected difficulty and mode.
+
+- **Scripted** uses timed groups and hand-picked entrances. Some enemies follow a route across the scene before turning to face you. Getting close can attract their attention earlier.
+- **Shuffle** varies the entrances, roles and timing for the selected level. A replay uses the same random seed.
+- **Endless** keeps adding waves and restores one life after every third clear.
+
+Starting in level two, look for **gold suits**. The first hit breaks their armor and turns the suit red. Until then they keep moving and holding their item, even if you hit them with a thrown object. An entire spread counts as one impact against armor. Once the suit turns red you can disarm or stagger them normally.
 
 | Location | What to look for |
 | --- | --- |
-| Rooftop | An opening near miss, glass windbreaks and a nearby blade |
-| High Line | A passing train and two glass screens across the approach |
+| Rooftop | An opening near miss, a glazed nursery and a nearby blade |
+| High Line | A passing train and a glazed ticket hall |
 | The Works | Concrete columns, open construction bays and a returning disc |
 | Headquarters | An office atrium with three routes up to the crossing |
 | Northbank | Teller windows, a central staircase and a wraparound mezzanine |
@@ -44,7 +50,9 @@ Run `npm ci` and `npm run dev` with Node.js 22.12 or later, then open [localhost
 
 On a touchscreen, drag the left stick to move and swipe to look. Use the labeled buttons for actions. On desktop, try **E** up close to disarm a figure and **E** again to make an airborne catch. The crimson trails show incoming shots. Black objects with a mint marker can be picked up.
 
-Every shot travels at 7.5 world units per second, including reflected shots. At 10% speed a shot covers just 0.75 units per second. Aim ahead of a moving target. The entrance timer runs at normal speed while you play. Pausing freezes it. Amber arrows count down entrances outside your view. If the spot is occupied when the timer expires, the next entrance gets a fresh five seconds.
+Both sides’ shots travel at 7.5 units per world second. At rest they cover 0.525 units per real second. Running brings the world up to 74% speed, or 5.55 units per real second. Aim ahead of moving targets. Entrance effects run on active play time and freeze on pause. Amber arrows brighten as hidden enemies form. If someone blocks a marked spot, the replacement entrance gets a fresh five seconds.
+
+Move within 1.5 units of an airborne item to see **Catch**. Press **E** or tap **Grab** before the item leaves reach. Walls and intact glass block a catch. The returning disc still catches itself if your hands are empty.
 
 The bright flash marks the point an enemy has committed to. A short sidestep can clear an entire three-shot burst. Enemies take turns making that final commitment. Several shots can still be in the air together, so look for a solid corner before you move.
 
@@ -64,7 +72,8 @@ After a run, **Watch replay** resimulates the same inputs and random seed with p
 
 - [Simulation](src/game.js) runs movement, projectiles, encounters and breakables on separate player and world clocks. [Collision and routing](src/space.js) cover stairs, raised floors and the space beneath them. [Item recovery](src/rearm.js) uses the same routes. [Pursuit](src/navigation.js) accounts for other characters and tight corners. Run `node tools/layout.mjs` to check the floors and redraw the sightline plans.
 - Run `node tools/pursuit.mjs` to simulate a runner pursuing a stationary player at 30 Hz. The check visits each ordered pair of spawn and starting points, then tests wall contacts. It counts failed approaches and direction changes greater than 120° in one frame.
-- [Entrance cues](src/arrival.js) use four batches for heat on the floor, rising air, sparks and digits. [Footwork](src/gait.js) tracks planted feet while the upper body turns. [Tailoring](src/suiting.js), [fabric shading](src/fabric.js) and [portraits](src/portrait.js) distinguish the three roles.
+- [Encounter scripts](src/encounters.js) set group timing, entrances and opening routes. Reinforcements in levels two and three wait for both their scheduled time and enough eliminations to keep the combined number of announced and active opponents at five or fewer.
+- [Entrance cues](src/arrival.js) use a rising reveal on the character, clothing and held object, with a heated floor and sparks. [Footwork](src/gait.js) tracks planted feet while the upper body turns. [Tailoring](src/suiting.js), [fabric shading](src/fabric.js) and [portraits](src/portrait.js) distinguish the three roles.
 - [Title](src/title.js), [characters](src/sentinels.js), [hands](src/relics.js), [prop designs](src/collection.js) and [locations](src/levels.js) use procedural geometry. The title tracks the pointer and respects reduced motion. [Audio](src/audio.js) is synthesized with Web Audio.
 - [Three.js r187](https://threejs.org/) uses WebGPU with a WebGL2 fallback. The [TSL pipeline](src/pipeline.js) combines painted surfaces, screen-space bounce light and ray-marched floor reflections. High adds denoised [GT-VBAO](https://github.com/norio/three-gtvbao), sun shafts and FXAA. Screen-space lighting can only sample surfaces in the camera view. Low skips the expensive screen effects.
 - Medium and High enable optional lens effects. Switch them off in Settings for a flat projection. The [framing study](docs/references.md#field-of-view-and-motion) explains the 60° vertical field of view and how the two camera passes line up.

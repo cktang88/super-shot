@@ -151,7 +151,8 @@ test('the catch prompt appears only after moving into reach and stays clear afte
   assert.equal(game.target(),undefined)
   game.take()
   assert.equal(game.item.kind,'fists')
-  game.update(3.93,idle)
+  for(let i=0;i<600 && e.kind!=='fists';i++) game.update(1/60,idle)
+  game.update(.38,idle) // Let the rebound and the rising item diverge.
   assert.equal(e.kind,'fists')
   assert.equal(game.target(),undefined)
   game.evade({x:0,z:1})

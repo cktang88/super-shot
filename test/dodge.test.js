@@ -27,7 +27,7 @@ test('one short sidestep beats a whole automatic burst even on the last difficul
     const point=e.lock.clone()
     // Dodge once, then stop. No invulnerability, parry, or further input.
     for(let i=0;i<Math.round(.2*hz);i++) g.update(dt,{x:side,z:0})
-    for(let i=0;i<22*hz && g.time-start<1.9;i++) g.update(dt,still)
+    for(let i=0;i<29*hz && g.time-start<1.9;i++) g.update(dt,still)
     assert.equal(shots.length,3)
     for(const b of shots) {
       assert.equal(b.speed,boltSpeed)
@@ -42,10 +42,10 @@ test('one short sidestep beats a whole automatic burst even on the last difficul
 test('dodging at the flash works against the other ranged roles',()=>{
   for (const kind of ['pulse','scatter','lance']) {
     const {g,e}=trial(kind,2,4)
-    for(let i=0;i<600 && !e.lock;i++) g.update(1/60,still)
+    for(let i=0;i<1200 && !e.lock;i++) g.update(1/60,still)
     assert.ok(e.lock)
     g.update(.44,{x:-1,z:0})
-    g.update(7,still)
+    g.update(11,still)
     assert.equal(g.life,1,kind)
   }
 })
@@ -91,20 +91,20 @@ test('at full speed the player can react after the flash and avoid all three rou
   for(const hz of [30,60,120]) for(const side of [-1,1]) {
     const {g,e,shots}=trial('stream',2,4)
     const dt=1/hz
-    // Hold against the rear boundary to keep the world at real time.
+    // Hold against the rear boundary to keep the world at maximum speed.
     g.pos.z=13.67
     e.pos.z=9.67
-    g.scale=1
+    g.scale=.74
     const run={x:0,z:-1}
     for(let i=0;i<2*hz&&!e.lock;i++) g.update(dt,run)
     assert.ok(e.lock)
     const clock=g.time
-    for(let i=0;i<Math.ceil(.22*hz);i++) g.update(dt,run)
+    for(let i=0;i<Math.ceil(.29*hz);i++) g.update(dt,run)
     for(let i=0;i<Math.ceil(.24*hz);i++) g.update(dt,{x:side,z:0})
-    for(let i=0;i<hz;i++) g.update(dt,run)
+    for(let i=0;i<1.54*hz;i++) g.update(dt,run)
     assert.equal(shots.length,3)
     assert.equal(g.life,1)
     assert.ok(g.time-clock>=1.45)
-    assert.equal(g.scale,1)
+    assert.equal(g.scale,.74)
   }
 })
