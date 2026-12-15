@@ -286,7 +286,7 @@ function hand(root, side) {
   const direction = new V(), axis = new V(0, 0, 1)
   return {
     pivot,
-    update(spread, twist = 0) {
+    update(spread, twist = 0, brace = 0) {
       body.rotation.y = twist
       const curl = 1 - spread
       bones[0].rotation.y = .12 + 1.05*curl
@@ -295,6 +295,7 @@ function hand(root, side) {
       thumbBone.rotation.y = -.08 + .96*spread
       thumbBone.rotation.x = -.22 + .66*spread
       arm.position.copy(wrist).applyQuaternion(body.quaternion).applyQuaternion(pivot.quaternion).add(pivot.position)
+      elbow.x = .396*side + .46*brace
       direction.subVectors(elbow, arm.position)
       arm.scale.z = Math.max(.88, direction.length()/.378)
       arm.quaternion.setFromUnitVectors(axis, direction.normalize())
@@ -365,7 +366,7 @@ export function createHands() {
     const guard = beat(a.parry, .076, .405)
     const grab = beat(a.throw, .092, .34)
     const reach = 1 - ease(a.catch/.31)
-    const recoilTime = kind === 'stream' ? .109 : kind === 'pulse' ? .215 : .35
+    const recoilTime = kind === 'stream' ? .109 : kind === 'pulse' ? .275 : .35
     const strength = { pulse: 1, stream: .43, scatter: 1.52, lance: 1.34 }[kind] || .4
     const recoil = strength * (beat(a.fire, .033, recoilTime) - .12*beat(a.fire, recoilTime, recoilTime*1.35)) + .13*beat(a.dry, .025, .14)
     const melee = kind === 'saber' || kind === 'maul', throwing = kind === 'shard' || kind === 'disc'
@@ -374,8 +375,9 @@ export function createHands() {
     const bracing = beat(swing, .065, .128)
     const slash = beat(swing, .196, .51)
     const extend = beat(swing, .145, .31)
-    const drift = sin(time*2.7)*.0025, bob = run*sin(step)*.009, stride = run*cos(step*.5)*.012
-    let open = 0, support = .05
+    const sway = isRanged(kind) ? .48 : 1
+    const drift = sin(time*2.7)*.0025, bob = run*sin(step)*.009*sway, stride = run*cos(step*.5)*.012*sway
+    let open = 0, support = .05, brace = 0
 
     // The mount converts a palm-space grip to the item's long axis.
     mount.position.set(0, 0, 0)
@@ -391,7 +393,8 @@ export function createHands() {
     } else if (melee) {
       mount.rotation.x = half
       mount.rotation.z = kind === 'maul' ? 1.85 : -.42
-      place(r, 1, .26, -.196, -.397, kind === 'maul' ? -.85 : -.892, .19, -.39)
+      if (kind === 'maul') place(r, 1, .26, -.196, -.397, -.85, .19, -.39)
+      else place(r, 1, .263, -.213, -.425, -.392, -.08, -.235)
       place(r, bracing, .352, -.136, -.398, -.35, -.14, -.85)
       place(r, slash, -.135, -.202, -.422, -1.41, .24, 1.43)
       r.position.y += extend*.18
@@ -415,13 +418,23 @@ export function createHands() {
         mount.position.set(-.011,.016,-.012)
         open = .26
       }
+    } else if (kind === 'pulse') {
+      // Idle shows the top plane in deep perspective. The wrist rises
+      // and rolls outward on the kick, then settles back below the frame.
+      place(r, 1, .138, -.272, -.455, .096, .012, -.035)
+      r.position.x += (.052 + kickSide*.004)*recoil
+      r.position.y += .112*recoil
+      r.position.z += .036*recoil
+      r.rotation.x += .368*recoil
+      r.rotation.z -= (.007 + kickSide*.02)*recoil
     } else {
-      if (kind === 'pulse') place(r, 1, .27, -.202, -.415, -.111, .285, -.052)
-      else place(r, 1, .256, -.225, -.462, -.074, .202, .031)
+      if (kind === 'stream') place(r, 1, .153, -.238, -.396, .114, .03, -.034)
+      if (kind === 'scatter') place(r, 1, .16, -.285, -.427, .067, .02, -.046)
+      if (kind === 'lance') place(r, 1, .17, -.289, -.485, .029, .018, -.042)
       r.position.y += recoil*.019 + charge*.006
       r.position.z += recoil*.036
       r.position.x += kickSide*recoil*.012 - charge*.03
-      r.rotation.x += recoil*.23
+      r.rotation.x += recoil*.18
       r.rotation.z += kickSide*recoil*.059 - charge*.08
     }
 
@@ -447,11 +460,11 @@ export function createHands() {
     support += sprint
     for (const h of [l, r]) {
       const sign = h === r ? 1 : -1
-      h.position.x += drift + stride - yaw*.031 - strafe*.019
-      h.position.y += bob + drift*1.6 + pitch*.027 - bounce*.046 - lift*.23 + land*.017 - slide*.052
+      h.position.x += drift + stride - (yaw*.031 + strafe*.019)*sway
+      h.position.y += bob + drift*1.6 + (pitch*.027 - bounce*.046)*sway - lift*.23 + land*.017 - slide*.052
       h.position.z += lift*.07 + slide*.021
-      h.rotation.y += yaw*.084 + lift*.43*sign - stride*1.1
-      h.rotation.x += bob*.78 - lift*.73 - pitch*.066 + drift*1.5
+      h.rotation.y += yaw*.084*sway + lift*.43*sign - stride*1.1
+      h.rotation.x += bob*.78 - lift*.73 - pitch*.066*sway + drift*1.5
       h.rotation.z -= strafe*.09 + sign*(slide*.48 + lift*.62 - .09*land)
     }
     // Compress the stance and lower both arms on phones, retaining a single
@@ -473,12 +486,13 @@ export function createHands() {
     if (both) {
       const grip = leftTarget.set(-.033, kind === 'lance' ? .048 : .038, kind === 'stream' ? -.21 : -.278)
         .applyQuaternion(r.quaternion).add(r.position)
-      place(l, 1 - Math.max(guard, punch, sprint), grip.x, grip.y, grip.z,
+      brace = 1 - Math.max(guard, punch, sprint)
+      place(l, brace, grip.x, grip.y, grip.z,
         1.23 + r.rotation.x, -.19 + r.rotation.y, .39 + r.rotation.z)
       support = .20 + guard*.61
     }
     right.update(open, melee || kind === 'shard' ? 1.06 : 0)
-    left.update(Math.min(1, support))
+    left.update(Math.min(1, support), 0, brace)
   }
   const leftTarget = new V()
   equip('fists')
