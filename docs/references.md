@@ -13,7 +13,7 @@ I sampled frames from six official trailers and the short embedded loops on the 
 ## Art direction
 
 * [Arcane production interviews and breakdown clips](https://www.netflix.com/tudum/features/arcane-season-two-behind-the-scenes) — cool silhouettes against a warm pool of light, diagonal staging, and small sharp highlights on dark costumes. Give each location its own dominant light and reserve hot red for danger.
-* [Official gallery](https://www.arcane.com/en-us/) and [Fortiche](https://forticheprod.com/) — angular planes carry expression in close shots. Use dark contours and stepped highlights on the hands, with dry brush shading on the suits and gloves.
+* [Official gallery](https://www.arcane.com/en-us/) and [Fortiche](https://forticheprod.com/) — angular planes carry expression in close shots. Use dark contours and stepped highlights on the hands. Reserve dry brush textures for the city and simplify the figures into planes of one color.
 * [The Art and Making of Arcane, sample spreads](https://insighteditions.com/products/the-art-and-making-of-arcane) — color keys and energetic marks over painted forms. Combine solid models with graphic cuts of light, fragmented reflections and broken silhouettes.
 
 ## Arena layout and encounter timing

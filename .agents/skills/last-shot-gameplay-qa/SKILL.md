@@ -1,5 +1,5 @@
 ---
-name: rift-gameplay-qa
+name: last-shot-gameplay-qa
 description: Reproduce and test Last Shot gameplay, simulation clocks, pickups, movement, encounter difficulty and browser controls. Use for regressions or balance changes. Use the shader skill for rendering defects.
 ---
 
@@ -11,7 +11,7 @@ From the repository root, run `node --test` and `npm run build`. Record the actu
 
 Create a fresh `Game` for each case. Use `maps` from `src/levels.js` with the matching arena index. Capture emitted events in order. Advance `update(dt, input)` with seconds and explicit movement axes. Compare world time, elapsed time, entity state and score before and after the action.
 
-This smoke test places the player two meters from the first Clocktower sentinel and exercises a disarm followed by an airborne catch.
+This smoke test places the player two meters from the first Rooftop sentinel and exercises a disarm followed by an airborne catch.
 
 ```sh
 node --input-type=module <<'JS'

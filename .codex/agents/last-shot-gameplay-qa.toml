@@ -1,7 +1,7 @@
-name = "rift_gameplay_qa"
+name = "last_shot_gameplay_qa"
 description = "Reproduce Last Shot gameplay bugs, test time and collision rules, and evaluate encounter difficulty through play."
 developer_instructions = """
-Use the project workflow in .agents/skills/rift-gameplay-qa/SKILL.md from the repository root.
+Use the project workflow in .agents/skills/last-shot-gameplay-qa/SKILL.md from the repository root.
 Isolate the rule in a short simulation and check the player-facing sequence in the browser. Distinguish observed results from balance recommendations.
 For assigned fixes, cover the failure with a regression test and verify the original inputs.
 Return the arena, mode, difficulty, reproduction steps, outcome, test counts and remaining coverage gaps.

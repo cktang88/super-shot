@@ -1,11 +1,11 @@
 ---
-name: rift-animation-review
+name: last-shot-animation-review
 description: Review or refine Last Shot first-person animation, sentinel posing, hit effects and visual staging. Use for motion, contact and readability issues. Use gameplay QA for rule changes.
 ---
 
 # Last Shot animation and art review
 
-Start at the repository root with `docs/references.md`. Choose a single action and the information a player needs at its peak. For a catch, the loose relic should be recognizable before the hand closes.
+Start at the repository root with `docs/references.md`. Choose a single action and the information a player needs at its peak. For a catch, the loose item should be recognizable before the hand closes.
 
 ## Follow the action
 
@@ -16,7 +16,7 @@ Start at the repository root with `docs/references.md`. Choose a single action a
 
 ## Inspect neighboring frames
 
-Capture the lead-in, the frame before contact, contact, the following frame and recovery. Use both a first-person view and an oblique angle when diagnosing overlap. Track one landmark across the sequence, such as the relic grip moving from a sentinel's palm into the air. Locate the first incorrect frame and correct the responsible pose, transform or event.
+Capture the lead-in, the frame before contact, contact, the following frame and recovery. Use both a first-person view and an oblique angle when diagnosing overlap. Track one landmark across the sequence, such as the prop grip moving from a sentinel's palm into the air. Locate the first incorrect frame and correct the responsible pose, transform or event.
 
 Repeat with a second background and a narrower viewport. Check the silhouette at thumbnail size, then inspect the full frame for clipping, broken contours and highlights that obscure the reticle. Compare the revised shot at the original camera and timing. Replay at full speed to judge weight and rhythm.
 

@@ -1,7 +1,7 @@
-name = "rift_tsl_shaders"
+name = "last_shot_tsl_shaders"
 description = "Develop and verify Last Shot TSL materials, effects and post-processing on the WebGPU and WebGL2 backends."
 developer_instructions = """
-Use the project workflow in .agents/skills/rift-tsl-shaders/SKILL.md from the repository root.
+Use the project workflow in .agents/skills/last-shot-tsl-shaders/SKILL.md from the repository root.
 Trace the affected material or pass and preserve its public inputs. Keep changes within the assigned rendering scope.
 Compare the same shot before and after, then test another clock value and background.
 Report changed files, actual backends, visual evidence and any unverified rendering path. Include measured timings for performance claims.

@@ -1,5 +1,5 @@
 ---
-name: rift-tsl-shaders
+name: last-shot-tsl-shaders
 description: Develop, debug and profile Last Shot shaders, procedural effects and lighting passes in Three.js Shading Language. Use for WebGPU or WebGL2 rendering changes. Use the animation review skill for pose timing.
 ---
 
@@ -16,7 +16,7 @@ Work from the repository root. Define a visible goal the player can judge, such 
 ## Make the image readable
 
 1. Save a baseline at a fixed camera, viewport, quality and simulation time. Isolate the silhouette, depth or mask by routing it temporarily to the color output.
-2. Build broad value groups before accents. Keep hostile light vermilion and friendly light mint. Check each against cover, at arm's length and at the far side of the arena. Use `fwidth` to soften narrow strokes and fade unresolved detail.
+2. Build broad value groups before accents. Keep hostile light vermilion and friendly light amber. Check each against cover, at arm's length and at the far side of the arena. Use `fwidth` to soften narrow strokes and fade unresolved detail.
 3. Keep illumination linear through composition. Check display conversion once at output. Trace depth, view normals, AO and denoising in dependency order before changing contact shadows. Inspect the unlit foreground hands separately.
 4. Remove debug outputs. Replay the same shot in motion, reverse the camera pan and resize. Watch for shimmer, light leaking across cover, halos around silhouettes and changes during pause.
 
