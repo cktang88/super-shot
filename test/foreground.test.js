@@ -56,3 +56,19 @@ test('brass moves in world time, stays behind on a turn and is recycled', () => 
   effects.clear()
   assert.ok(effects.pool.every(p=>!p.mesh.visible))
 })
+
+test('each animated panel has the same vertex positions on the single-mesh pickup',()=>{
+  for (const kind of ['pulse','stream','scatter','lance']) {
+    function vertices(held) {
+      const points=[]
+      for(const mesh of makeRelic(kind,!held,held).children) {
+        const p=mesh.geometry.getAttribute('position')
+        for(let i=0;i<p.count;i++) points.push([p.getX(i),p.getY(i),p.getZ(i)].join(','))
+      }
+      return points.sort()
+    }
+    const held=vertices(true), dropped=vertices(false)
+    assert.equal(held.length,dropped.length)
+    assert.equal(held.findIndex((p,i)=>p!==dropped[i]),-1,kind)
+  }
+})

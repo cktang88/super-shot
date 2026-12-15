@@ -1,3 +1,4 @@
+import { frame } from './collection.js'
 import * as THREE from 'three/webgpu'
 import { Follow } from './motion.js'
 import { createKick } from './kick.js'
@@ -78,14 +79,26 @@ function surfaceMaterial(drop) {
   const enamel = vec3(.13,.97,.78).mul(light.mul(3).add(.64))
   const silver = reflectance.lessThan(-4).select(nickel,
     reflectance.lessThan(-2).select(pearl,reflectance.lessThan(0).select(enamel,finish)))
-  mat.colorNode = reflectance.lessThan(-8).select(brass,silver)
+  // Bluing, smoked glass and a brushed warm inlay have independent
+  // highlight widths. Keep a dark body even under the roof skylight.
+  const satin = vec3(.47,.6,.73).mul(light.mul(1.45).add(.047)).add(cool.mul(.41))
+  const bronze = vec3(.94,.54,.23).mul(light.mul(2.23).add(.113))
+  const streak = sample.g.sub(.5).mul(.36).add(1)
+  const timber = vec3(.54,.165,.062).mul(matte.mul(3.2).add(.193)).mul(streak).add(warm.mul(.45))
+  const lens = mix(vec3(.013,.046,.054), vec3(.085,.39,.41), smoothstep(.17,.85,reflection.y))
+    .add(cool.mul(1.25)).add(warm.mul(.42))
+  const base = reflectance.lessThan(-8).select(brass,silver)
+  mat.colorNode = reflectance.lessThan(-27).select(lens,
+    reflectance.lessThan(-22).select(timber.mul(.43),
+      reflectance.lessThan(-18).select(timber,reflectance.lessThan(-14).select(bronze,
+        reflectance.lessThan(-11).select(satin,base)))))
   return mat
 }
 const material = surfaceMaterial(false)
 const dropMaterial = surfaceMaterial(true)
 const cache = new Map()
 const values = {
-  brass: -10, nickel: -6, pearl: -3, mint: -1, ink: .16, carbon: .43, graphite: .87, glass: 1.46,
+  alloy:-13, bronze:-16, umber:-20, walnut:-24, iris:-30, brass: -10, nickel: -6, pearl: -3, mint: -1, ink: .16, carbon: .43, graphite: .87, glass: 1.46,
   polish: 2.7, hide: .86, suede: .39, twill: .58, seam: 1.15,
 }
 const corners = [[1,.69],[.96,.79],[.8,.96],[.68,1],[-.68,1],[-.8,.96],[-.96,.79],[-1,.69],
@@ -115,7 +128,7 @@ class Shape {
     const side = Math.abs(normal.x) > Math.abs(normal.y)
     const cap = Math.abs(normal.z) > .73
     for (const p of d ? [a,b,c,c,d,a] : [a,b,c]) {
-      this.facets.push(paint ? values[paint] * (.95+.075*sin(p.x*.049+p.y*.05+p.z*.024)) : 0)
+      this.facets.push(paint ? values[paint] * (values[paint]<0 ? 1 : .95+.075*sin(p.x*.049+p.y*.05+p.z*.024)) : 0)
       this.textiles.push(textile)
       this.positions.push(p.x,p.y,p.z)
       this.uv.push((cap ? p.x : p.z)/78, (side || cap ? p.y : p.x)/65)
@@ -187,158 +200,6 @@ function part(id, build) {
     cache.set(id, shape.mesh())
   }
   return new THREE.Mesh(cache.get(id), material)
-}
-
-// Keep the large silhouette changes that distinguish the four profiles.
-// A long sloped face and a small raised plane catch the key light.
-function frame(m, kind, jacket=m, inset=jacket) {
-  const compact = kind === 'stream', wide = kind === 'scatter'
-  const small = kind === 'pulse', long = kind === 'lance'
-  const w = small ? 24 : wide ? 39 : 33
-  const front = small ? -226 : compact ? -237 : -196
-  const rear = small ? 41 : compact ? 56 : 70
-  const mid = small ? 78 : 81
-  const h = small ? 25 : compact ? 34 : 30
-  m.at(0,0,0,1.32,0,0, () => {
-    m.shell('carbon', [[-60,18,27],[-20,22,32],[17,19,29],[82,22,34],[94,21,32]], 1)
-  })
-  m.at(0,mid,0,0,0,0, () => {
-    m.shell('ink', [[front+8,w-8,9,0,-11],[front+34,w-3,17,0,-15],
-      [-85,w-2,18,0,-20],[16,w-3,21,0,-25],[rear-11,w-8,13,0,-18]], 1)
-    // A recessed lining keeps the dark silhouette continuous under the
-    // animated panels. Distant and dropped models merge the same surfaces.
-    m.shell('carbon',[[front+3,w-6,h-6],[front+12,w-4,h-4],[-90,w-4,h-5]])
-  })
-  jacket.at(0,mid,0,0,0,0, m => {
-    m.shell('graphite', [[front,w-5,h-5],[front+11,w,h],[-75,w-1,h-2],
-      [rear-15,w+1,h+1],[rear,w-5,h-6]], 1.4)
-    // A tapered polished arris gives the long bevel a single moving glint.
-    for (const side of [-1,1]) {
-      m.loft('polish',8,[[front+13,.28,.26,side*w*.8,h*.96],
-        [-105,.89,.93,side*(w-.7)*.8,(h-1.5)*.96],[-75,.88,.95,side*(w-1)*.8,(h-2)*.96],
-        [rear-19,.68,.76,side*(w+.9)*.8,(h+.8)*.96],[rear-15,.16,.12,side*(w+1)*.8,(h+1)*.96]])
-    }
-    // Suede panels with narrow piping on both edges.
-    const edge = rear-27, hem = small ? .35 : wide ? .43 : .48
-    for (const s of [-1,1]) {
-      m.shell('suede',[[front+27,1,h*.56,s*(w-.4)],[front+44,1.35,h*.6,s*(w-.1)],
-        [-68,1.23,h*.58,s*(w-.75)],[edge-12,1.26,h*.59,s*(w+.55)],
-        [edge,.8,h*.45,s*(w+.35)]])
-      m.loft('glass',6,[[front+40,.35,.28,s*(w+1),h*hem],
-        [-68,.78,.56,s*(w+.64),h*(hem-.14)],[edge-15,.6,.52,s*(w+1.76),h*hem]])
-    }
-  })
-  inset.at(0,mid,0,0,0,0, m => {
-    const edge = rear-27
-    // An inset in satin, bordered by two different finishes. Its proportions
-    // and silhouette change with the width of each design.
-    const inlay = compact ? w*.54 : wide ? w*.31 : w*.42
-    const start = compact ? -157 : front+36
-    m.shell('ink',[[start,inlay*.63,1,0,h-.3],[start+14,inlay,1.7,0,h-.7],
-      [-74,inlay,1.7,0,h-1.8],[edge-19,inlay*.86,1.8,0,h+.15],[edge,inlay*.6,1,0,h+.66]])
-    m.shell(wide ? 'hide' : 'graphite',[[start+6,inlay*.49,1,0,h],
-      [start+19,inlay-2,1.6,0,h-.1],[-74,inlay-2,1.48,0,h-1],
-      [edge-23,inlay*.72,1.8,0,h+.95],[edge-6,inlay*.46,.95,0,h+1.27]])
-    for (const s of [-1,1]) {
-      m.loft('polish',6,[[start+16,.14,.2,s*inlay*.76,h+1],
-        [-74,.47,.45,s*(inlay-1.7),h+.39],
-        [edge-23,.42,.4,s*inlay*.75,h+2.51],[edge-7,.12,.2,s*inlay*.55,h+2.12]])
-    }
-
-  })
-  jacket.at(0,mid,0,0,0,0, m => {
-    // Deep black inset and stepped bevel at the near end. The small diagonal
-    // motif is repeated on the cloth and enamel trims.
-    m.shell('carbon',[[rear-9,w-5,h-3],[rear+3,w-6,h-8]],.75)
-    m.shell('nickel',[[rear+1,w-7,h-9],[rear+2.25,w-7.85,h-9.9]])
-    m.shell('ink',[[rear+2,w-8.5,h-10],[rear+3,w-9.2,h-11]])
-    m.shell('graphite',[[rear+2.8,w-10,h-12],[rear+3.6,w-11,h-13]])
-    m.shell('suede',[[rear+3.4,w-12,h-14],[rear+4,w-12.5,h-14.5]])
-    if (!wide && !long) {
-      for (let i=0; i<(small ? 2 : 3); i++) {
-        m.at((i-(small ? .5 : 1))*5,0,rear+4.23,0,0,-.38,()=>{
-          m.loft(i===0 ? 'pearl' : 'nickel',4,[[-.3,1.65,6],[.27,1.42,5.6]])
-        })
-      }
-    }
-    if (!long) {
-      const wings = compact ? .84 : wide ? .76 : .66
-      m.shell('ink',[[rear-47,w*.61,1,0,h],[rear-31,w*wings,6,0,h+3],
-        [rear-11,w*wings,5,0,h+3],[rear-7,w*.58,4,0,h+2]],.65)
-      for (const s of [-1,1]) {
-        const width = w * (compact ? .26 : .21)
-        const x = s*w*(wings-.24)
-        m.shell('graphite',[[rear-37,width*.5,2,x,h+3],[rear-28,width,4,x,h+6],
-          [rear-12,width,4,x,h+6],[rear-9,width*.85,3,x,h+5]],.65)
-        m.shell('carbon',[[rear-13,width*.95,4,x,h+5],[rear-7,width*.92,3.5,x,h+4],
-          [rear-5,width*.8,3,x,h+4]])
-        m.at(x,h+4,rear-5,0,0,-.34,()=>{
-          m.loft(s===-1 ? 'pearl' : 'nickel',4,[[-.4,1.8,3.4],[.4,1.6,3.2]])
-        })
-      }
-      m.shell(compact ? 'suede' : 'glass', [[rear-29,w*.33,1,0,h+7],
-        [rear-13,w*.32,1.7,0,h+8],[rear-10,w*.29,1.2,0,h+7]])
-    }
-  })
-  m.at(0,mid,0,0,0,0, () => {
-    if (small) {
-      m.shell('carbon', [[front+6,4,1,0,h-1],[front+15,5,5,0,h+2],[front+22,4,4,0,h+2]],.4)
-    } else if (compact) {
-      m.shell('carbon', [[-318,18,18],[-304,24,22],[-252,24,21],[-225,31,26]],1.2)
-      m.shell('ink', [[-238,27,19,0,-15],[-220,33,23,0,-18],[-146,30,24,0,-17]],.9)
-      m.shell('graphite', [[-230,16,10,0,h+3],[-217,19,14,0,h+4],[-159,16,6,0,h]],.7)
-      m.at(0,-67,-106,1.84,0,0, () => {
-        m.shell('carbon',[[-41,17,28],[52,18,29],[94,19,31,0,6],[105,16,29,0,8]],1.1)
-      })
-      for (const z of [-137,-125,-113]) {
-        m.shell('carbon',[[z,15,1,0,h-1],[z+4,16,2,0,h+1],[z+7,15,1,0,h]])
-      }
-      for (const s of [-1,1]) m.at(s*(w+1),0,-38,-.44,0,0,()=>{
-        m.loft('nickel',4,[[0,1.4,h*.65],[3,1.52,h*.64]])
-        m.loft('carbon',4,[[3,1.4,h*.68],[11,1.5,h*.68]])
-      })
-    } else if (wide) {
-      for (const side of [-1,1]) {
-        m.at(18*side,6,0,0,0,0, () => {
-          m.loft('graphite',16,[[-565,15],[-554,20],[-353,19],[-188,21]],1)
-          m.loft('glass',8,[[-537,.32,.4,0,19.2],[-438,1.1,.74,0,19.25],[-238,.35,.32,0,20.4]])
-          m.loft('ink',16,[[-274,20.7],[-256,21.3],[-251,20.5]])
-          m.loft('polish',16,[[-273,20.89],[-271,21.1]])
-        })
-      }
-      m.shell('carbon',[[-384,30,16,0,-14],[-354,42,22,0,-14],
-        [-232,45,24,0,-15],[-190,38,18,0,-14]],1.1)
-      m.shell('ink',[[-222,36,27],[-199,41,31],[-180,38,28]],.5)
-    } else if (long) {
-      m.shell('carbon',[[-416,22,21],[-273,32,25],[-179,36,28]],.9)
-      m.loft('graphite',16,[[-768,14],[-754,20],[-692,20],[-680,15],[-409,17],[-366,22]],.8)
-      m.shell('ink',[[-183,20,18,0,31],[-33,19,22,0,29]],.9)
-      m.at(0,66,0,0,0,0, () => {
-        m.loft('graphite',16,[[-248,29],[-236,34],[-190,31],[-149,18],
-          [-65,18],[-43,27],[15,28],[26,24]],1.2)
-        m.loft('carbon',20,[[-229,34],[-203,33.3],[-196,32]])
-        m.loft('polish',20,[[-206,33.7],[-203,33.85]])
-        m.loft('suede',24,[[-29,27],[-23,28.4],[3,28.6],[9,27.9]])
-        m.loft('polish',24,[[9,27.9],[11,28.25]])
-        m.loft('carbon',24,[[11,28],[22,27.6],[27,24.2]])
-        m.loft('nickel',24,[[25,24],[27.4,23]])
-        m.loft('ink',24,[[26,22.8],[28,21.3]])
-        m.loft('glass',24,[[27.9,19.7],[28.4,14],[28.85,8],[29,2]])
-        m.at(-8,10,28.38,0,0,-.53,()=>{
-          m.loft('pearl',10,[[-.5,5.7,1.26],[.28,4.3,.76]])
-        })
-        m.at(-14,4,28.28,0,0,0,()=>m.loft('nickel',10,[[-.4,1.6],[.42,1.35]]))
-      })
-    }
-    if (wide || long) {
-      m.shell('carbon',[[49,28,22,0,-6],[111,25,19,0,-23],
-        [189,25,37,0,-43],[201,21,34,0,-44]],1)
-      m.shell('hide',[[72,26,20,0,-12],[110,25,19,0,-21],
-        [163,24,26,0,-30],[187,19,27,0,-34]])
-      m.loft('polish',6,[[92,.3,.4,-16,-.6],[112,.86,.83,-16,-1.9],
-        [153,.86,.83,-15,-4.8],[183,.26,.37,-13,-6.3]])
-    }
-  })
 }
 
 // Graphic brass accent with a shadowed end cap and a thin rim highlight.
