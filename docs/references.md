@@ -10,6 +10,12 @@ I sampled frames from six official trailers and the short embedded loops on the 
 * [MIND CONTROL DELETE](https://store.steampowered.com/app/690040/SUPERHOT_MIND_CONTROL_DELETE/) — release and reveal trailers. Long streaks make converging trajectories readable at a glance, including against distant figures. Separate friendly and hostile trails by hue and add bright cores. Keep the center of the screen clear between bursts.
 * [SUPERHOT VR](https://store.steampowered.com/app/617830/SUPERHOT_VR/) — Accolades and Boxing Day Update. A momentary open palm sells a catch. A strong silhouette at full extension makes a strike readable before the arm recoils.
 
+## Standing still
+
+In [a 2018 Steam reply](https://steamcommunity.com/app/322500/discussions/1/1727575977560396290/#c1736589519987260829), Sandra from the SUPERHOT Team attributes the slow passage of time at rest to small involuntary body movements. The [No Restart challenge description](https://www.trueachievements.com/game/SUPERHOT/walkthrough/4) separately lists a complete time stop as a special rule.
+
+Last Shot uses its own idle rate of 1.8% from the opening frame. A two-second wait advances the simulation by 36 milliseconds. The [replay test](../test/replay.test.js) checks that the opening projectile and runner move at 30, 60 and 120 Hz and arrive at the same positions on replay. Pause halts the simulation.
+
 ## Art direction
 
 * [Arcane production interviews and breakdown clips](https://www.netflix.com/tudum/features/arcane-season-two-behind-the-scenes) — cool silhouettes against a warm pool of light, diagonal staging, and small sharp highlights on dark costumes. Give each location its own dominant light and reserve hot red for danger.

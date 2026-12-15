@@ -26,3 +26,26 @@ for (const shuffle of [false,true]) test('replaying a '+(shuffle?'shuffled':'scr
   for (const field of ['score','life','item','kills','catches','finished','pos','wave'])
     assert.deepEqual(copy.game[field],game[field])
 })
+
+test('the opening keeps moving before any input and replays the same idle interval', () => {
+  const idle = { x:0, z:0 }
+  for (const hz of [30, 60, 120]) {
+    const tape = new Take(0, 1, false, false)
+    const game = tape.create()
+    const shot = game.bolts[0]
+    const runner = game.enemies.find(e => e.type==='runner')
+    const start = shot.pos.clone(), feet = runner.pos.clone()
+    for (let frame=0; frame<2*hz; frame++) tape.record(game, 1/hz, idle)
+
+    assert.ok(Math.abs(game.time - .036) < 1e-8)
+    assert.ok(Math.abs(start.distanceTo(shot.pos) - shot.speed * game.time) < 1e-8)
+    assert.ok(Math.abs(feet.distanceTo(runner.pos) - .126) < 1e-8)
+    const replay = tape.playback()
+    let done = false
+    for (let i=0; i<2*hz && !done; i++) done = replay.advance(1/60).complete
+    assert.ok(done)
+    assert.equal(replay.game.time, game.time)
+    assert.deepEqual(replay.game.bolts[0].pos, shot.pos)
+    assert.deepEqual(replay.game.enemies.map(e=>e.pos), game.enemies.map(e=>e.pos))
+  }
+})

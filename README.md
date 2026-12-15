@@ -1,6 +1,6 @@
 # Last Shot
 
-A first-person city thriller played in slow motion. Stop moving to watch the paths of incoming shots. Move to accelerate time, dash through a glass partition, or knock an item loose and catch it before it lands.
+A first-person city thriller played in slow motion. Stand still to slow the world to 1.8% speed. Shots and enemies keep moving, even before your first input. Press P or Esc to pause. Move to accelerate time, dash through a glass partition, or knock an item loose and catch it before it lands.
 
 ![The opening encounter on Rooftop, captured in the game](docs/gameplay.webp)
 

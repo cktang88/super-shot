@@ -15,6 +15,8 @@ export const gear = {
   disc:    { name: 'Disc', ammo: 1 },
 }
 export const dashCooldown = 1.65
+// Even before the first input, the world creeps forward while play is active.
+const idleRate = .018
 const Y = vec(0, 1, 0)
 const horizontal = v => Math.hypot(v.x, v.z)
 const dec = (n, dt) => Math.max(0, n - dt)
@@ -38,7 +40,7 @@ export class Game {
     this.item = armed(loadouts[index])
     this.real = this.time = this.beat = this.stop = this.focus = 0
     this.cool = this.invuln = this.dash = this.dashWait = this.turn = 0
-    this.scale = .018
+    this.scale = idleRate
     this.score = this.combo = this.kills = this.bestCombo = this.catches = this.parries = 0
     this.lastKill = -10
     this.bolts = []
@@ -47,7 +49,6 @@ export class Game {
     this.wave = 0
     this.next = null
     this.finished = ''
-    this.started = false
     this.id = 0
     for (const [x,z,kind,y=0] of map.items) {
       const obj = this.drop(armed(kind), vec(x,y+.24,z), vec())
@@ -122,7 +123,6 @@ export class Game {
     this.yaw -= x
     this.pitch = clamp(this.pitch - y, -1.41, 1.41)
     this.turn = Math.max(this.turn, Math.min(.35, Math.hypot(x,y) * 4))
-    if (this.turn > .05) this.started = true
   }
 
   moveDir(input) {
@@ -210,7 +210,6 @@ export class Game {
     const target = this.target()
     if (!target) return
     const { action, obj } = target
-    this.started = true
     if (action === 'Disarm') {
       this.dislodge(obj, true)
       obj.stun = 1
@@ -237,7 +236,6 @@ export class Game {
   toss() {
     if (this.item.kind === 'fists') return
     const dir = this.dir
-    this.started = true
     this.beat = .24
     const d = this.drop(this.item, this.eye, dir.multiplyScalar(this.item.kind === 'disc' ? 21 : 19), true)
     d.vel.y += .85
@@ -279,7 +277,6 @@ export class Game {
 
   attack(forceFist = false) {
     if (this.cool > .001) return
-    this.started = true
     const kind = forceFist ? 'fists' : this.item.kind
     const g = gear[kind]
     if (kind === 'disc' || kind === 'shard') return this.toss()
@@ -532,13 +529,11 @@ export class Game {
     if (!this.dashDir.lengthSq()) this.dashDir.copy(forward(this.yaw))
     this.dash = .185
     this.dashWait = dashCooldown
-    this.started = true
     this.emit('dash',{ pos:this.eye,dir:this.dashDir })
   }
 
   jump() {
     if (this.air) return
-    this.started = true
     this.air = 1
     this.vy = 7.7
     this.emit('jump')
@@ -558,17 +553,15 @@ export class Game {
   tick(dt,input) {
     const move = this.moveDir(input)
     const walking = move.lengthSq() > .01
-    if (walking) this.started = true
     if (input.fire && this.item.kind === 'stream' && this.item.ammo) this.attack()
-    if (this.started) this.real += dt
+    this.real += dt
     const targetSlide = this.dash ? .68 : input.crouch ? 1 : 0
     this.slide += (targetSlide - this.slide) * (1 - Math.exp(-18 * dt))
-    let rate = walking || this.air ? 1 : Math.max(this.turn,.018,Math.abs(targetSlide - this.slide))
+    let rate = walking || this.air ? 1 : Math.max(this.turn,idleRate,Math.abs(targetSlide - this.slide))
     if (this.beat) rate = Math.max(rate, .92)
     if (this.focus) rate *= .36
     if (this.dash) rate = .16
     if (this.stop) rate = .012
-    if (!this.started) rate = 0
     this.scale += (rate - this.scale) * (1 - Math.exp(-dt * (rate > this.scale ? 28 : 37)))
     const world = this.scale * dt
     this.time += world

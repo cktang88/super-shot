@@ -27,7 +27,6 @@ export class Take {
   }
 
   record(game,dt,input) {
-    if (!game.started && !input.x && !input.z && !input.fire && !input.crouch && !this.commands.length) return 0
     // Stop retaining input for exceptionally long survival runs.
     if (this.frames && this.frames.length<60000) {
       this.frames.push({dt,input:{...input},commands:this.commands})
