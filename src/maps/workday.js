@@ -183,3 +183,76 @@ export function partitions(b, walls, bank) {
     })
   }
 }
+
+// A shallow writing counter with low drawers. Worktops are clear at the
+// accessible edge, leaving the wall side free for cards and folded forms.
+export function sideboard(b,box,bank,reverse=false,dressing='forms') {
+  const [x,z,w,d,h,y=0]=box
+  const finish=bank?'#486468':'#b48864', trim=bank?gold:'#455871'
+  b.at(x,y,z,reverse?PI:0,()=>{
+    b.box(0,.094,0,w-.13,.188,d-.102,ink,.021)
+    b.box(0,h*.5,0,w-.058,h-.15,d-.062,finish,.018)
+    b.box(0,h-.074,0,w-.01,.033,d-.015,trim,.012)
+    b.box(0,h-.03,0,w,.06,d,bank?'#e2ddcf':'#bfd0d8',.021)
+    for(const i of [-1,0,1]) {
+      const u=i*(w-.11)/3, a=(w-.11)/3-.018
+      b.panel(u,h*.54,d*.5-.026,a,h-.265,ink)
+      for(const j of [-1,1]) {
+        const v=h*.54+j*(h-.26)*.245
+        b.panel(u,v,d*.5-.021,a-.012,(h-.29)/2,finish,.52)
+        b.box(u,v+.031,d*.5-.009,.174,.023,.024,trim,.01)
+      }
+    }
+    const lamp=dressing==='lamp'
+    if(lamp) {
+      const u=w*.5-.286
+      b.box(u,h+.028,-.149,.21,.056,.167,gold,.059)
+      b.box(u,h+.194,-.149,.031,.33,.031,gold)
+      b.box(u,h+.36,-.149,.375,.14,.18,'#356058',.053,.85)
+      b.box(u,h+.29,-.149,.324,.019,.141,'#fff8d9')
+    }
+    if(dressing==='fern') planter(b,-w*.5+.344,h,-.133,.16,1,442)
+    else if(!lamp) supplyTray(b,-w*.5+.25,h,-.08,-.116)
+    if(dressing==='trays') {
+      supplyTray(b,w*.5-.245,h,-.076,.044)
+      return
+    }
+    const side=lamp?-1:1
+    for(let i=0;i<4;i++) b.at(side*(w*.5-.297),h+.009+i*.018,-.07,.055*i-.119,()=>{
+      b.box(0,0,0,.279,.018,.318,i%2?white:'#cbac7e')
+      b.box(.04,.009,-.029,.094,.002,.231,'#95a69f')
+    })
+  })
+}
+
+// Dropped canvas satchels and their contents sit below step height.
+// Their subdued fabric keeps loose interactive objects legible.
+export function satchel(b,x,y,z,yaw,warm=false) {
+  const cloth=warm?'#997453':'#526472', web=warm?'#5e5148':'#38455a'
+  b.at(x,y,z,yaw,()=>{
+    b.box(0,.006,0,.69,.012,.363,'#687489',.074)
+    b.box(0,.084,0,.654,.156,.323,cloth,.053,.93)
+    b.box(0,.165,0,.601,.018,.222,cloth,.059,.87)
+    b.box(0,.176,0,.501,.007,.028,web)
+    b.box(.126,.18,.009,.057,.008,.019,gold)
+    for(const s of [-1,1]) {
+      b.box(s*.174,.087,0,.04,.17,.331,web)
+      b.box(s*.174,.175,0,.04,.008,.217,web)
+      b.box(s*.174,.118,.171,.05,.04,.012,gold)
+    }
+    b.box(-.018,.098,.167,.129,.054,.011,'#b0ad94')
+    b.box(-.023,.103,.174,.074,.013,.004,web)
+  })
+}
+
+export function looseForms(b,x,y,z,yaw,bank=false) {
+  const w=bank?.162:.216,d=bank?.074:.298
+  b.at(x,y,z,yaw,()=>{
+    for(let i=0;i<6;i++) b.at(i*.123,.003+i*.001,.089*sin(i*1.87),i*1.77,()=>{
+      b.box(0,0,0,w+.012,.002,d+.012,'#73828c')
+      b.box(0,.003,0,w,.004,d,bank?'#a3b698':white)
+      b.box(0,.006,-d*.31,w*.69,.002,d*.118,bank?'#536f68':'#63808d')
+      for(let j=0;j<3;j++) b.box(-w*.076,.006,d*(.19*j-.118),w*.54,.002,d*.038,'#63737a')
+    })
+  })
+}

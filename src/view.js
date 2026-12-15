@@ -49,7 +49,7 @@ function transferPose(model,transform) {
   return {position,rotation,scale}
 }
 
-function makeDrop(d,release) {
+export function makeDrop(d,release) {
   const profile=objectProfiles[d.kind]
   const tumble=vec(-1,.23,.27).normalize()
   const group = new T.Group()
@@ -61,38 +61,33 @@ function makeDrop(d,release) {
   if (release) release.offset=release.position.add(center.multiply(release.scale)
     .applyQuaternion(release.rotation)).sub(release.origin)
   pivot.add(model)
+  // The collision sphere is for flight. Rest the actual mesh against its
+  // support, with one persistent angle in world space, even on camera turns.
+  const yaw=d.yaw ?? (d.id*2.39996 % Math.PI)
+  const disc=d.kind==='disc', upright=d.kind==='shard' && d.ground
+  const [rx,ry,rz]=profile?.ground ?? (disc || upright ? [Math.PI/2,0,0] : [0,0,Math.PI/2])
+  const rest=new T.Quaternion().setFromEuler(new T.Euler(rx,yaw+ry,rz,'YXZ'))
+  let settle, landed=d.ground ? -1 : undefined
+  const extents=bounds.getSize(vec())
+  const halfHeight=(rx ? extents.z : extents.x)*.5
+  const bed=profile?.height ?? halfHeight
   const shade = shadow()
   const badge = new T.Sprite(marker)
   group.add(pivot,shade,badge)
   return { root:group, model, update(time,target,g) {
     group.position.copy(d.pos)
     const chosen = d === target, dist = g.eye.distanceTo(d.pos)
-    const wave = Math.sin(2.7*time+d.id)
     group.visible = dist > .43 && (!d.swapped || d.age > .11)
-    const still = d.ground && (profile || d.stock)
-    if (still) {
-      // Furniture collision includes dividers and seat backs. Rest each mesh
-      // on its visible support instead of placing it on top of the collider.
-      const [rx,ry,rz]=profile?.ground ?? [Math.PI/2,0,0]
-      pivot.rotation.set(rx,ry+.28*Math.sin(d.id*3.7),rz,'YXZ')
-      pivot.scale.setScalar(1)
-      pivot.position.y=(d.surfaceOffset ?? 0)-.24+(profile?.height ?? .145)
-    } else if (d.ground) {
-      pivot.position.y = .08 + .018 * wave
-      const blade = d.kind === 'saber' || d.kind === 'maul'
-      const turn = Math.sin(time * .67 + d.id * .51)
-      const bearing = Math.atan2(g.pos.x-d.pos.x, g.pos.z-d.pos.z)
-      // Read the hole in a disc, the neck on a bottle and the long profile
-      // of a dropped item even when approached from the end of its axis.
-      if (d.kind === 'disc') {
-        pivot.rotation.set(-.4, bearing + turn * .36, time * .6, 'YXZ')
-      } else if (d.kind === 'shard') {
-        pivot.rotation.set(1.22, bearing - 1.57 + turn * .3, 0, 'YXZ')
-      } else {
-        const angle = bearing - 1.57 + .37 * turn
-        pivot.rotation.set(blade ? .34 : .13, angle, blade ? .16 : .24, 'YXZ')
+    if (d.ground) {
+      if (landed===undefined) {
+        landed=time
+        settle=d.age>0 ? pivot.quaternion.clone() : null
       }
-      pivot.scale.setScalar(blade ? 1.16 : 1.34)
+      const t=settle ? T.MathUtils.smoothstep(time-landed,0,.15) : 1
+      if (t<1) pivot.quaternion.copy(settle).slerp(rest,t)
+      else pivot.quaternion.copy(rest)
+      pivot.position.y=(d.surfaceOffset ?? 0)+(.0015+bed-.24)*t
+      pivot.scale.setScalar(1+(1-t)*.2)
     } else {
       pivot.position.y = 0
       if (release) {
@@ -109,15 +104,15 @@ function makeDrop(d,release) {
         pivot.scale.setScalar(1.2)
       }
     }
-    badge.visible = !d.swapped && !d.thrown && !chosen && (!still || dist<6.8)
-    badge.position.y = pivot.position.y + (still ? .225 : .4) + .035 * wave
-    badge.scale.setScalar(clamp(.024*dist,.105,.26))
+    badge.visible = !d.swapped && !d.thrown && !chosen && (!d.ground || dist<7.5)
+    badge.position.y = pivot.position.y + (d.ground ? bed+.16 : .4)
+    badge.scale.setScalar(clamp(.021*dist,.087,.23))
     shade.visible = d.ground
     if (d.ground) {
-      shade.position.y = (d.surfaceOffset ?? 0)-.222
-      const long = ['saber','lance','maul','scatter'].includes(d.kind)
-      shade.scale.set(still ? .24 : long ? .36 : .48,still ? .32 : long ? 1.4 : .68,1)
-      shade.rotation.set(-Math.PI/2,pivot.rotation.y,0,'YXZ')
+      shade.position.y = (d.surfaceOffset ?? 0)-.236
+      const length=disc || upright ? extents.x : extents.z
+      shade.scale.set(profile ? .24 : extents.y*1.52,profile ? .32 : length*1.46,1)
+      shade.rotation.set(-Math.PI/2,yaw,0,'YXZ')
     }
   } }
 }

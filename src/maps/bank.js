@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { partitions, planter, paperTrail, print, supplyTray } from './workday.js'
+import { sideboard, satchel, looseForms, partitions, planter, paperTrail, print, supplyTray } from './workday.js'
 import { Masonry, paint, paper, patina, randomGenerator, stroke, brush, wash, haze } from './kit.js'
 
 // Banking hall, customer desks and mezzanine. The upper floor spans three staircases.
@@ -22,6 +22,11 @@ const counter = [-5.75, 10.28, 3.1, 2.15, 1.09]
 const booth = [6.2, 10.1, 2.2, 1.9, 1.25]
 // A street-side currency booth splits the entry from the east stair.
 // Private boxes below the mezzanine open into two winding side passages.
+const depositDesks = [
+  [0,-14.49,2.91,.73,.84],
+  [11.78,-14.47,2.52,.73,.79,3.6],
+  [12.41,-.79,2.42,.68,.81,3.6],
+]
 const walls = [
   [4.33,7.5,3.04,.5,3.64], [5.6,8.45,.5,1.4,3.64],
   [-6.04,7.37,3.31,.42,2.43],
@@ -37,11 +42,20 @@ const walls = [
 ]
 export const map = {
   bounds: [14, 15], start: [0, 13, 0],
-  boxes: [...gallery, ...pillars, ...desks, counter, booth, ...walls],
+  boxes: [...gallery, ...pillars, ...desks, counter, booth, ...depositDesks, ...walls],
   stairs: [[0, -6.5, 6, 7, 3.6, '-z'], [-11.5, 5.5, 4, 7, 3.6, '-z'], [11.5, 5.5, 4, 7, 3.6, '-z']],
-  items: [[-1.44, 10.08, 'shard'], [8.3, 12.4, 'disc'], [-8.6, 5.6, 'stream'],
-    [2.5, 2.13, 'scatter'], [-4.4, -6.4, 'shard'], [12, -12.75, 'lance', 3.6],
-    [-10.25, -.23, 'pulse', 3.6], [10.3, -6.58, 'maul', 3.6], [0, -14, 'lance'], [-2, -11.4, 'disc', 3.6]],
+  items: [
+    [-1.44,10.08,'shard',0,0,-1.04],
+    [5.72,10.81,'disc',1.25,1.1425,.19],
+    [-8.6,5.6,'stream',0,0,.69],
+    [2.5,2.13,'scatter',0,0,-1.16],
+    [-4.4,-6.4,'shard',0,0,1.79],
+    [11.78,-14.275,'lance',4.39,4.39,1.61],
+    [12.29,-.61,'pulse',4.41,4.41,-1.19],
+    [10.3,-6.58,'maul',3.6,3.6,-.68],
+    [0,-14.295,'lance',.84,.84,-1.54],
+    [-2,-11.4,'disc',3.6,3.6,-.85],
+  ],
   props: [
     [-2.54, 7.04, 2.7, .07, 2.36, 'glass'], [4.05, 7.04, 2.58, .07, 2.36, 'glass'],
     [3.62, -2.68, .07, 3.18, 2.46, 'glass'], [-3.62, -2.68, .07, 3.18, 2.46, 'glass'],
@@ -372,6 +386,16 @@ export function build(scene) {
   const b=new Masonry()
   fixtures(b)
   partitions(b,walls,true)
+  sideboard(b,depositDesks[0],true,false,'trays')
+  sideboard(b,depositDesks[1],true,false,'lamp')
+  sideboard(b,depositDesks[2],true,false,'fern')
+  satchel(b,-8.17,0,5.17,-.19)
+  satchel(b,2.09,0,1.57,.63,true)
+  satchel(b,10.19,3.6,-7.28,.4)
+  looseForms(b,-1.97,0,9.89,1.05,true)
+  looseForms(b,2.86,0,2.63,-.11,true)
+  looseForms(b,-4.3,0,-6.77,-.23)
+  looseForms(b,-2.59,3.6,-11.66,.4,true)
   sign(parent,4.33,2.34,7.78,0,2.52,.52,'EXCHANGE','#35505d',led)
   sign(parent,-6.04,1.72,7.61,0,2.71,.46,'‹   CASHIERS','#35505d',led)
   sign(parent,-9.22,1.73,-3.53,PI/2,3.41,.47,'SAFE DEPOSIT','#35505d',led)

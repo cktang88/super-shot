@@ -66,14 +66,13 @@ export class Game {
     this.throwing = null
     this.kicking = 0
     let stockId = 0
-    for (const [x,z,kind,y=0,displayY] of map.items) {
+    for (const [x,z,kind,y=0,displayY,yaw] of map.items) {
       // Give the additional dressing its own IDs so it never changes patrol phases.
-      const stock = displayY !== undefined
+      const stock = displayY !== undefined && yaw === undefined
       const obj = this.drop(armed(kind),vec(x,y+.24,z),vec(),false,stock ? --stockId : undefined)
-      if (stock) {
-        obj.stock = true
-        obj.surfaceOffset = displayY-y
-      }
+      if (stock) obj.stock = true
+      if (displayY!==undefined) obj.surfaceOffset=displayY-y
+      obj.yaw=yaw ?? (obj.id*2.39996 % Math.PI)
       obj.ground = true
       obj.grace = 0
     }

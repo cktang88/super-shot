@@ -1,4 +1,4 @@
-import { deckWear, exterior } from './exteriors.js'
+import { deckWear, exterior, furniture } from './exteriors.js'
 import * as THREE from 'three/webgpu'
 import { materialColor, normalView, positionViewDirection, positionWorld, texture, uv } from 'three/tsl'
 
@@ -33,6 +33,13 @@ const formwork = [
 ]
 const screens = new Set([...terraces, ...stationWalls, ...formwork])
 
+// Furniture footprints double as the actual top surfaces. A cart,
+// a transit bench and a timber delivery leave the opening path clear.
+const carts = [[-1.65,6.79,1.63,.72,.84], [6.34,3.02,1.45,.71,.84]]
+const benches = [[-2.31,8.97,2.48,.69,.54], [-9.34,-3.93,.69,2.48,.54]]
+const boards = [[-1.94,5.82,1.56,.8,.74], [-11.1,-3.29,1.83,.79,.74]]
+const worktops = new Set([...carts, ...benches, ...boards])
+
 // World coordinates in metres. Cover dimensions are measured at the base.
 export const maps = [
   {
@@ -42,7 +49,7 @@ export const maps = [
       [-7.5, 0.4, 2, 2, 4.6], [7.5, 0.4, 2, 2, 4.6],
       [-3.6, -2.2, 2.5, 1.6, 1.05], [3.7, -2.2, 2.5, 1.6, 1.05],
       [-5.6, -8.8, 1.8, 1.8, 3.9], [6.5, -8.6, 2.4, 1.4, 1.05],
-      [-.82, -2.2, 3.06, 1.6, 2.14], ...terraces,
+      [-.82, -2.2, 3.06, 1.6, 2.14], ...terraces, ...carts,
     ],
     props: [
       [-4.95,1.75,.08,3.3,2.52,'glass'],[4.95,1.75,.08,3.3,2.52,'glass'],
@@ -56,7 +63,11 @@ export const maps = [
       [[3,'maul',0],[0,'stream',0],[8,'saber',.73],[7,'pulse',2.21]],
     ],
     spawns: [[0, -10], [-9, -7], [9, -6], [-4, 2], [4, 2], [-2, -7], [3, -9], [-9, 5], [9, 6], [0, 11], [0,5.15],[-3.52,2.83],[3.46,2.46]],
-    items: [[-1.32, 6.81, 'saber'], [5.8, 3.8, 'stream'], [-6, -4, 'scatter'], [1.2, -9.5, 'pulse'], [8.6, -9.7, 'disc'], [-8.7, 8.2, 'shard']],
+    items: [
+      [-1.49,6.84,'saber',.84,.84,-1.42], [6.51,3.14,'stream',.84,.84,1.2],
+      [-6.83,-4.51,'scatter',0,0,-.92], [1.09,-9.77,'pulse',0,0,.68],
+      [7.08,-8.21,'disc',1.05,1.074,.45], [-8.7,8.2,'shard',0,0,1.28],
+    ],
   },
   {
     bounds: [10, 15],
@@ -65,7 +76,7 @@ export const maps = [
       [-6, 1.1, 1.5, 3.2, 1.05], [6, 1.1, 1.5, 3.2, 1.05],
       [-2.4, -3, 1.4, 1.4, 3.4], [2.4, -3, 1.4, 1.4, 3.4],
       [5.8, -9.8, 3, 1.8, 1.05], [-5.8, -9.8, 3, 1.8, 1.05],
-      ...stationWalls,
+      ...stationWalls, ...benches,
     ],
     props: [
       [-3.3,4,3.6,.08,2.5,'glass'],[3.3,4,3.6,.08,2.5,'glass'],
@@ -79,7 +90,11 @@ export const maps = [
       [[4,'scatter',0],[1,'maul',0],[6,'pulse',0],[8,'saber',1.77],[0,'lance',2.8]],
     ],
     spawns: [[0, -12], [-7, -6], [7, -6], [-8, 5], [8, 5], [3, -7], [-3, -7], [8, 12], [-8, 12], [0, 13], [0,7.15],[-4.35,2.83],[3.46,2.46]],
-    items: [[-1.39, 8.84, 'lance'], [6.4, 5.5, 'maul'], [-5.5, 5.5, 'pulse'], [-8, -4, 'stream'], [0, -10, 'disc'], [5.6, -7.6, 'saber']],
+    items: [
+      [-1.72,9.03,'lance',.54,.54,-1.48], [6.46,5.61,'maul',0,0,.82],
+      [-5.48,5.63,'pulse',0,0,2.28], [-9.24,-4.29,'stream',.54,.54,-.29],
+      [-.45,-8.98,'disc',0,0,.4], [6.17,-9.21,'saber',1.05,1.074,1.76],
+    ],
   },
   {
     bounds: [13, 12],
@@ -89,7 +104,7 @@ export const maps = [
       [-9, -0.5, 2.6, 2.6, 5.2], [9, -0.5, 2.6, 2.6, 5.2],
       [2.8, -2.7, 2, 1.2, 1.05], [-2.8, -2.7, 2, 1.2, 1.05],
       [5.9, -8.2, 2, 2, 3.6], [-5.9, -8.2, 2, 2, 3.6],
-      ...formwork,
+      ...formwork, ...boards,
     ],
     props: [
       [-7,3.5,2.6,.08,2.55,'glass'],[7,3.5,2.6,.08,2.55,'glass'],
@@ -103,7 +118,11 @@ export const maps = [
       [[3,'maul',0],[5,'stream',0],[1,'saber',0],[8,'scatter',1.72],[0,'maul',2.63],[2,'lance',4.5],[7,'saber',4.77]],
     ],
     spawns: [[0, -10], [-10, -6], [10, -6], [-7, 2], [7, 2], [-3, -9], [3, -9], [-11, 5], [11, 5], [0, 10], [-1.85,4.36],[1.96,1.6],[5.92,.56]],
-    items: [[-1.45, 5.89, 'disc'], [8.8, 4.8, 'lance'], [-8, 5.8, 'scatter'], [-11.2, -4, 'saber'], [0, -7, 'stream'], [10, -8, 'maul']],
+    items: [
+      [-1.51,5.96,'disc',.74,.74,-.25], [8.88,6.81,'lance',1.05,1.05,1.52],
+      [-8.68,6.78,'scatter',1.05,1.05,-1.58], [-11.03,-3.14,'saber',.74,.74,-1.55],
+      [.76,-7.07,'stream',0,0,-1.22], [9.32,-6.49,'maul',0,0,1.96],
+    ],
   },
 ]
 
@@ -808,6 +827,10 @@ function screen(b,[x,z,w,d,h],index,parent) {
 function cover(b,map,pal,index,parent) {
   let id=0
   for (const box of map.boxes) {
+    if (worktops.has(box)) {
+      furniture(b,box,index)
+      continue
+    }
     if (screens.has(box)) {
       screen(b,box,index,parent)
       continue

@@ -47,6 +47,17 @@ const partitions = [
   [-2.51,-14.02,.39,2.04,1.13,level],
 ]
 
+// Furnishings abut a wall or pier so the centre of every route stays open.
+// Pickup anchors use the same height as the visible steel worktops.
+const paperCart = [-2.43,12.88,2.72,.89,.81,0]
+const lostProperty = [
+  [8.14,13.65,1.49,.733,.96,0],
+  [10.57,-11.81,1.92,.781,.79,0],
+  [12.5,2.46,1.65,.86,.83,level],
+]
+const islandSeat = [-13.65,-9.74,2.92,1.02,.47,level]
+const islandBack = [-13.65,-9.45,2.92,.37,1.05,level]
+
 export const map = {
   bounds: [16, 19],
   start: [0, 15.8, 0],
@@ -62,16 +73,28 @@ export const map = {
     [-6.7,-8.3,1.2,3,1.07], [6.7,-8.3,1.2,3,1.07],
     [-12.4,-6,1.85,1.85,2.8,level], [12.4,-6,1.85,1.85,2.8,level],
     [-6.1,-15.3,2.6,1,1.05,level], [6.1,-15.3,2.6,1,1.05,level],
-    ...partitions,
+    ...partitions, paperCart, ...lostProperty, islandSeat, islandBack,
   ],
   stairs: [
     [-12.5,8.65,4.8,7.3,level,'-z'], [12.5,8.65,4.8,7.3,level,'-z'],
     [0,-9.35,5,7.3,level,'-z'],
   ],
   items: [
-    [-1.32,12.81,'saber'], [9,13.58,'pulse'], [-9.35,6.13,'scatter'],
-    [0,-.4,'disc',level], [11.3,1.7,'lance',level], [-13.72,-11,'stream',level],
-    [-2.9,-16,'maul',level], [10,-10,'pulse'], [-2.5,-15.7,'shard'], [-4.25,-2,'stream'],
+    // Street entrance. A press cart, the locker by the turn and the
+    // loose morning papers beneath the glass at the local stairs.
+    [-1.83,13.03,'saber',.81,.81,1.27],
+    [8.27,13.56,'pulse',.96,.96,-.97],
+    [-9.05,6.02,'scatter',0,0,-.53],
+    // Overpass and platforms. The west bench has a higher collision
+    // box at the backrest. Its wooden seat sits 47 cm above the deck.
+    [-.08,-.38,'disc',level,level,-.49],
+    [12.46,2.31,'lance',4.43,4.43,1.49],
+    [-14.35,-9.94,'stream',4.07,4.07,-1.73],
+    [-3.63,-15.98,'maul',level,level,-1.14],
+    // Transfer level. The maintenance desk, rear ledge and ticket office.
+    [10.24,-11.68,'pulse',.79,.79,1.17],
+    [-2.41,-16.95,'shard',1.15,1.15,1.66],
+    [-4.16,-1.99,'stream',0,0,.81],
   ],
   props: [
     [-3.8,8.78,3.4,.08,2.54,'glass'], [3.8,8.78,3.4,.08,2.54,'glass'],
@@ -192,7 +215,8 @@ function platformWear(ctx) {
     ctx.restore()
   }
   for (const [x,z] of [[-3.05,11.59],[1.91,10.37],[6.4,9.98],[-5.7,10.29],
-    [-3.33,4.41],[9.87,3.46],[-6.21,-4.12],[11.42,-12],[-8.8,-15.1]]) {
+    [-3.33,4.41],[9.87,3.46],[-6.21,-4.12],[11.42,-12],[-8.8,-15.1],
+    [-8.75,6.82],[-9.1,5.49],[-4.01,-2.48],[-4.57,-2.24]]) {
     newsprint(ctx,rand,x,z,.31+rand()*.12,rand()*4)
     for(let i=0;i<8;i++){
       ctx.save()
@@ -235,13 +259,14 @@ function bundles(b,x,y,z,yaw){
 function hardware(b) {
   luggage(b,-2.77,.47,3.7,.13)
   bundles(b,4.71,.47,3.72,-.085)
-  bundles(b,-6.7,.47,-9.22,.38)
-  luggage(b,6.63,.47,-7.56,-1.49)
+  bundles(b,-6.42,.47,-9.22,.18)
+  luggage(b,6.4,.47,-7.56,-1.49)
   luggage(b,-5.63,4.07,-15.25,-.14)
-  bundles(b,5.63,4.07,-15.21,.25)
+  bundles(b,6.73,4.07,-15.12,.15)
+  luggage(b,-12.98,4.07,-9.97,3.03)
   for(const box of map.boxes) {
     const [x,z,w,d,h,y=0]=box
-    if(partitions.includes(box))continue
+    if(partitions.includes(box) || box===islandBack)continue
     if(h<2)continue
     // Recessed pipes with clamps, enamel instrument boxes, riveted corners.
     b.at(x,y,z,0,()=>{
@@ -954,13 +979,56 @@ function bench(b,w,d,h) {
   }
 }
 
+// Wheeled newspaper cart. Leave the near end clear for the first pickup.
+function newsCart(b,w,d,h) {
+  b.box(0,h-.039,0,w,.078,d,'#a97e51',.03)
+  b.box(0,h-.1,0,w-.041,.048,d-.042,iron)
+  b.box(0,.179,0,w-.115,.094,d-.114,dark,.017)
+  b.box(0,.427,0,w-.27,.411,d-.236,'#55756f',.04)
+  for(const s of sides){
+    for(const t of sides){
+      b.box(s*(w/2-.087),h*.5,t*(d/2-.087),.054,h-.2,.054,steel)
+      b.box(s*(w/2-.12),.068,t*(d/2-.12),.157,.136,.09,dark,.04)
+      b.box(s*(w/2-.12),.068,t*(d/2-.12),.055,.068,.1,steel,.022)
+    }
+    for(let i=0;i<3;i++){
+      const x=(i-1)*.786
+      b.box(x,.42,s*(d/2-.109),.758,.341,.032,'#35565a',.018)
+      b.box(x,.438,s*(d/2-.086),.127,.036,.026,caution)
+      b.box(x,.327,s*(d/2-.086),.209,.073,.018,'#dbceaf')
+    }
+  }
+  bundles(b,-.95,h,.118,-.11)
+  bundles(b,-.53,h,.095,.08)
+  bundles(b,-.82,h+.2,.103,-.04)
+}
+
+// Luggage lockers have steel returns, vent slits and recessed pull tags.
+function lockers(b,w,d,h) {
+  b.box(0,(h-.082)*.5,0,w-.082,h-.082,d-.07,dark,.03)
+  b.box(0,h-.041,0,w,.082,d,silver,.026)
+  b.box(0,.056,0,w,.112,d,iron,.023)
+  const n=Math.round(w/.46), span=(w-.128)/n
+  for(let i=0;i<n;i++){
+    const x=span*(i-(n-1)*.5)
+    b.box(x,h*.5,.029,span-.017,h-.245,d-.06,i%2?'#6a8788':'#688080',.02)
+    b.box(x,h-.239,d/2,.114,.063,.012,'#deca98')
+    b.box(x,h-.239,d/2+.007,.069,.017,.006,dark)
+    b.box(x+.107,h*.49,d/2,.043,.127,.048,iron,.012)
+    for(let j=0;j<4;j++) b.box(x,.206+j*.027,d/2,.174,.013,.009,'#405861')
+  }
+}
+
 function structure(b,panels) {
   for (const box of map.boxes) {
     const [x,z,w,d,h,y=0]=box
-    if(partitions.includes(box))continue
+    if(partitions.includes(box) || box===islandBack)continue
     b.at(x,y===3.15?0:y,z,0,() => {
       if(y===3.15) slab(b,w,d)
       else if(h>2) pillar(b,panels,x,z,w,d,h,y)
+      else if(box===paperCart)newsCart(b,w,d,h)
+      else if(lostProperty.includes(box))b.at(0,0,0,z>0?PI:0,()=>lockers(b,w,d,h))
+      else if(box===islandSeat)b.at(0,0,0,PI,()=>bench(b,w,d,islandBack[4]))
       else if(w>d) bench(b,w,d,h)
       else b.at(0,0,0,-Math.sign(x)*PI/2,()=>bench(b,d,w,h))
     })

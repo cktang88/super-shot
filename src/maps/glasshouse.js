@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { partitions, planter, paperTrail, print, supplyTray } from './workday.js'
+import { sideboard, satchel, looseForms, partitions, planter, paperTrail, print, supplyTray } from './workday.js'
 import { Masonry, brush, paint, paper, patina, randomGenerator, smear, stroke, wash } from './kit.js'
 
 const gallery = 3.6
@@ -8,6 +8,10 @@ const gallery = 3.6
 // west wing has two studios off a corridor, the east a long meeting suite.
 // All returns stop short of a second exit so each wing has a through route.
 const bench = [11.04,11.3,4.5,.91,.85]
+const writingDesks = [
+  [-13.22,6.57,2.42,.68,.84,gallery],
+  [1.17,-4.57,2.19,.68,.81,gallery],
+]
 const walls = [
   [3.31,6.16,2.82,.32,2.65], [2.06,7.82,.32,3,2.65],
   [-9.15,4.81,.32,4.38,3.1], [-9.15,-2.58,.32,5.58,3.1],
@@ -39,16 +43,23 @@ export const map = {
     [6.5,-13.75,1.55,1.55,3.35], [-5.2,11.9,1.4,1.4,3.35],
     [-12.7,2.9,2.2,1.65,1.06,gallery], [11.1,-7,1.8,2.4,1.06,gallery],
     [-9.8,-4.8,1.55,1.55,2.93,gallery], [14,-3.9,1.55,1.55,2.93,gallery],
-    bench, ...walls,
+    bench, ...writingDesks, ...walls,
   ],
   stairs:[
     [-9.45,10.5,3.7,7,gallery,'-z'], [9.25,4.5,3.5,7,gallery,'-z'],
     [-3.9,-8.5,3.2,7,gallery,'z'],
   ],
   items:[
-    [-1.32,10.01,'maul'], [9.9,10.25,'stream'], [-12.6,9.3,'shard'],
-    [-3.6,-1.95,'scatter'], [4.8,-10.2,'disc'], [-12.7,-11.2,'pulse'],
-    [-11.28,5.5,'lance',gallery], [10.4,-1.2,'maul',gallery], [1.3,-2.9,'scatter',gallery],
+    // Logical support, visible worktop, then the long axis of the loose item.
+    [-1.32,10.01,'maul',0,0,1.14],
+    [10.12,11.005,'stream',.85,.4995,-1.485],
+    [-12.6,9.3,'shard',0,0,.94],
+    [-3.6,-1.95,'scatter',0,0,-.89],
+    [3.61,-6.67,'disc',1.02,.773,.4],
+    [-12.7,-11.2,'pulse',0,0,2.17],
+    [-13.19,6.395,'lance',4.44,4.44,1.53],
+    [10.4,-1.2,'maul',gallery,gallery,-1.08],
+    [1.17,-4.39,'scatter',4.41,4.41,-1.497],
   ],
   props:[
     [3.7,5.6,3.8,.07,2.6,'glass'], [5.56,3.9,.07,3.3,2.6,'glass'],
@@ -328,7 +339,7 @@ function files(b,w,d,h) {
 
 function floorStructure(b) {
   for (const box of map.boxes) {
-    if (box===bench || walls.includes(box)) continue
+    if (box===bench || writingDesks.includes(box) || walls.includes(box)) continue
     const [x,z,w,d,h,y=0]=box
     b.at(x,y,z,0,()=>{
       if (y===3.1) {
@@ -658,7 +669,7 @@ function designWeek(group,b) {
   planter(b,-6.81,3.49,4.36,PI/2,9,91)
   planter(b,6.81,3.49,-10.46,-PI/2,8,84)
   for (const [x,z,w,d,h,y=0] of map.boxes) {
-    if(h>1.1 || h===bench[4]) continue
+    if(h>1.1 || h<1) continue
     const width=Math.max(w,d), depth=Math.min(w,d)
     b.at(x,y,z,w>d?0:PI*.5,()=>{
       // Slatted oak fascia, a brushed brass base and a low amber task light.
@@ -707,6 +718,14 @@ export function build(scene) {
   const b=new Masonry()
   floorStructure(b)
   partitions(b,walls,false)
+  sideboard(b,writingDesks[0],false,true)
+  sideboard(b,writingDesks[1],false,false,'fern')
+  satchel(b,-2.04,0,9.48,.48,true)
+  satchel(b,-12.36,0,-11.61,-.28)
+  looseForms(b,-12.33,0,9.4,.31)
+  looseForms(b,-4.47,0,-1.83,1.02)
+  looseForms(b,10.98,gallery,-1.71,-.4)
+  looseForms(b,10.85,.4995,11.09,-.12)
   // Five upholstered seats between the check-in counter and the windows.
   const [x,z,w,d,h]=bench
   b.at(x,0,z,0,()=>{
