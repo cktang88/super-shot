@@ -163,7 +163,7 @@ export class Game {
     const eye = this.eye, dir = this.dir
     let best, value = -Infinity
     for (const d of this.drops) {
-      if (d.grace || d.remove) continue
+      if (d.grace || d.remove || (d.swapped && !d.ground)) continue
       const ray = d.pos.clone().sub(eye), dist = ray.length()
       if (dist > (d.ground ? 3.6 : 5.4)) continue
       const dot = ray.normalize().dot(dir)
@@ -201,11 +201,11 @@ export class Game {
     obj.remove = true
     if (this.item.kind !== 'fists' && this.item.ammo) {
       const v = forward(this.yaw + 1.3).multiplyScalar(2)
-      this.drop(this.item, this.eye, v).grace = .38
+      this.drop(this.item, this.eye, v).swapped = true
     }
     this.item = { kind:obj.kind, ammo:obj.ammo }
     this.cool = .1
-    if (!obj.ground) { this.catches++; this.score += 75; this.focus = .18 }
+    if (!obj.ground && !obj.thrown) { this.catches++; this.score += 75; this.focus = .18 }
     this.emit('catch', obj)
   }
 

@@ -151,7 +151,7 @@ function sculpt(kind) {
     plate(RED, [[3, 323, 172], [span - 7, 408, 101], [span + 4, 537, 54], [60, 518, 156], [4, 454, 179]], s, 22, 41)
     plate(heavy ? GOLD : EDGE, [[8, 353, 183], [span - 16, 434, 121], [span - 9, 461, 118], [46, 395, 181]], s, 16)
     plate(heavy ? IVORY : GOLD, [[11, 294, 163], [span - 12, 395, 95], [span - 12, 406, 104], [11, 306, 171]], s)
-    plate(heavy ? GOLD : WINE, [[70, 525, 161], [span - 14, 536, 73], [span - 29, 507, 96], [80, 483, 176]], s, 23)
+    plate(heavy ? GOLD : WINE, [[70, 525, 161], [span - 14, 536, 73], [span - 29, 507, 96], [80, 483, 176]], s, 13, 30)
   }
   seal(0, 451, 175, heavy ? 88 : 62, [[LIGHT, 1], [BRASS, .94], [GOLD, .83], [INK, .65], [EMBER, .49]])
   plate(INK, [[0, 492, 197], [28, 451, 197], [0, 410, 197], [-28, 451, 197]])
@@ -199,8 +199,8 @@ function sculpt(kind) {
     plate(heavy ? IVORY : GOLD, [[37, 31, w + 20], [73, 66, w + 8], [109, 39, w - 2], [78, -46, w + 20]], s, 8)
     plate(heavy ? RED : WINE, [[48, 32, w + 25], [74, 54, w + 15], [98, 36, w + 12], [79, -14, w + 29]], s, 3)
     if (heavy) {
-      plate(RED, [[56, 31, 141], [145, 178, -48], [247, 104, -57], [236, -82, 21]], s, 43, 111)
-      plate(GOLD, [[146, 185, -40], [247, 108, -54], [236, 76, -22], [143, 162, 3]], s, 4)
+      plate(RED, [[116, 31, 104], [145, 178, -48], [247, 104, -57], [236, -82, 21]], s, 29, 111)
+      plate(GOLD, [[146, 185, -40], [247, 108, -54], [236, 76, -22], [143, 162, 3]], s, 4, 8)
     }
     pivot = WRIST + j
     shells([STEEL, INK, BLUE], [[-300, 47, 46], [-158, 62, 63], [-41, 73, 70], [26, 63, 57]])
@@ -350,19 +350,25 @@ export function createSentinel(kind = 'ranger') {
 
   function animate({
     time = 0, phase = 0, speed = 0, charge = 0, attack = 0,
-    stun = 0, armed = true, aim = 0, death = 0, strafe = 0, melee = fast,
+    stun = 0, armed = true, aim = 0, death = 0, strafe = 0, melee = fast || heavy,
   } = {}) {
     const move = speed * (1 - stun) * (1 - death)
     const close = melee || !armed
-    const focus = ease(close ? charge : max(charge, attack)) * (1 - stun)
-    const kick = attack * attack
-    const lunge = close ? ease(attack) : 0
+    const maul = heavy && armed && melee
+    // The last fifth of the wind-up is the forward swing, so first contact
+    // coincides with attack = 1. The arm then follows through and returns.
+    const swing = close ? ease(max(0, (charge - .78) / .22)) : 0
+    const focus = ease(close ? min(1, charge / .78) : max(charge, attack)) * (1 - stun) * (1 - swing)
+    const kick = close ? 0 : attack * attack
+    const lunge = close ? max(swing, ease(attack)) : 0
+    const arc = 4 * swing * (1 - swing)
+    const follow = close ? sin(PI * attack) : 0
     const sway = cos(phase) * move
     const breath = sin(time * 3.5) * (1 - charge) * (1 - move)
     const stagger = sin(stun * PI) * .74 + stun * .36
     const fall = ease(death)
     const roll = -.07 * sway - .12 * strafe - .24 * stagger - .44 * fall
-    const crouch = .09 * focus * Number(close) + .16 * stagger + .12 * fall
+    const crouch = (close ? .09 : .026) * focus + .046 * lunge + .16 * stagger + .12 * fall
     const h = .965 - .056 * move - (fast ? .046 : 0) - crouch +
       move * .026 * cos(phase * 2) + breath * .007
     hip.position.set(.026 * sway + .06 * stagger, h, .15 * lunge - .24 * fall)
@@ -371,7 +377,7 @@ export function createSentinel(kind = 'ranger') {
     torso.rotation.set(
       .072 + (close ? .29 : .12) * move + .18 * lunge -
       .046 * kick - .6 * stun + .35 * stagger - 1.05 * fall,
-      .10 - .16 * sway + (close ? -.73 * focus + .53 * lunge : .07 * focus) +
+      -.16 * sway + (maul ? -.23 - .16 * focus : close ? .10 - .73 * focus + .53 * lunge : -.16 - .13 * focus) +
       .5 * stagger + .78 * fall,
       roll, 'YXZ',
     )
@@ -388,9 +394,9 @@ export function createSentinel(kind = 'ranger') {
       const lift = move * max(0, -side * sin(phase))
       thigh.position.set(.104 * side, 0, 0).applyQuaternion(hip.quaternion).add(hip.position)
       boot.position.set(
-        side * (.204 - .077 * move) + step * .37 * strafe,
+        side * ((heavy ? .24 : .204) - .077 * move) + step * .37 * strafe,
         .1 + lift * (.224 - .094 * step),
-        side * (.159 * (1 - move) + .1 * focus * Number(close)) + step * .35 * stride,
+        side * (.159 * (1 - move) + .1 * (focus + lunge) * Number(close)) + step * .35 * stride,
       )
       boot.rotation.set(lift * (.62 - .52 * step), side * (.23 - .15 * move) + .45 * strafe, 0)
       solve(thigh, shin, boot, pole.set(side * (.26 + .18 * focus) + strafe * .54, 0, 1), true)
@@ -402,17 +408,31 @@ export function createSentinel(kind = 'ranger') {
       // opposite the feet before the raised wind-up and cross-body follow-through.
       if (!close) {
         const pitch = aim - .19 * (1 - focus) + .31 * kick
-        const brace = i ? .12 : 0
+        const brace = i ? .115 : 0
         offset.set(-.12 + .057 * focus + .033 * i,
           .31 - .003 * i + .152 * focus + .064 * kick + .39 * sin(aim) + brace * sin(pitch) - .017 * sway,
-          .416 + brace + .091 * focus - .119 * kick - .075 * move - .04 * sway)
-        hand.rotation.set(-pitch, .08, -.16 + i * 1.27, 'YXZ')
+          .416 + brace + .067 * focus - .119 * kick - .075 * move - .04 * sway)
+        hand.rotation.set(-pitch, .025, -.16 + i * 1.27, 'YXZ')
+      } else if (maul) {
+        // For the heavy overhead arc, the off-hand rides the moving shaft.
+        if (i === 0) {
+          offset.set(-.163 + .354 * focus + .094 * lunge + .05 * sway,
+            .144 + .456 * focus + .26 * lunge - .187 * follow + .026 * sway,
+            .377 + .093 * lunge + .041 * arc)
+          hand.rotation.set(-.58 - .90 * focus + .61 * lunge + .72 * follow,
+            1.16 - 1.0 * focus - 1.06 * lunge, .88 + .14 * sway, 'YXZ')
+        } else {
+          const right = joints[HAND]
+          offset.set(0, 0, .214).applyQuaternion(right.quaternion).add(right.position).sub(torso.position)
+          hand.quaternion.copy(right.quaternion)
+          hand.rotateZ(PI)
+        }
       } else if (i === 0) {
-        offset.set(-.344 - .17 * focus + .52 * lunge,
-          .12 - .195 * step + .773 * focus + .18 * lunge,
-          .168 - .34 * step - .257 * focus + .48 * lunge)
-        hand.rotation.set(armed ? -1.03 - .49 * focus + 1.22 * lunge : -.35,
-          -.8 - .56 * focus + 1.59 * lunge, .04 - .6 * focus, 'YXZ')
+        offset.set(-.344 - .17 * focus + .31 * lunge - .15 * arc + .28 * follow,
+          .12 - .195 * step + .773 * focus + .31 * lunge - .116 * follow,
+          .168 - .34 * step - .257 * focus + .58 * lunge + .19 * arc)
+        hand.rotation.set(armed ? -1.03 - .49 * focus + 1.01 * lunge + .58 * follow : -.35,
+          -.8 - .56 * focus + .83 * lunge + .93 * follow, .04 - .6 * focus, 'YXZ')
       } else {
         offset.set(.35 + .18 * focus + .16 * lunge, .14 - .193 * step + .31 * focus,
           .19 - .36 * step + .28 * focus - .39 * lunge)
@@ -429,7 +449,7 @@ export function createSentinel(kind = 'ranger') {
       const cap = joints[CAP + i]
       cap.position.copy(arm.position)
       offset.subVectors(wrist.position, arm.position)
-      cap.rotation.set(-1.7 * offset.z, .64 * torso.rotation.y, roll * .47 + 1.5 * offset.x, 'YXZ')
+      cap.rotation.set(-.82 * offset.z, .64 * torso.rotation.y, roll * .47 + 1.5 * offset.x, 'YXZ')
     }
     for (const j of joints) j.updateMatrix()
     motion.value.set(time, move, strafe, focus)

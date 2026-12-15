@@ -108,10 +108,47 @@ function stroke(ctx, color, width, ...pts) {
   ctx.stroke()
 }
 
+
+// Weathered metal is mapped in metres so the scratches stay the same size
+// across a column, a chipped brass corner, and the trusses behind them.
+function patina() {
+  const ctx = paper(512)
+  const random = randomGenerator(43887)
+  ctx.fillStyle = '#cecbc2'
+  ctx.fillRect(0, 0, 512, 512)
+  for (let i = 0; i < 320; i++) {
+    const x = random()*512, y = random()*512, w = 13+random()*75
+    ctx.fillStyle = ['#7566781e','#fffcd938','#59688b29','#f4fdff35'][i%4]
+    ctx.beginPath()
+    ctx.moveTo(x,y)
+    ctx.lineTo(x+w,y-w*.55)
+    ctx.lineTo(x+w*.57,y-w*.18)
+    ctx.lineTo(x+w*.78,y-w*.21)
+    ctx.lineTo(x+4,y+random()*24)
+    ctx.fill()
+  }
+  for (let i=0;i<7800;i++) {
+    const x = random()*512, y = random()*512
+    if (i<167) {
+      const w = random()**4*54
+      const c = random()>.5 ? '#f0ecb977' : '#3e354570'
+      stroke(ctx,c,random()*.79+.24,x,y,x+w*.35,y-w*.3,x+w*.52,y-w*.33,x+w,y-w*.71)
+    } else {
+      ctx.fillStyle = i%3 ? '#61506866' : '#ffffd999'
+      ctx.fillRect(x,y,.56+random()**4*2,.74+random()**6*2.7)
+    }
+  }
+  const texture = new THREE.CanvasTexture(ctx.canvas)
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+  texture.anisotropy = 2
+  return texture
+}
+
 // Static shapes are combined as they're drawn. Corner bevels, soft occlusion,
 // the warm sky light and the cold bounce are painted directly into vertices.
 class Masonry {
   p = []
+  uv = []
   c = []
   indices = []
   frame = [0, 0, 0, 1, 0]
@@ -136,11 +173,20 @@ class Masonry {
       rgb = new THREE.Color(color)
       this.swatches.set(color, rgb)
     }
+    // Each planar polygon gets a continuous local projection. Avoid visible
+    // distortion on bevels and the tapered crown of each spire.
+    const [a,b,c] = points
+    const ux = b[0]-a[0], uy = b[1]-a[1], uz = b[2]-a[2]
+    const vx = c[0]-a[0], vy = c[1]-a[1], vz = c[2]-a[2]
+    const nx = Math.abs(uy*vz-uz*vy), ny = Math.abs(uz*vx-ux*vz), nz = Math.abs(ux*vy-uy*vx)
+    const horizontal = nx > Math.max(ny,nz) ? 2 : 0
+    const vertical = ny > Math.max(nx,nz) ? 2 : 1
     const start = this.p.length / 3
     for (let i = 0; i < points.length; i++) {
       const f = lum * (i < 2 ? shade : 1)
       this.p.push(...this.world(points[i]))
-      this.c.push(rgb.r * f, rgb.g * f, rgb.b * f)
+      this.uv.push(points[i][horizontal]*.384,points[i][vertical]*.384)
+      this.c.push(rgb.r*f*(.81+.19*f), rgb.g*f, rgb.b*f*(1.17-.17*f))
       if (i >= 2) this.indices.push(start, start + i - 1, start + i)
     }
   }
@@ -194,12 +240,15 @@ class Masonry {
     }
   }
 
-  mesh(parent) {
+  mesh(parent, texture = null) {
     const geom = new THREE.BufferGeometry()
     geom.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3))
+    geom.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv,2))
     geom.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3))
     geom.setIndex(this.indices)
-    const mesh = new THREE.Mesh(geom, new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.DoubleSide}))
+    const material = new THREE.MeshBasicMaterial({vertexColors:true, map:texture, side:THREE.DoubleSide})
+    if (texture) material.color.setRGB(1.24, 1.27, 1.36)
+    const mesh = new THREE.Mesh(geom, material)
     parent.add(mesh)
     return mesh
   }
@@ -220,11 +269,11 @@ function panorama(parent, palette, index, rand) {
   // Angular, dry-brushed banks of cloud lit along one edge.
   for (let i = 0; i < 175; i++) {
     const x = rand() * W, y = 400 + rand()*590, w = 95 + rand()*420
-    const h = (10 + rand()*65) * (.45 + (1000-y)/560)
+    const h = (10 + rand()*53) * (.45 + (1000-y)/560)
     const left = sunX < x
     const shape = []
     for (let j = 0; j < 17; j++) {
-      shape.push([w * j/16, -h * Math.sqrt(sin(PI * j/16)) * (.38+rand()*.7)])
+      shape.push([w * j/16, -h * Math.sqrt(sin(PI * j/16)) * (.63+rand()*.32)])
     }
     const bright = i % 3 === 0
     for (const offset of [0, x+w > W ? -W : W]) {
@@ -232,12 +281,17 @@ function panorama(parent, palette, index, rand) {
       ctx.translate(x+offset,y)
       ctx.globalAlpha = .14+rand()*.33
       ctx.beginPath()
-      for (const [u,v] of shape) ctx.lineTo(u,v)
+      ctx.moveTo(0,0)
+      for (let k=0;k<shape.length-1;k++) {
+        const [u,v]=shape[k], [u1,v1]=shape[k+1]
+        ctx.quadraticCurveTo(u,v,(u+u1)/2,(v+v1)/2)
+      }
+      ctx.lineTo(w,0)
       ctx.lineTo(w*.66, h*.12)
       ctx.lineTo(w*.18, h*.24)
       ctx.fillStyle = wash(ctx, [palette.cloud, bright ? palette.cloud : palette.shade], 0, -h, 0, 0)
       ctx.fill()
-      ctx.globalAlpha = .19
+      ctx.globalAlpha = .12
       for (let j = 0; j < 8; j++) {
         const l = (.04+rand()*.55)*w
         const start = (left ? -.15 : .48)*w + rand()*w*.35
@@ -406,6 +460,12 @@ function deck(parent, map, pal, index, rand) {
     for (let z of [Z-5,-Z+5]) {
       ctx.fillText(index === 1 ? '02' : '03', 0, z)
       stroke(ctx, '#ffdf92aa', .069, -1.2,z+.19,1.2,z+.19)
+      if (index===2) {
+        ctx.fillStyle = '#1a1e31'
+        ctx.fillRect(-X,z+1.12,W,.49)
+        for (let x=-X;x<X;x+=.47) stroke(ctx,'#efb35c',.19,x,z+1.52,x+.26,z+1.21)
+        ctx.fillStyle = '#fff0bbab'
+      }
     }
   }
 
@@ -494,15 +554,33 @@ function cover(b, map, pal, index) {
               b.box(s*faceW*.317,.84,z0,.115,.33,.115,brass)
               b.box(s*faceW*.317,h-.86,z0,.115,.27,.115,brass)
               b.box(s*faceW*.14,center,z0+.044,.026,height-.46,.033,copper)
-              b.bar(.26*s,center,0,center+.49,z0+.095,.043,.038,brass)
-              b.bar(.26*s,center,0,center-.49,z0+.095,.043,.038,gold)
+              if (index === 0) {
+                b.bar(.26*s,center,0,center+.49,z0+.095,.043,.038,brass)
+                b.bar(.26*s,center,0,center-.49,z0+.095,.043,.038,gold)
+              } else if (index === 1) {
+                for (let j=-1; j<=1; j++) {
+                  const y = center+.21*j
+                  b.bar(.21*s,y,0,y+.13,z0+.095,.052,.038,j===0 ? gold : pal.light)
+                }
+                b.panel(.094*s,center,z0+.047,.036,height-.39,pal.light,.29)
+              } else {
+                b.box(s*.213,center,z0+.089,.15,height-.17,.14,copper,.04)
+                for (const k of [-1,1]) b.box(s*.213,center+k*(height*.5-.29),z0+.1,.21,.083,.19,brass,.052)
+              }
             }
-            b.panel(0,center,z0+.052,.07,height-.5,brass)
-            b.box(0,center,z0+.078,.075,.5,.053,pal.light)
+            if (index === 0) {
+              b.panel(0,center,z0+.052,.07,height-.5,brass)
+              b.box(0,center,z0+.078,.075,.5,.053,pal.light)
+            } else if (index === 2) {
+              b.panel(0,center,z0+.065,.18,height-.41,ink)
+              for (let j=-6; j<=6; j++) b.panel(0,center+j*.134,z0+.078,.12,.05,pal.light,.39)
+              b.ring(0,center,z0+.21,.41,.396,ink,24)
+              b.ring(0,center,z0+.22,.395,.079,brass,24)
+              b.ring(0,center,z0+.23,.249,.043,pal.light,24)
+              b.ring(0,center,z0+.24,.176,.18,copper,8)
+              b.bar(-.187,center-.19,.187,center+.19,z0+.25,.045,0,gold)
+            }
             b.panel(0,h-.397,faceD*.471,.39,.05,pal.light)
-            if (index === 2) {
-              for (let j=0; j<5; j++) b.panel(0,.86+j*.053,z0+.078,.31,.018,pal.light)
-            }
           } else {
             const z0 = faceD*.483
             b.box(0,.53,z0-.02,faceW*.7,.53,.06,ink)
@@ -513,7 +591,10 @@ function cover(b, map, pal, index) {
               b.panel(s*faceW*.362,.315,z0+.048,.044,.044,ink)
               b.panel(s*faceW*.362,.747,z0+.048,.044,.044,ink)
             }
-            for (let j=-2; j<3; j++) b.panel(j*.077,.51,z0+.02,.042,.18,ink)
+            for (let j=-2; j<3; j++) {
+              if (index===2) b.bar(j*.083-.031,.36,j*.083+.034,.57,z0+.024,.045,0,gold)
+              else b.panel(j*.077,.51,z0+.02,.042,.18,ink)
+            }
             b.panel(0,.66,z0+.021,.33,.027,pal.light)
           }
         })
@@ -635,11 +716,16 @@ function rooftops(b, pal, index, rand, glows) {
         b.box(0,-.22,0,w+.42,.125,d+.39,brass,.36)
         b.box(0,.04,0,w+.25,.5,d+.23,steel,.36,.9)
         if (style === 0 || style === 3) {
-          b.box(0,w*.39+.2,0,w*.9,w*.78,d*.9,roof,.4,.43)
+          b.box(0,w*.39+.2,0,w*.9,w*.78,d*.9,roof,.4,.84)
+          for (let j=-2;j<=2;j++) {
+            const top = w*(1.18-.23*Math.abs(j))
+            b.box(w*.173*j,top*.5+.23,d*.446,w*.131,top,.64,wall,.071,.82)
+            b.panel(w*.173*j,top*.51+.21,d*.446+.332,.14,top*.82,windowTint,.39)
+          }
           b.box(0,w*.78+.34,0,w*.49,.32,d*.44,brass,.18)
           b.box(0,w*.78+1.15,0,w*.3,1.64,d*.3,ink,.14)
           b.panel(0,w*.78+1.28,d*.151,.28*w,.86,windowTint,.6)
-          b.box(0,w*1.06+1.81,0,w*.56,w*.58,d*.54,roof,.3,.07)
+          b.box(0,w*1.06+1.81,0,w*.56,w*.58,d*.54,roof,.3,style===0 ? .07 : .48)
           b.box(0,w*1.36+3,0,.1,4,.1,brass)
           b.box(0,w*1.36+5,0,.19,.22,.19,windowTint)
         } else {
@@ -746,7 +832,12 @@ function clocktower(parent, b, animate, glows) {
     b.box(0,-8,-4.5,13.72,30,9,ink,.71)
     b.box(0,7.13,-4.5,14.8,.56,9.85,brass,.81)
     b.box(0,7.75,-4.5,14.6,.8,9.62,steel,.85,.87)
-    b.box(0,11,-4.5,12.7,6.17,8.9,teal,1.24,.43)
+    b.box(0,11,-4.5,12.7,6.17,8.9,teal,1.24,.68)
+    for (let i=-5;i<=5;i++) {
+      const top=8.1-.86*Math.abs(i)
+      b.box(i,7.89+top*.5,-.54,.94,top,2.14,ink,.12,.84)
+      b.panel(i,7.89+top*.5,.56,.22,top-.46,'#ffdf88',.45)
+    }
     b.box(0,14.12,-4.5,5.9,.3,4.14,brass,.52)
     b.box(0,15.6,-4.5,5.47,2.87,4.03,ink,.57)
     b.box(0,22,-4.5,6.48,10,5.08,teal,.76,.05)
@@ -775,9 +866,13 @@ function clocktower(parent, b, animate, glows) {
         b.box(0,6.31,0,1.94,.26,3.29,brass,.34)
         b.box(0,7.59,0,1.48,2.42,2.37,ink,.33)
         b.panel(0,7.51,1.202,.77,1.68,'#ffde89')
-        b.box(0,11.46,0,2.32,5.7,3.37,teal,.23,.046)
+        b.box(0,11.46,0,2.32,5.7,3.37,teal,.23,.51)
+        b.box(0,11,1.37,.42,4.23,.74,ink,.06)
+        b.panel(0,11.14,1.76,.12,3.87,'#ffe78a')
         b.box(0,14,0,.11,3.9,.11,brass)
         b.box(0,-1.64,.7,1.94,.3,2.52,brass,.18)
+        b.box(0,2.54,1.28,.82,7.74,.91,ink,.09)
+        b.panel(0,2.38,1.77,.24,6.98,'#ffdb88',.29)
         b.box(0,-2.09,.7,2.07,.54,2.66,ink,.15)
         b.box(0,-2.41,.7,2.26,.18,2.85,brass,.12)
       })
@@ -848,7 +943,7 @@ export function createArena(scene, index = 0) {
   scene.add(parent)
   const background = scene.background, fog = scene.fog
   scene.background = new THREE.Color(pal.mist)
-  scene.fog = new THREE.Fog(pal.mist,13,76)
+  scene.fog = new THREE.Fog(['#91b4b1','#ada4c9','#d29283'][index],16,86)
   const key = new THREE.DirectionalLight(pal.upper,2.3)
   key.position.set(-12,15,-5)
   const fill = new THREE.DirectionalLight('#9bdbff',.72)
@@ -865,10 +960,18 @@ export function createArena(scene, index = 0) {
   viaduct(b,0,1.6,-26,0,81)
   viaduct(b,0,2,24,PI,82)
   for (const s of [-1,1]) viaduct(b,s*21,1.5,0,-s*PI/2,68)
-  if (index===0) clocktower(parent,b,animate,glows)
+  if (index===0) {
+    clocktower(parent,b,animate,glows)
+    for (const s of [-1,1]) {
+      viaduct(b,29*s,8.21,-24,0,44)
+      viaduct(b,33*s,12.4,0,PI/2,57)
+    }
+  }
   if (index===1) skyrail(parent,b,animate,glows)
   if (index===2) foundry(parent,b,animate,glows)
-  b.mesh(parent)
+  if (index===2) chimneys(parent,animate,rand)
+  banners(parent,b,pal,index,map,animate)
+  b.mesh(parent, patina())
   haze(parent,glows,pal,rand,animate)
   return {
     update(time) { for (const f of animate) f(time) },
@@ -1037,4 +1140,121 @@ function foundry(parent,b,animate,glows) {
   })
   cog(parent,0,7,-19.8,5.46,32,brass,.21,animate)
   for (const s of [-1,1]) cog(parent,7.38*s,4,-18.87,2.17,16,copper,-.42,animate)
+}
+
+// Banners bend from a fixed brass crossbar. The UVs stay locked to the cloth
+// as neighbouring folds catch the light at different phases.
+function banners(parent,b,pal,index,map,animate) {
+  const ctx = paper(256,768)
+  ctx.beginPath()
+  ctx.moveTo(0,0)
+  ctx.lineTo(256,0)
+  ctx.lineTo(256,674)
+  ctx.lineTo(128,768)
+  ctx.lineTo(0,674)
+  ctx.fillStyle = wash(ctx,[ink,pal.cloth,pal.cloth,ink])
+  ctx.fill()
+  const trim = pal.trim
+  for (let i=0;i<2;i++) {
+    const k=9+i*12
+    stroke(ctx,trim,4-i*2,k,0,k,670-k*.5,128,762-k,256-k,670-k*.5,256-k,0)
+  }
+  for (let i=-1;i<=1;i++) {
+    const x=128+i*33
+    stroke(ctx,trim,5,x,0,x,175-37*Math.abs(i))
+    stroke(ctx,trim,3,x,417+43*Math.abs(i),x,666-41*Math.abs(i))
+  }
+  ctx.strokeStyle=trim
+  for (const r of [71,82]) {
+    ctx.lineWidth=r===71 ? 7 : 3
+    ctx.beginPath()
+    ctx.arc(128,295,r,0,TAU)
+    ctx.stroke()
+  }
+  stroke(ctx,trim,11,128,159,128,210)
+  stroke(ctx,trim,11,128,380,128,432)
+  stroke(ctx,trim,8,93,255,163,255,93,335,163,335,93,255)
+  stroke(ctx,trim,4,84,241,172,241)
+  stroke(ctx,trim,4,84,349,172,349)
+  stroke(ctx,trim,4,28,569,128,702,228,569)
+  const cloth = new THREE.MeshBasicMaterial({map:paint(ctx),side:THREE.DoubleSide,vertexColors:true,alphaTest:.38})
+  const [X,Z]=map.bounds
+  const anchors=[]
+  for (const s of [-1,1]) {
+    anchors.push([s*(X+2.79),8.6,0,-s*PI/2])
+    anchors.push([s*6.81,7.34,Z+3.7,PI])
+    if (index===0) anchors.push([s*8.23,13.1,-19.12,0])
+    if (index===1) anchors.push([s*9,10.8,-18.28,0])
+  }
+  const flies = []
+  for (const [x,y,z,yaw] of anchors) {
+    b.at(x,y,z,yaw,() => {
+      b.box(0,0,0,2.4,.108,.12,brass)
+      b.box(0,-6.1,-.39,.21,12.29,.25,ink)
+      for (const s of [-1,1]) {
+        b.box(1.17*s,0,0,.15,.22,.21,gold)
+        b.bar(0,-1.24,1.03*s,0,-.22,.1,.08,brass)
+      }
+    })
+    const g = new THREE.PlaneGeometry(1.87,5.42,9,18)
+    const p = g.attributes.position
+    const colors = new Float32Array(p.count*3).fill(1)
+    g.setAttribute('color',new THREE.BufferAttribute(colors,3))
+    const flag = new THREE.Mesh(g,cloth)
+    flag.position.set(x,y-2.71,z)
+    flag.rotation.y = yaw
+    parent.add(flag)
+    flies.push(g)
+  }
+  animate.push(t=>{
+    for (let i=0; i<flies.length;i++) {
+      const {position,color,uv} = flies[i].attributes
+      for (let j=0; j<position.count; j++) {
+        const u=uv.getX(j), v=1-uv.getY(j)
+        const a=i+u*11+v*3+t*1.33
+        const shade=.74+.28*cos(a)+.14*cos(a*2)
+        position.setX(j,(u-.5)*1.87+v*v*(.48+.32*sin(v*6-t*2+i)))
+        position.setZ(j,v*(.28+.22*sin(a)+.19*cos(v*7-t*2)))
+        color.setXYZ(j,shade,shade,shade+.07)
+      }
+      position.needsUpdate=true
+      color.needsUpdate=true
+    }
+  })
+}
+
+function chimneys(parent,animate,rand) {
+  const ctx = paper(256,512)
+  for (let i=0;i<280;i++) {
+    const t = rand()
+    const x = 123+sin(t*8)*12+(rand()-.5)*(22+t*89)
+    const y = 518-t*506
+    const r = 16+rand()*21+t*21
+    const color=i%4===0 ? '#ac6962' : '#4b3045'
+    smear(ctx,x,y,r,color,(1-t)*.76)
+  }
+  const vapor = new THREE.MeshBasicMaterial({
+    map:paint(ctx),transparent:true,depthWrite:false,opacity:.79,side:THREE.DoubleSide,
+  })
+  const plumes = []
+  for (const s of [-1,1]) {
+    for (let j=0; j<3; j++) {
+      const g = new THREE.PlaneGeometry(6.61,12.7,1,23)
+      const plume = new THREE.Mesh(g,vapor)
+      plume.position.set(s*(10.9+j*2.55),20.34+j*3.82,-22.79)
+      parent.add(plume)
+      plumes.push(g)
+    }
+  }
+  animate.push(t=>{
+    for (let i=0; i<plumes.length;i++) {
+      const {position,uv} = plumes[i].attributes
+      for (let j=0; j<position.count; j++) {
+        const u=uv.getX(j), v=uv.getY(j)
+        const a=v*8-t*1.61+i
+        position.setX(j,(u-.5)*(6.61+sin(2*a)) + v*(2.84+.76*sin(a)))
+      }
+      position.needsUpdate=true
+    }
+  })
 }
