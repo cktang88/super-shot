@@ -1,5 +1,6 @@
 // Locomotion runs on simulation time. The game owns the actor's position.
 // This controller only reads it and supplies a pose in the actor's +Z frame.
+import { Stride } from './stride.js'
 import { clamp } from './space.js'
 
 const { PI, abs, sin, cos, atan2, min, max, sqrt, exp } = Math
@@ -43,8 +44,9 @@ export class Gait {
     this.firstRate=0
     this.moving=false
     const wide=type==='warden'
-    this.width=wide ? .24 : .191
-    this.height=type==='runner' ? .854 : .915
+    this.cycle=new Stride()
+    this.width=wide ? .188 : .152
+    this.height=type==='runner' ? .903 : .927
     this.hip={x:0,y:this.height,z:0,yaw:-.13,roll:0}
     this.feet=[-1,1].map(s=>boot(s*this.width,s*.151,s*.19))
     const c=cos(this.yaw), s=sin(this.yaw)
@@ -107,11 +109,17 @@ export class Gait {
     this.strafe=lateral*min(1,v*1.65)
     this.forward=forward
 
-    const run=ramp((v-1.55)/1.95)
-    const width=this.width-.076*run+.049*abs(this.strafe)
-    const stagger=.151*(1-ramp(abs(forward)*v/.86))
-    const stepLength=(.25+.267*sqrt(v))*(1-.34*abs(lateral))*(1-.35*this.slope)
-    let cadence=max(1.92+abs(this.turn)*2.8,v/stepLength)
+    // Narrow the track on forward strides. A sidestep advances the
+    // outside foot first and closes the other foot without crossing it.
+    const travel=ramp(v/1.22), sideStep=abs(this.strafe)
+    const run=ramp((v-1.72)/1.48)*ramp(forward)*(1-this.slope)
+    const track=actor.type==='warden' ? .098 : .069
+    const width=this.width+(track-this.width)*ramp(abs(forward)*v/.96)+.016*sideStep
+    const stagger=.14*(1-ramp(abs(forward)*v/.86)*(1-sideStep))
+    const stepLength=(.34+.31*sqrt(v)+.166*run)*(1-.665*sideStep)*(1-.32*this.slope)
+    let cadence=max(2.24-.44*travel+abs(this.turn)*2.58,v/stepLength)
+    // Move the pair at least as fast as the lateral displacement.
+    cadence=max(cadence,v*sideStep/.211)
     // Take a quick bracing step and a slower adjustment with the other
     // boot. Preserve any swing already in progress when contact occurs.
     if (actor.reel) cadence=max(cadence,2.8+1.95*actor.stun)
@@ -137,7 +145,7 @@ export class Gait {
           this.next=abs(lateral)>.8 ? Number(lateral>0) : Number(forward<0)
           // There is less room behind the body on the first stride. Use
           // measured speed to establish the cadence before the blend settles.
-          this.firstRate=min(9,dist/(dt*.53))
+          this.firstRate=min(6.2,dist/(dt*.56))
         }
         this.phase=this.next*PI
         this.moving=true
@@ -150,23 +158,30 @@ export class Gait {
       // Shorten the first step under sudden acceleration, before the support
       // leg reaches full extension. The next footfall restores normal cadence.
       const behind=((p.x-stance.x)*this.vx+(p.z-stance.z)*this.vz)/max(v,.1)
-      const hurry=ramp((behind-.18)/.20)*(1-ramp((prev-.78)/.22))
+      const hurry=ramp((behind-.30-.23*run)/.23)*(1-ramp((prev-.81)/.19))*(1-.75*run)
       cadence=max(this.firstRate,cadence*(1+hurry*.82))
       this.progress=min(1,prev+dt*cadence)
       const t=this.progress
       // Predict the landing from actual velocity. Incremental smoothstep
       // keeps the trajectory continuous even if the target changes mid-step.
       const remaining=1-t
-      const lead=min(.37/max(v,.1),.45/cadence)
+      const lead=min(.328/max(v,.1),(.46-.25*run)/cadence)
       const horizon=remaining/cadence + lead
       const turn=this.turn*min(.4,remaining*1.3)
       const a=this.yaw+turn
-      const tx=p.x+side*(cos(a)*width+sin(a)*stagger)+this.vx*horizon
-      const tz=p.z+side*(cos(a)*stagger-sin(a)*width)+this.vz*horizon
+      let tx=p.x+side*(cos(a)*width+sin(a)*stagger)+this.vx*horizon
+      let tz=p.z+side*(cos(a)*stagger-sin(a)*width)+this.vz*horizon
+      // Check the landing against the other boot in the new facing
+      // direction. Shorten the reach across a turn, leaving room for
+      // the inside foot to pass without swapping left and right.
+      const span=side*((tx-stance.x)*cos(a)-(tz-stance.z)*sin(a))
+      const fix=side*(clamp(span,.132+.029*sideStep,.633)-span)
+      tx+=fix*cos(a)
+      tz-=fix*sin(a)
       const gain=(ease(t)-ease(prev))/max(1e-9,1-ease(prev))
       swing.x+=(tx-swing.x)*gain
       swing.z+=(tz-swing.z)*gain
-      swing.yaw+=wrap(a+side*(.19-.12*run)-swing.yaw)*gain
+      swing.yaw+=wrap(a+side*(.19-.121*travel)-swing.yaw)*gain
       const floor=tread(space,tx,tz,p)
       swing.y+=(floor-swing.y)*gain
       this.phase=(moving+t)*PI
@@ -174,35 +189,50 @@ export class Gait {
 
     const t=this.progress
     const arc=sin(PI*t)
-    const shift=cos(this.phase)*this.speed
+    const cycle=this.cycle
+    // As speed falls, blend the cycle into the standing pose over the
+    // last planted step. Backpedalling reverses the transfer of weight.
+    const weight=cycle.weight+(ramp(v/1.24)-cycle.weight)*damp(11,dt)
+    const drive=weight*forward
+    cycle.sample(this.phase,cycle.run+(run-cycle.run)*damp(19,dt),weight)
     const hip=this.hip
-    hip.x=.034*arc*(1-2*moving)-.025*this.strafe
-    hip.z=.021*forward*this.speed
-    hip.yaw=-.13-.17*shift+.115*this.strafe+.056*this.turn
-    hip.roll=.046*shift-.043*this.turn
-    let height=this.height-.036*this.speed-.023*this.speed*cos(this.phase*2)
+    hip.x=cycle.x*weight+.012*arc*(1-2*moving)-.016*this.strafe
+    hip.z=.016*forward*this.speed
+    hip.yaw=-.12*(1-weight)+cycle.yaw*drive+.076*this.strafe+.05*this.turn
+    hip.roll=.72*cycle.roll*weight-.038*this.turn
+    let height=this.height+.013*weight-.041*cycle.run+cycle.y*weight-.023*sideStep
     for (let i=0;i<2;i++) {
       const f=this.feet[i], anchor=contacts[i]
       const dx=anchor.x-p.x, dz=anchor.z-p.z
       const lifting=this.moving && i===moving
       const lift=lifting ? arc*arc : 0
-      f.x=c*dx-s*dz+(2*i-1)*.031*lift
+      const sample=cycle.limbs[i]
+      f.x=c*dx-s*dz+(2*i-1)*.014*lift
       f.z=s*dx+c*dz
       f.yaw=wrap(anchor.yaw-this.yaw)
       // Pivot the support ankle around the ball of the foot on toe-off,
       // carrying that rotation smoothly into the next swing. The forefoot
       // is 21 cm ahead of the ankle and the heel is 8 cm behind it.
-      if (!lifting) anchor.toe=(.13+.47*run+.29*this.slope)*max(0,forward)*ramp((t-.64)/.36)
-      const toe=anchor.toe*(lifting ? 1-ramp(t/.35) : 1)
+      if (!lifting) anchor.toe=(.22+.56*run+.19*this.slope)*max(0,forward)*ramp((t-.66+.20*run)/.34)
+      const toe=anchor.toe*(lifting ? 1-ramp(t/.52) : 1)
       const push=.1*sin(toe)+.21*(1-cos(toe))
       f.x+=push*sin(f.yaw)
       f.z+=push*cos(f.yaw)
-      f.planted=(!lifting && toe===0) || (lifting && t===1)
-      f.pitch=toe+lift*(.29+.48*run+.57*cos(PI*t))*forward
-      f.roll=-lift*.08*this.strafe
-      const sole=.1*cos(f.pitch)+(f.pitch>0 ? .212 : -.08)*sin(f.pitch)
-      const clearance=lift*(.084+.1*this.speed+.094*run+.13*this.slope)
-      f.y=anchor.y-p.y+max(sole,.1*cos(toe)+.21*sin(toe)+clearance)
+      // A running leg leaves the ground before the other lands. Track
+      // captured ankle depth through flight, then return to a fixed plant.
+      const flight=cycle.run*(lifting ? 1-ramp((t-.58)/.42) : ramp((t-.52)/.48))
+      f.z+=(sample.depth-f.z)*flight
+      const pitch=toe+lift*(.14+.33*run+.68*cos(PI*t))*forward
+      f.pitch=pitch
+      f.roll=-lift*.06*this.strafe
+      const sole=.1*cos(pitch)+(pitch>0 ? .215 : -.085)*sin(pitch)
+      const captured=sample.lift*(lifting ? ramp(t/.18)*(1-ramp((t-.8)/.2)) : 0)
+      const cross=weight*max(0,forward)*(1-sideStep)
+      const clearance=lift*(.068+.062*this.speed-.038*sideStep+.13*this.slope)*(1-cross)+
+        cross*captured+.10*lift*this.slope
+      const rise=max(clearance,sample.lift*flight)
+      f.planted=(!lifting && toe===0 && !rise) || (lifting && t===1)
+      f.y=anchor.y-p.y+max(sole,.1+rise)
       if (actor.vy<-.1) {
         f.y=.13+lift*.15
         f.planted=false
@@ -212,7 +242,7 @@ export class Gait {
       // pelvis at extension rather than pulling a planted ankle off the ground.
       const lateral=f.x-hip.x-(2*i-1)*.104*cos(hip.yaw)
       const depth=f.z-hip.z+(2*i-1)*.104*sin(hip.yaw)
-      height=min(height,f.y+sqrt(max(.26,.882**2-lateral*lateral-depth*depth)))
+      height=min(height,f.y+sqrt(max(.20,.888**2-lateral*lateral-depth*depth)))
     }
     hip.y=min(height,hip.y+(height-hip.y)*damp(26,dt))
     if (this.progress===1) {

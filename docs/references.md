@@ -1,6 +1,6 @@
 # Visual and motion studies
 
-These are viewing references. All characters, scenes, models, interface art, animation curves and audio in Last Shot are original to this project.
+The characters, scenes, models, interface art and audio are original to Last Shot. The locomotion curves use motion data from Carnegie Mellon. The film, game and architecture studies below are visual references.
 
 ## Reading fast action
 
@@ -92,3 +92,21 @@ The percentages below measure ground floor area visible from the starting point,
 | Headquarters | 76% | 48% | 16% |
 | Northbank | 86% | 61% | 39% |
 | Canal Street | 69% | 47% | 20% |
+
+## Character locomotion
+
+The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217.
+See the [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) and [usage terms](http://mocap.cs.cmu.edu/faqs.php).
+
+The reference set consists of six 120 Hz Acclaim trials. The viewer links on CMU's site also list the skeleton and per-frame joint rotations.
+
+| Performer | Walk | Jog or run |
+| --- | --- | --- |
+| [02](http://mocap.cs.cmu.edu/search.php?subjectnumber=02) | [02_01](http://mocap.cs.cmu.edu/subjects/02/02_01.amc) | [02_03](http://mocap.cs.cmu.edu/subjects/02/02_03.amc) |
+| [07](http://mocap.cs.cmu.edu/search.php?subjectnumber=07) | [07_01](http://mocap.cs.cmu.edu/subjects/07/07_01.amc), [07_03](http://mocap.cs.cmu.edu/subjects/07/07_03.amc) | |
+| [09](http://mocap.cs.cmu.edu/search.php?subjectnumber=09) | | [09_01](http://mocap.cs.cmu.edu/subjects/09/09_01.amc), [09_03](http://mocap.cs.cmu.edu/subjects/09/09_03.amc) |
+
+The analysis converted each skeleton and its joint rotations to world coordinates, aligned the direction of travel and removed forward movement. The walk samples span frames 142–275, 62–193 and 62–211 respectively, counting from zero. The faster samples span 48–140, 34–123 and 25–116. The last two begin with the other leg forward, so their cycles were shifted by half a stride. The left and mirrored right sides were averaged to reduce individual asymmetry.
+
+[Stride](../src/stride.js) interpolates 16 samples per cycle. The recordings supply the rise and fall of the hips, opposing pelvis and shoulder turns, and the timing of elbow, wrist and ankle motion. [Gait](../src/gait.js) sets the length and duration of each step from actual game movement. Planted feet remain fixed in world space, including on stairs. A moving hand follows a blend of the captured swing and a pose authored for its carried object. Turns, sidesteps, grips, reactions and pickups use the game rig.
