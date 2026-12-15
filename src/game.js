@@ -1,0 +1,562 @@
+import { Space, vec, clamp, up, flat } from './space.js'
+
+export const arenas = ['Clocktower', 'Skyrail', 'The Foundry']
+export const gear = {
+  pulse:   { name: 'Pulse', ammo: 5, delay: .29, speed: 32 },
+  scatter: { name: 'Scatter', ammo: 3, delay: .54, speed: 26 },
+  stream:  { name: 'Stream', ammo: 14, delay: .098, speed: 29 },
+  lance:   { name: 'Lance', ammo: 3, delay: .54, speed: 51 },
+  saber:   { name: 'Saber', range: 2.85, delay: .36 },
+  maul:    { name: 'Maul', range: 3.25, delay: .68 },
+  fists:   { name: 'Gauntlets', range: 2.15, delay: .27 },
+  shard:   { name: 'Prism', ammo: 1 },
+  disc:    { name: 'Halo', ammo: 1 },
+}
+export const dashCooldown = 1.65
+const Y = vec(0, 1, 0)
+const horizontal = v => Math.hypot(v.x, v.z)
+const dec = (n, dt) => Math.max(0, n - dt)
+const forward = (y, p = 0) => vec(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p))
+const armed = kind => ({ kind, ammo: gear[kind].ammo ?? Infinity })
+const roster = [
+  [['pulse','saber','pulse'], ['scatter','pulse','saber','stream'], ['maul','stream','saber','pulse']],
+  [['stream','saber','scatter','pulse'], ['lance','maul','saber','stream','saber'], ['scatter','maul','pulse','saber','lance']],
+  [['scatter','stream','maul','saber','pulse'], ['saber','lance','maul','stream','saber','pulse'], ['maul','stream','saber','scatter','maul','lance','saber']],
+]
+
+export class Game {
+  constructor(map, index, difficulty, endless, emit = () => {}) {
+    this.space = new Space(map)
+    this.map = map
+    this.index = index
+    this.emit = emit
+    this.endless = endless
+    this.difficulty = difficulty
+    this.maxLife = this.life = [4, 2, 1][difficulty]
+    this.pos = vec(0, 0, map.bounds[1] - 3.2)
+    this.yaw = this.pitch = this.vy = this.slide = this.air = 0
+    this.item = armed(['pulse', 'stream', 'scatter'][index])
+    this.real = this.time = this.beat = this.stop = this.focus = 0
+    this.cool = this.invuln = this.dash = this.dashWait = this.turn = 0
+    this.scale = .018
+    this.score = this.combo = this.kills = this.bestCombo = this.catches = this.parries = 0
+    this.lastKill = -10
+    this.bolts = []
+    this.drops = []
+    this.enemies = []
+    this.wave = 0
+    this.next = null
+    this.finished = ''
+    this.started = false
+    this.id = 0
+    for (const [x,z,kind] of map.items) {
+      const obj = this.drop(armed(kind), vec(x,.24,z), vec())
+      obj.ground = true
+      obj.grace = 0
+    }
+    this.spawnWave()
+  }
+
+  get eye() { return up(this.pos, 1.62 - .75 * this.slide) }
+  get dir() { return forward(this.yaw, this.pitch) }
+  get remaining() { return this.enemies.filter(e => !e.dead).length }
+  get threat() { return 1 + this.index * .09 + (this.difficulty - 1) * .16 + Math.min(.7, .065 * (this.wave - 1)) }
+
+  spawnWave() {
+    const i = this.wave++
+    const choices = i < 3 ? roster[this.index][i] :
+      Array.from({length: Math.min(8, 4 + i)}, (_, j) => roster[2][2][(i * 3 + j) % 7])
+    const spots = this.map.spawns.map(([x,z]) => vec(x,0,z))
+    const special = [up(this.pos,0).add(vec(0,0,-5.75)),vec(-3.2,0,1.5),vec(3.3,0,.85)]
+    if (this.index === 1) special[1].x = -4.35
+    if (this.index === 2) { special[1].set(-6,0,.8); special[2].set(6,0,.8) }
+    for (const [j,kind] of choices.entries()) {
+      const rank = a => {
+        const dist = a.distanceTo(this.pos)
+        const spread = Math.min(7, ...this.enemies.map(e => e.pos.distanceTo(a)))
+        const facing = flat(a.clone().sub(this.pos)).normalize().dot(this.dir)
+        return spread * 1.2 + facing * 3 - Math.abs(dist - 11) - (dist < 5.5 ? 20 : 0)
+      }
+      spots.sort((a,b) => rank(b) - rank(a))
+      const pos = i === 0 && special[j] ? special[j] : spots.shift()
+      const type = kind === 'maul' ? 'warden' : kind === 'saber' ? 'runner' : 'ranger'
+      const e = {
+        pos, type, kind, id: ++this.id, life: type === 'warden' ? 2 : 1,
+        phase: j * 1.55, speed: 0, strafe: 0, side: j % 2 ? -1 : 1, attack: 0,
+        wait: (.45 + j * .205 + (i ? .14 : 0)) / this.threat, charge: 0,
+        stun: 0, dead: false, death: 0, path: 0, burst: 0, aim: 0,
+      }
+      this.enemies.push(e)
+      if (i) this.emit('spawn', e)
+    }
+    this.next = null
+    if (i) this.emit('wave')
+  }
+
+  look(x, y) {
+    this.yaw -= x
+    this.pitch = clamp(this.pitch - y, -1.41, 1.41)
+    this.turn = Math.max(this.turn, Math.min(.35, Math.hypot(x,y) * 4))
+    if (this.turn > .05) this.started = true
+  }
+
+  moveDir(input) {
+    const v = forward(this.yaw).multiplyScalar(input.z)
+      .addScaledVector(forward(this.yaw - Math.PI / 2), input.x)
+    return v.clampLength(0, 1)
+  }
+
+  drop(item, pos, vel, thrown = false) {
+    const d = { ...item, pos, vel, thrown, age: 0, ground: false, grace: thrown ? .23 : 0,
+      id: ++this.id, hit: new Set(), spin: 0 }
+    this.drops.push(d)
+    return d
+  }
+
+  dislodge(e, toward) {
+    if (e.kind === 'fists') return
+    const d = flat(this.pos.clone().sub(e.pos))
+    const speed = toward ? Math.min(5, d.length() * 1.9) : 2.1
+    const v = d.normalize().multiplyScalar(speed)
+    v.y = toward ? 3.35 : 2.95
+    this.drop(armed(e.kind), up(e.pos, 1.36), v)
+    e.kind = 'fists'
+    e.burst = 0
+  }
+
+  hurt(origin) {
+    if (this.invuln || this.dash || this.finished) return
+    this.invuln = 1.12
+    this.combo = 0
+    this.focus = .23
+    this.life--
+    this.emit('hurt', { pos: origin })
+    if (!this.life) this.finished = 'lost'
+  }
+
+  hit(e, dir, strength = 1, style = '') {
+    if (e.dead) return
+    e.life -= strength
+    e.charge = 0
+    e.attack = 0
+    e.wait = .45
+    e.stun = 1
+    const pos = up(e.pos, 1.23)
+    if (e.life > 0) {
+      this.emit('hit', { pos, dir, enemy: e, style })
+      return
+    }
+    this.dislodge(e, false)
+    e.dead = true
+    this.kills++
+    this.combo = this.time - this.lastKill < 2.65 ? this.combo + 1 : 1
+    this.lastKill = this.time
+    this.bestCombo = Math.max(this.bestCombo, this.combo)
+    this.score += (style ? 150 : 100) * Math.min(8, this.combo)
+    this.stop = .047
+    this.emit('kill', { pos, dir, enemy: e, style })
+  }
+
+  // Rank with both view angle and distance so a tumbling item can be caught
+  // after it has passed below the crosshair. Cover always blocks the reach.
+  target() {
+    const eye = this.eye, dir = this.dir
+    let best, value = -Infinity
+    for (const d of this.drops) {
+      if (d.grace || d.remove) continue
+      const ray = d.pos.clone().sub(eye), dist = ray.length()
+      if (dist > (d.ground ? 3.6 : 5.4)) continue
+      const dot = ray.normalize().dot(dir)
+      if (dot < (dist < 1.95 ? -.55 : d.ground ? .57 : .45) || !this.space.clear(eye,d.pos)) continue
+      const rank = 2.3 * dot - .56 * dist + (d.ground ? 0 : 3.25)
+      if (rank > value) { best = { action: d.ground ? 'Take' : 'Catch', obj:d }; value = rank }
+    }
+    for (const e of this.enemies) {
+      if (e.dead || e.kind === 'fists') continue
+      const p = up(e.pos,1.36), ray = p.clone().sub(eye), dist = ray.length()
+      if (dist > 2.85 || !this.space.clear(eye,p)) continue
+      const dot = ray.normalize().dot(dir), rank = 2 * dot - dist * .45 + 1
+      if (dot > .55 && rank > value) { best = { action:'Disarm', obj:e }; value = rank }
+    }
+    return best
+  }
+
+  take() {
+    const target = this.target()
+    if (!target) return
+    const { action, obj } = target
+    this.started = true
+    if (action === 'Disarm') {
+      this.dislodge(obj, true)
+      obj.stun = 1
+      obj.wait = .6
+      obj.charge = 0
+      this.score += 50
+      this.stop = .035
+      this.focus = .52
+      this.beat = .3
+      this.emit('disarm',obj)
+      return
+    }
+    obj.remove = true
+    if (this.item.kind !== 'fists' && this.item.ammo) {
+      const v = forward(this.yaw + 1.3).multiplyScalar(2)
+      this.drop(this.item, this.eye, v).grace = .38
+    }
+    this.item = { kind:obj.kind, ammo:obj.ammo }
+    this.cool = .1
+    if (!obj.ground) { this.catches++; this.score += 75; this.focus = .18 }
+    this.emit('catch', obj)
+  }
+
+  toss() {
+    if (this.item.kind === 'fists') return
+    const dir = this.dir
+    this.started = true
+    this.beat = .24
+    const d = this.drop(this.item, this.eye, dir.multiplyScalar(this.item.kind === 'disc' ? 21 : 19), true)
+    d.vel.y += .85
+    this.item = armed('fists')
+    this.cool = .2
+    this.emit('throw',d)
+  }
+
+  bolt(pos, dir, speed, kind, hostile = false) {
+    const b = { pos, dir, speed, kind, hostile, hit: new Set(), age: 0, source: pos.clone() }
+    this.bolts.push(b)
+    return b
+  }
+
+  parry(range) {
+    const dir = this.dir
+    let count = 0
+    for (const b of this.bolts) {
+      const delta = b.pos.clone().sub(this.eye)
+      if (!b.hostile || delta.length() > range || dir.dot(delta.normalize()) < .12 ||
+        !this.space.clear(this.eye,b.pos)) continue
+      b.hostile = false
+      b.dir = dir.clone()
+      b.speed = 34
+      b.reflected = true
+      b.source = b.pos.clone()
+      b.age = 0
+      count++
+    }
+    if (count) {
+      this.stop = .06
+      this.parries += count
+      this.score += count * 100
+      this.focus = .28
+      this.emit('parry', { pos:this.eye.addScaledVector(dir,1.2) })
+    }
+    return count
+  }
+
+  attack(forceFist = false) {
+    if (this.cool > .001) return
+    this.started = true
+    const kind = forceFist ? 'fists' : this.item.kind
+    const g = gear[kind]
+    if (kind === 'disc' || kind === 'shard') return this.toss()
+    this.cool = g.delay
+    const dir = this.dir, eye = this.eye
+    if (g.range) {
+      this.beat = .17
+      if (this.parry(g.range + .65)) return
+      const punch = kind === 'fists'
+      this.emit(punch ? 'punch' : 'swing', { kind })
+      for (const e of this.enemies.filter(e => !e.dead).sort((a,b) =>
+        a.pos.distanceToSquared(eye) - b.pos.distanceToSquared(eye))) {
+        const p = up(e.pos,1.2), d = p.clone().sub(eye)
+        if (d.length() > g.range || d.normalize().dot(dir) < (punch ? .52 : .2) ||
+          !this.space.clear(eye,p)) continue
+        if (punch && e.kind !== 'fists') {
+          this.dislodge(e,true)
+          e.stun = 1
+          e.charge = 0
+          this.focus = .3
+          this.emit('disarm', e)
+        } else this.hit(e,dir,kind === 'maul' ? 2 : 1,punch ? 'Knockout' : 'Cleave')
+        if (punch) break
+      }
+      return
+    }
+    if (!this.item.ammo) {
+      this.cool = .19
+      this.emit('dry')
+      return
+    }
+    this.item.ammo--
+    this.beat = kind === 'stream' ? .09 : .225
+    this.bolt(eye, dir, g.speed, kind)
+    if (kind === 'scatter') {
+      for (let i = 0; i < 8; i++) {
+        this.bolt(this.eye, forward(this.yaw + Math.sin(i * Math.PI / 4) * .137,
+          this.pitch + Math.cos(i * Math.PI / 4) * .077), g.speed, kind)
+      }
+    }
+    this.emit('fire',{ kind })
+  }
+
+  stepEnemy(e, dt) {
+    if (e.dead) { e.death += dt / .24; return }
+    e.stun = dec(e.stun, dt * 1.5)
+    e.attack = dec(e.attack, dt * 2.75)
+    e.path -= dt
+    if (e.stun > .15) { e.speed = 0; return }
+    const ray = this.eye.sub(up(e.pos,1.35))
+    const delta = flat(ray), distance = delta.length()
+    e.aim = Math.atan2(ray.y, distance)
+    delta.normalize()
+    const melee = !!gear[e.kind].range
+    const los = this.space.clear(up(e.pos,1.35),this.eye,.04)
+    const range = melee ? gear[e.kind].range * .69 : 23
+    const valid = los && distance <= range && Math.abs(ray.y) < (melee ? 1.55 : 10)
+    const ease = this.threat
+    const chase = !valid || distance > (melee ? 1.25 : 8)
+    if (e.path <= 0) {
+      e.goal = this.space.waypoint(e.pos,this.pos)
+      e.path = .27
+    }
+    const stride = vec()
+    e.strafe = 0
+    if (chase) {
+      stride.copy(e.goal).sub(e.pos).setY(0).normalize()
+    } else if (!melee) {
+      e.strafe = e.side * Math.sin(this.time * 1.43 + e.id) * .72
+      stride.copy(delta).multiplyScalar(distance < 4 ? -.54 : .14)
+        .addScaledVector(vec(delta.z,0,-delta.x), e.strafe)
+    }
+    for (const other of this.enemies) {
+      if (e === other || other.dead) continue
+      const diff = e.pos.clone().sub(other.pos)
+      if (diff.lengthSq() < 1.44) stride.addScaledVector(diff.normalize(), .91)
+    }
+    if (distance < 1) stride.addScaledVector(delta,-1.6)
+    let speed = e.type === 'warden' ? 2.34 : melee ? 3.5 : 1.65
+    speed *= (1 - .85 * e.charge) * (1 - .62 * e.attack) * ease
+    e.speed = clamp(stride.length() * speed / 3.1)
+    e.phase += e.speed * dt * 10.2
+    this.space.move(e.pos, stride.clampLength(0,1).multiplyScalar(speed * dt), .365)
+    e.wait = dec(e.wait,dt)
+    if (!valid) { e.charge = dec(e.charge, dt * 2); e.burst = 0; return }
+    if (e.wait) return
+    const windup = melee ? .48 : e.kind === 'lance' ? 1.13 : .79
+    e.charge += dt * ease / windup
+    if (e.charge < 1 && !e.burst) return
+    e.charge = 0
+    e.attack = 1
+    e.wait = (melee ? .62 : .96 + (e.id % 3) * .19) / ease
+    if (melee) {
+      this.emit('enemySwing',e)
+      this.hurt(e.pos)
+      return
+    }
+    const start = up(e.pos,1.35).addScaledVector(delta,.38)
+    const aim = this.eye.sub(start)
+    aim.y -= .39
+    aim.normalize()
+    const speedBolt = (e.kind === 'lance' ? 14.3 : 9.4) * ease
+    this.bolt(start,aim,speedBolt,e.kind,true)
+    if (e.kind === 'scatter') {
+      for (const angle of [-.21,-.105,.105,.21]) {
+        this.bolt(start.clone(),aim.clone().applyAxisAngle(Y, angle),speedBolt,e.kind,true)
+      }
+    }
+    if (e.kind === 'stream') {
+      e.burst = (e.burst + 1) % 3
+      if (e.burst) e.wait = .155
+    }
+    this.emit('enemyFire',{ pos:start.clone(), kind:e.kind })
+  }
+
+  stepBolt(b, dt) {
+    const dx = b.dir.clone().multiplyScalar(dt * b.speed)
+    const wall = this.space.trace(b.pos,dx,.028)
+    b.age += dt
+    b.pos.addScaledVector(dx, Math.min(1,wall))
+    if (wall <= 1) { this.emit('wall',b); b.remove = true; return }
+    if (b.hostile) {
+      const dist = horizontal(b.pos.clone().sub(this.pos)), height = b.pos.y - this.pos.y
+      if (dist < .325 && height > .02 && height < 1.82 - .75 * this.slide) {
+        this.hurt(b.source)
+        b.remove = true
+      } else if (!b.near && dist < .85 && height > 0 && height < 2.1) {
+        b.near = true
+        this.emit('near',b)
+      }
+      return
+    }
+    for (const e of this.enemies) {
+      if (e.dead || b.hit.has(e.id)) continue
+      const offset = b.pos.clone().sub(e.pos)
+      if (offset.y < .02 || offset.y > 2.1 || horizontal(offset) > (e.type === 'warden' ? .53 : .435)) continue
+      b.hit.add(e.id)
+      const piercing = b.kind === 'lance'
+      this.hit(e,b.dir,piercing || b.reflected ? 2 : 1,b.reflected ? 'Reversal' : piercing ? 'Pierce' : '')
+      if (!piercing) { b.remove = true; return }
+    }
+    for (const other of this.bolts) {
+      if (!other.hostile || other.remove || b.pos.distanceTo(other.pos) > .235) continue
+      other.remove = true
+      b.remove = b.kind !== 'lance'
+      this.emit('cancel',b)
+      this.score += 40
+      return
+    }
+  }
+
+  stepDrop(d, dt, realDt) {
+    d.grace = dec(d.grace,realDt)
+    d.age += dt
+    if (d.ground || d.remove) return
+    d.spin += dt * (d.thrown ? 14 : 8)
+    if (d.thrown && d.kind === 'disc') {
+      if (d.age > .46) {
+        d.vel.copy(this.eye).sub(d.pos).normalize().multiplyScalar(24)
+        if (this.eye.distanceTo(d.pos) < .45 && this.item.kind === 'fists') {
+          this.item = armed('disc')
+          d.remove = true
+          this.catches++
+          this.emit('catch', d)
+          return
+        }
+        if (d.age > 1.35) d.thrown = false
+      }
+    } else d.vel.y -= dt * (d.thrown ? 3.7 : 10.5)
+    const delta = d.vel.clone().multiplyScalar(dt)
+    const t = this.space.trace(d.pos,delta,.19)
+    d.pos.addScaledVector(delta,clamp(t - .01))
+    if (t <= 1) {
+      if (d.thrown && d.kind === 'disc' && d.age < .46) { d.age = .46; return }
+      if (d.thrown) this.emit('wall',{ pos:d.pos, dir:d.vel.clone().normalize() })
+      if (!d.ammo || d.kind === 'shard') { d.remove = true; return }
+      const floor = Math.max(0,...this.map.boxes.map(([x,z,w,l,h]) =>
+        Math.abs(x-d.pos.x) <= w/2 + .19 && Math.abs(z-d.pos.z) <= l/2 + .19 && d.pos.y >= h ? h : 0))
+      if (d.pos.y < floor + .24 && d.vel.y <= 0) {
+        d.pos.y = floor + .24
+        d.ground = true
+      } else {
+        d.pos.addScaledVector(delta,-.12)
+        d.vel.set(0,Math.min(d.vel.y,0),0)
+      }
+      d.thrown = false
+      return
+    }
+    if (!d.thrown) return
+    for (const e of this.enemies) {
+      if (e.dead || d.hit.has(e.id) || horizontal(e.pos.clone().sub(d.pos)) > .58 || d.pos.y > 2.16) continue
+      const dir = d.vel.clone().normalize()
+      d.hit.add(e.id)
+      if (d.kind === 'shard') {
+        for (const other of this.enemies) {
+          if (other.pos.distanceTo(e.pos) < 3.6 && this.space.clear(d.pos,up(other.pos,1))) this.hit(other,dir,2,'Burst')
+        }
+        this.emit('cancel', {pos:d.pos,dir})
+        d.remove = true
+        return
+      }
+      if (d.kind === 'disc' || gear[d.kind].range || e.kind === 'fists' || e.stun > 0) {
+        this.hit(e,dir,2,'Trick shot')
+      } else {
+        this.dislodge(e,true)
+        e.stun = 1
+        e.charge = 0
+        this.focus = .31
+        this.score += 50
+        this.emit('disarm',e)
+      }
+      if (d.kind !== 'disc') {
+        d.thrown = false
+        d.vel.set(-dir.x * 2,2.26,-dir.z * 2)
+        if (!d.ammo) d.remove = true
+        return
+      }
+    }
+  }
+
+  evade(input) {
+    if (this.dashWait) return
+    this.dashDir = this.moveDir(input)
+    if (!this.dashDir.lengthSq()) this.dashDir.copy(forward(this.yaw))
+    this.dash = .185
+    this.dashWait = dashCooldown
+    this.started = true
+    this.emit('dash',{ pos:this.eye,dir:this.dashDir })
+  }
+
+  jump() {
+    if (this.air) return
+    this.started = true
+    this.air = 1
+    this.vy = 7.7
+    this.emit('jump')
+  }
+
+  update(dt,input) {
+    // Substep both clocks to limit tunneling during a jump or a fast cast.
+    const steps = Math.ceil(dt * 144)
+    const before = this.time
+    for (let i = 0; i < steps && !this.finished; i++) this.tick(dt / steps,input)
+    this.enemies = this.enemies.filter(e => e.death < 1)
+    this.drops = this.drops.filter(d => !d.remove)
+    this.bolts = this.bolts.filter(b => !b.remove)
+    return this.time - before
+  }
+
+  tick(dt,input) {
+    const move = this.moveDir(input)
+    const walking = move.lengthSq() > .01
+    if (walking) this.started = true
+    if (input.fire && this.item.kind === 'stream' && this.item.ammo) this.attack()
+    if (this.started) this.real += dt
+    const targetSlide = this.dash ? .68 : input.crouch ? 1 : 0
+    this.slide += (targetSlide - this.slide) * (1 - Math.exp(-18 * dt))
+    let rate = walking || this.air ? 1 : Math.max(this.turn,.018,Math.abs(targetSlide - this.slide))
+    if (this.beat) rate = Math.max(rate, .92)
+    if (this.focus) rate *= .36
+    if (this.dash) rate = .16
+    if (this.stop) rate = .012
+    if (!this.started) rate = .001
+    this.scale += (rate - this.scale) * (1 - Math.exp(-dt * (rate > this.scale ? 28 : 37)))
+    const world = this.scale * dt
+    this.time += world
+    this.turn = dec(this.turn,dt * 2)
+    this.stop = dec(this.stop,dt)
+    this.focus = dec(this.focus,dt)
+    this.beat = dec(this.beat,dt)
+    this.cool = dec(this.cool,dt)
+    this.dashWait = dec(this.dashWait,world + .17 * dt)
+    this.invuln = dec(this.invuln,world + .16 * dt)
+    if (this.time - this.lastKill > 2.65) this.combo = 0
+    const displacement = this.dash ? this.dashDir.clone().multiplyScalar(21 * dt) :
+      move.multiplyScalar((5.32 - 2.15 * this.slide) * dt)
+    this.dash = dec(this.dash,dt)
+    const floor = this.space.move(this.pos,displacement,.33)
+    this.vy -= 22 * dt
+    this.pos.y += this.vy * dt
+    if (this.pos.y <= floor) {
+      if (this.vy < -3.8) this.emit('land')
+      this.pos.y = floor
+      this.vy = this.air = 0
+    } else this.air = 1
+    for (const e of this.enemies) this.stepEnemy(e,world)
+    for (const b of this.bolts) if (!b.remove) this.stepBolt(b,world)
+    for (const d of this.drops) this.stepDrop(d,world,dt)
+    if (this.next === null && !this.remaining && !this.finished) {
+      this.next = 1.32
+      this.bolts.forEach(b => { b.remove = true })
+      this.beat = .47
+      this.emit('clear')
+    }
+    if (this.next !== null) {
+      this.next -= dt
+      if (this.next <= 0) {
+        if (this.wave === 3 && !this.endless) { this.finished = 'won'; return }
+        this.spawnWave()
+        this.drops = this.drops.filter(d => !d.ground || d.age < 20).slice(-24)
+        if (this.endless && this.wave % 3 === 1) this.life = Math.min(this.maxLife,this.life + 1)
+      }
+    }
+  }
+}
