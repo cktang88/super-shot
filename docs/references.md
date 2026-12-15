@@ -53,6 +53,7 @@ The [framing tests](../test/framing.test.js) project the foreground and simulati
 ## First-person performance study
 
 * [3d-fps, hand contact study](https://github.com/cktang88/3d-fps/blob/ad05d6e3513b5a8def704a288629d8474de1e676/docs/screenshots/hand-contact.webp) and [carry animation](https://github.com/cktang88/3d-fps/blob/ad05d6e3513b5a8def704a288629d8474de1e676/src/game/weapons/CarryPose.js). The reference separates finger curl from wrist orientation. Last Shot gives each finger its own three joints, fans them on release, and keeps the supporting wrist relative to the moving prop. The short ivory cuffs separate the gloves from the jacket in silhouette.
+* [3d-fps carry view](https://github.com/cktang88/3d-fps/blob/ad05d6e3513b5a8def704a288629d8474de1e676/docs/screenshots/carry.webp) and [Valorant side views and finishes](https://valorant-api.com/v1/weapons). The first-person study focused on the negative space between the sleeve and the carried object. Side profiles helped evaluate where a break in the outline would remain visible across a room. The four original models in [collection.js](../src/collection.js) use curved sections, highlights along the bevels, warm wood grain and smoked glass. Each has a separate pose for the support wrist, thumb, fingers and cuff. The same surfaces appear in the [six opening views](locations.webp) and [environment placements](pickups.webp).
 * [Valorant, Tailwind and Cloudburst](https://playvalorant.com/en-us/agents/jett/). In the 60 fps dash clip, the hands overlap near frame 162, separate by 171 and clear the view around 180. The 30 fps throw clip has an open hand near frame 21, a separate object by 25 and a trailing wrist through 30. We used a shorter gap before recovery to keep catches responsive.
 * [Marathon, Launch Gameplay Trailer](https://store.steampowered.com/app/3065800/Marathon/). Stepping through 93–94 seconds shows the free hand closing the distance while the other arm and prop stay high. At 105–106 seconds a camera turn changes the background faster than the hands move on screen. Last Shot uses damped motion on the arms and keeps camera input immediate.
 * [John Wick: Chapter 4, Apple TV trailer](https://tv.apple.com/us/movie/john-wick-chapter-4/umc.cmc.5qacjvwsjrto1bqr8bweu81r4). At 41.0–42.6 seconds, a bright background and steady verticals keep two full figures legible. The closer angle follows after the movement is clear. We reduced vertical camera bounce, eased the end of each step and put the largest movement in the hands. The Rooftop clip keeps the whole exchange in one continuous take.
@@ -87,11 +88,11 @@ The percentages below measure ground floor area visible from the starting point,
 | Location | From player before | From player now | From all three now |
 | --- | ---: | ---: | ---: |
 | Rooftop | 89% | 54% | 39% |
-| High Line | 81% | 45% | 26% |
+| High Line | 81% | 45% | 27% |
 | The Works | 80% | 54% | 7% |
 | Headquarters | 76% | 48% | 16% |
 | Northbank | 86% | 61% | 39% |
-| Canal Street | 69% | 47% | 20% |
+| Canal Street | 69% | 47% | 19% |
 
 ## Character locomotion
 

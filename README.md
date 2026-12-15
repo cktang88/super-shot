@@ -21,9 +21,11 @@ Run `npm ci` and `npm run dev` with Node.js 22.12 or later, then open [localhost
 | Northbank | Teller windows, a central staircase and a wraparound mezzanine |
 | Canal Street | A subway concourse, platform stairs and an overhead footbridge |
 
-[Starting views](docs/locations.webp) · [Side routes](docs/routes.webp) · [Floorplans and sightlines](docs/sightlines.svg)
+[Starting views](docs/locations.webp) · [Pickup locations](docs/pickups.webp) · [Side routes](docs/routes.webp) · [Floorplans and sightlines](docs/sightlines.svg)
 
-[Watch a slow throw, midair catch and enemy pickup on the revised Rooftop](docs/recovery.mp4). This 30 fps capture uses the game renderer with the HUD hidden. Audio was rendered from the same gameplay events.
+[Compare the old and new character motion](docs/stride.mp4) side by side. The 30 fps clip isolates five movements on a plain stage so you can see foot contact, shoulder rotation and elbow movement. Both characters use the current prop designs.
+
+[Earlier footage of a slow throw, midair catch and enemy pickup on Rooftop](docs/recovery.mp4). This 30 fps capture uses the game renderer with the HUD hidden. Audio was rendered from the same gameplay events.
 
 [Earlier footage of the countdown, mug throw, midair catch and kick on Rooftop](docs/rooftop.mp4) in a continuous 30 fps WebGPU capture at normal game speed with the HUD hidden. The sound comes from the game’s Web Audio synthesizer, rendered offline from the same input sequence.
 
@@ -60,9 +62,10 @@ After a run, **Watch replay** resimulates the same inputs and random seed with p
 
 ![The live title scene, rendered with the same character rig as gameplay](docs/title.webp)
 
-- [Simulation](src/game.js) runs movement, projectiles, encounters and breakables on separate player and world clocks. [Collision and routing](src/space.js) cover stairs, raised floors and the space beneath them. [Item recovery](src/rearm.js) uses the same routes. Run `node tools/layout.mjs` to check the floors and redraw the sightline plans.
+- [Simulation](src/game.js) runs movement, projectiles, encounters and breakables on separate player and world clocks. [Collision and routing](src/space.js) cover stairs, raised floors and the space beneath them. [Item recovery](src/rearm.js) uses the same routes. [Pursuit](src/navigation.js) accounts for other characters and tight corners. Run `node tools/layout.mjs` to check the floors and redraw the sightline plans.
+- Run `node tools/pursuit.mjs` to simulate a runner pursuing a stationary player at 30 Hz. The check visits each ordered pair of spawn and starting points, then tests wall contacts. It counts failed approaches and direction changes greater than 120° in one frame.
 - [Entrance cues](src/arrival.js) use four batches for heat on the floor, rising air, sparks and digits. [Footwork](src/gait.js) tracks planted feet while the upper body turns. [Tailoring](src/suiting.js), [fabric shading](src/fabric.js) and [portraits](src/portrait.js) distinguish the three roles.
-- [Title](src/title.js), [characters](src/sentinels.js), [hands and props](src/relics.js) and [locations](src/levels.js) use procedural geometry. The title tracks the pointer and respects reduced motion. [Audio](src/audio.js) is synthesized with Web Audio.
+- [Title](src/title.js), [characters](src/sentinels.js), [hands](src/relics.js), [prop designs](src/collection.js) and [locations](src/levels.js) use procedural geometry. The title tracks the pointer and respects reduced motion. [Audio](src/audio.js) is synthesized with Web Audio.
 - [Three.js r187](https://threejs.org/) uses WebGPU with a WebGL2 fallback. The [TSL pipeline](src/pipeline.js) combines painted surfaces, screen-space bounce light and ray-marched floor reflections. High adds denoised [GT-VBAO](https://github.com/norio/three-gtvbao), sun shafts and FXAA. Screen-space lighting can only sample surfaces in the camera view. Low skips the expensive screen effects.
 - Medium and High enable optional lens effects. Switch them off in Settings for a flat projection. The [framing study](docs/references.md#field-of-view-and-motion) explains the 60° vertical field of view and how the two camera passes line up.
 - [Surface scan credits](docs/textures.md) explain how the TSL materials use diffuse, roughness and projected normal data. [Arena dimensions](docs/scale.md) list the references for furniture, stairs and props.
