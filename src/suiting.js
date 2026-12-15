@@ -82,13 +82,16 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
         // a cone. The vent rises on the side that catches the wind.
         const peak=sin(u*13+side*.53)
         const x=side*sin(angle)*(waist+4+flare*(.46*t+.54*t*t)+31*peak*t*t)
-        const y=belt-depth*t+22*t*t*cos(2*angle)+flare*sweep*(.75+.11*side-.13*peak)
+        const y=belt-depth*t+18*t*t*cos(2*angle)
+          +flare*sweep*(.39+.095*side+.2*sin(11*u+side*.7))
         const z=cos(angle)*(126*bulk+85*t)+sin(7*angle)*t*21-44*sweep
         band.push([x,y,z,t*t])
       }
       if (previous) {
-        ribbon(band.slice(0,6),previous.slice(0,6),1,false)
-        ribbon(band.slice(5,8),previous.slice(5,8),6,false)
+        // Ink falls under the forearm and into the flipped-back lining.
+        ribbon(band.slice(0,2),previous.slice(0,2),11,false)
+        ribbon(band.slice(1,6),previous.slice(1,6),i<4 ? 6 : 1,false)
+        ribbon(band.slice(5,8),previous.slice(5,8),11,false)
         ribbon(band.slice(7),previous.slice(7),1,false)
       }
       const [x,y,z,f]=band[0]
@@ -115,9 +118,16 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
       ribbon(upper,lower,11,false)
     }
     // A deep, black return under each split front panel.
-    const lining=edge.map(([x,y,z,f])=>[x+side*99*f,y+36*f,z-128*f,f])
+    const lining=edge.map(([x,y,z,f])=>[x+side*87*f,y+48*f,z-104*f,f])
     ribbon(edge,lining,11,false)
     ribbon(edge,seam,11,false)
+    // Sharp folds run all the way to the vent and compress at the waist.
+    const front=(x,y)=>point(x*side,y,22)
+    tri(front(15,220),front(132,288),front(77,194),11)
+    tri(front(16,208),front(90,302),front(64,216),11)
+    tri(front(18,209),front(96,186),front(55,194),white)
+    tri(front(61,137),front(11,205),front(23,172),white)
+    tri(front(25,144),front(55,174),front(108,112),11)
     ribbon(sheen,hemRidge,side<0 ? scarlet : wine,false)
     ribbon(previous,previous.map(([x,y,z,f])=>[x*.998,y-7,z*.996,f]),11,false)
     // Angled welt pockets on each side of the jacket.

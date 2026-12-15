@@ -390,7 +390,7 @@ export class View {
     this.shake *= Math.exp(-dt * 21)
     this.flash = Math.max(0,this.flash - dt)
     const breaking = game.enemies.some(e => e.dead)
-    this.props.update(world)
+    this.props.update(world,game,camera)
     this.effects.update(breaking && !game.stop ? Math.max(world,dt * .47) : world,camera)
     this.pipeline.render(this.scene,camera,this.quality,this.front,this.lens,settings.optics)
   }

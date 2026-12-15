@@ -200,8 +200,12 @@ test('a cast pierces glass and breaks solid cover that absorbs the bolt',()=>{
 })
 
 test('a core cascade breaks nearby scenery, hurts nearby sentinels and respects blast radius',()=>{
-  const map = {...maps[0],props:[[0,6,.8,.8,1.8,'core'],[1,6,.7,.7,1.1,'vase'],[8,5,.7,.7,1.1,'vase']]}
+  // Keep the core visible to the left of the opening suit. A direct hit
+  // on the suit would stop the projectile before the cascade can start.
+  const map = {...maps[0],props:[[-1.2,6,.8,.8,1.8,'core'],[1,6,.7,.7,1.1,'vase'],[8,5,.7,.7,1.1,'vase']]}
   const g = skipOpening(new Game(map,0,1,false))
+  const core=g.scenery.objects[0].center
+  g.look(Math.atan2(core.x-g.pos.x,g.pos.z-core.z),0)
   g.attack()
   g.update(4,idle)
   assert.deepEqual(g.scenery.objects.map(p=>p.intact),[false,false,true])

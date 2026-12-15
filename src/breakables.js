@@ -3,6 +3,7 @@ import {
   attribute, normalFlat, cameraViewMatrix, positionView, smoothstep, step, mix,
   uv, vec2, vec3, screenUV, viewportSharedTexture,
 } from 'three/tsl'
+import { windscreen } from './splinters.js'
 import { Effects, advanceDebris } from './fx.js'
 
 const { PI, sin, cos, max, min, random } = Math
@@ -381,10 +382,12 @@ export class Breakables {
     this.reset()
   }
   reset(props=[]) {
+    this.wind?.dispose()
+    this.wind=null
     for (const part of this.props) this.remove(part)
     if (this.owned) this.fx.clear()
     const mat=this.materials
-    this.props=props.map(([x,z,width,depth,h,kind,y=0])=>{
+    this.props=props.map(([x,z,width,depth,h,kind,y=0,detail])=>{
       const glass=kind==='glass', core=kind==='core'
       const w=glass ? max(width,depth) : width
       const root=new T.Group()
@@ -402,7 +405,9 @@ export class Breakables {
       shade.scale.set(w*1.68,glass ? .35 : depth*1.5,1)
       root.add(mesh,shade)
       this.scene.add(root)
-      return {root,mesh,model,shade,w,h,kind}
+      const part={root,mesh,model,shade,w,h,kind}
+      if (glass && detail==='wind') this.wind=windscreen(this.scene,part)
+      return part
     })
   }
   remove(part) {
@@ -415,6 +420,7 @@ export class Breakables {
     const part=this.props[index]
     if (!part || part.broken) return
     const {root,mesh,kind,w,h}=part
+    if(this.wind?.crack.parent===root) this.wind.crack.visible=false
     part.broken=true
     part.time=0
     part.shade.visible=false
@@ -443,7 +449,8 @@ export class Breakables {
     }
     launch(part.model,local,dir.clone().applyAxisAngle(up,-root.rotation.y),kind)
   }
-  update(dt) {
+  update(dt,game,camera) {
+    this.wind?.update(game,camera)
     if (this.owned) this.fx.update(dt)
     for (const p of this.props) {
       if (p.broken && p.root.parent && !move(p,dt)) this.remove(p)

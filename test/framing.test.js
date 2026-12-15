@@ -30,11 +30,11 @@ test('rest, upward kick and recovery at the reference aspect', () => {
   }
   const rest=sample(1)
   close(rest.x,.595,.015)
-  close(rest.y,.72,.025)
+  close(rest.y,.60,.022)
   hands.play('fire')
   const kick=sample(.052)
   close(kick.x,.68,.045)
-  close(kick.y,.48,.05)
+  close(kick.y,.35,.045)
   close(rest.distanceTo(sample(.36)),0)
 })
 

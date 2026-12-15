@@ -1,3 +1,4 @@
+import { varnish } from './highlights.js'
 import { deckWear, exterior, furniture } from './exteriors.js'
 import { printSky, spire } from './skyline.js'
 import * as THREE from 'three/webgpu'
@@ -36,7 +37,7 @@ const screens = new Set([...terraces, ...stationWalls, ...formwork])
 
 // Furniture footprints double as the actual top surfaces. A cart,
 // a transit bench and a timber delivery leave the opening path clear.
-const carts = [[-1.65,6.79,1.63,.72,.84], [6.34,3.02,1.45,.71,.84]]
+const carts = [[-1.95,6.79,1.81,.72,.64], [6.34,3.02,1.45,.71,.84]]
 const benches = [[-2.31,8.97,2.48,.69,.54], [-9.34,-3.93,.69,2.48,.54]]
 const boards = [[-1.94,5.82,1.56,.8,.74], [-11.1,-3.29,1.83,.79,.74]]
 const worktops = new Set([...carts, ...benches, ...boards])
@@ -46,20 +47,21 @@ const worktops = new Set([...carts, ...benches, ...boards])
 // two load-bearing piers. Post footprints participate in pathfinding.
 function glazing(runs) {
   const panes=[], posts=[]
-  for(const [x,z,X,Z,n,height,piers] of runs) {
+  for(const [x,z,X,Z,n,height,piers,detail] of runs) {
     const dx=(X-x)/n, dz=(Z-z)/n
     for(let j=0;j<=n;j++) {
       const u=x+j*dx,v=z+j*dz
       if (!piers && !posts.some(([a,b])=>Math.hypot(a-u,b-v)<.01))
-        posts.push([u,v,.104,.104,height])
-      if (j<n) panes.push([u+dx/2,v+dz/2,Math.abs(dx)||.08,Math.abs(dz)||.08,height,'glass'])
+        posts.push(detail==='wind' ? [u,v,.027,.027,height] : [u,v,.104,.104,height])
+      if (j<n) panes.push([u+dx/2,v+dz/2,Math.abs(dx)||.08,Math.abs(dz)||.08,height,'glass',0,detail])
     }
   }
   return {panes, posts}
 }
 const gardenHouse=glazing([
-  [-3.76,-5.5,3.76,-5.5,4,3.04],
-  ...[-1,1].map(s=>[s*3.76,-5.5,s*3.76,-8.9,2,3.04]),
+  [-3.76,-5.5,3.76,-5.5,4,2.02],
+  ...[-1,1].map(s=>[s*3.76,-5.5,s*3.76,-8.9,2,2.02]),
+  [-3.16,4.74,-3.16,7,1,2.15,false,'wind'],
 ])
 const ticketHall=glazing([
   [-1.7,-3,1.7,-3,1,3.08,true],
@@ -92,9 +94,9 @@ export const maps = [
       [[4,'scatter',0],[5,'pulse',0],[1,'saber',1.78],[8,'stream',2.4]],
       [[3,'maul',0],[0,'stream',0],[8,'saber',.73],[7,'pulse',2.21]],
     ],
-    spawns: [[0, -10], [-9, -7], [9, -6], [-4, 2], [4, 2], [-2, -7], [3, -9], [-9, 5], [9, 6], [0, 11], [0,5.15],[-3.52,2.83],[3.46,2.46]],
+    spawns: [[0, -10], [-9, -7], [9, -6], [-4, 2], [4, 2], [-2, -7], [3, -9], [-9, 5], [9, 6], [0, 11], [0,6.46],[-3.56,3.32],[3.46,2.46]],
     items: [
-      [-1.49,6.84,'saber',.84,.84,-1.42], [6.51,3.14,'stream',.84,.84,1.2],
+      [-1.86,6.84,'saber',.64,.64,-1.42], [6.51,3.14,'stream',.84,.84,1.2],
       [-6.83,-4.51,'scatter',0,0,-.92], [1.09,-9.77,'pulse',0,0,.68],
       [7.08,-8.21,'disc',1.05,1.074,.45], [-8.7,8.2,'shard',0,0,1.28],
     ],
@@ -341,7 +343,7 @@ function finish(base, id, floor = false) {
   const diffuse = data.r.mul(floor ? .4125 : .71).add(1)
   const light = data.b.mul(floor ? .27 : .46)
   const sheen = rim.mul(data.g.mul(floor ? -.315 : -.42).add(.045))
-  material.colorNode = materialColor.mul(diffuse.add(light).add(sheen))
+  material.colorNode = materialColor.mul(diffuse.add(light).add(sheen)).add(varnish(data,floor))
   material.addEventListener('dispose', () => detail.dispose())
   base.dispose()
   return material
@@ -603,7 +605,7 @@ function deck(parent, map, pal, index, rand) {
     // Light from the open platform breaks up the otherwise continuous
     // black silhouette below the ticket canopy.
     const dx=(index===1 ? .31 : .76)*h, dz=.59*h
-    const stops=index===1 ? ['#282524ab','#43403892'] : ['#100e0be8','#181411de']
+    const stops=index===0 && (w<.2 || x===-7.5) ? ['#241d152d','#241d1509'] : index===1 ? ['#282524ab','#43403892'] : ['#100e0be8','#181411de']
     ctx.fillStyle = wash(ctx,stops,x,z,x+dx+.6,z+dz+.6)
     ctx.beginPath()
     for (const [a,c] of [[l,t],[r,t],[r+dx,t+dz],[r+dx,b+dz],[l+dx,b+dz],[l,b]]) ctx.lineTo(a,c)
@@ -721,7 +723,7 @@ function cooler(b,w,d,h,tall,serviceDoor=false) {
 function screen(b,[x,z,w,d,h],index,parent) {
   const long=Math.max(w,d), depth=Math.min(w,d), yaw=w>d ? 0 : PI/2
   const green='#426c6c', timber='#be9d80'
-  const frame=[steel,green,'#827365'][index]
+  const frame=[ink,green,'#827365'][index]
   const kiosk=index===1 && depth>1
   b.at(x,0,z,yaw,()=>{
     b.box(0,h/2,0,long-.022,h-.04,depth-.066,[ink,'#85969f','#c6b497'][index],.016)
@@ -737,7 +739,7 @@ function screen(b,[x,z,w,d,h],index,parent) {
         const rings=randomGenerator(481+Math.floor((x+21)*222+z*351))
         for(let i=0;i<count;i++) {
           const u=(i+.5)*step-width*.5
-          b.box(u,h*.5,face-.018,step-.016,h-.22,.031,i%3 ? '#b79c88' : timber,.003)
+          b.box(u,h*.5,face-.018,step-.007,h-.22,.031,i%3 ? '#b79c88' : timber,.003)
           // Long tapered fibres, with short ivory cuts and dry brush ends.
           for(let j=0;j<12;j++){
             const t=u+step*(rings()-.5)*.81, a=.17+rings()*.7*h
@@ -796,12 +798,16 @@ function screen(b,[x,z,w,d,h],index,parent) {
 function cover(b,map,pal,index,parent) {
   let id=0
   const trim=['#557671','#3d6869','#6f7682'][index]
-  for (const [x,z,w,d,h,kind] of map.props) if (kind==='glass') {
+  for (const [x,z,w,d,h,kind,,detail] of map.props) if (kind==='glass') {
     const span=Math.max(w,d)
     b.at(x,0,z,d>w?PI/2:0,()=>{
       // Cushion strip and brushed threshold sit below the open path.
       b.box(0,.019,0,span,.038,.126,trim,.008)
       b.box(0,.045,0,span,.016,.083,silver)
+      if (detail==='wind') {
+        b.box(0,h,0,span+.02,.018,.058,steel)
+        return
+      }
       b.box(0,h+.015,0,span+.08,.164,.158,trim,.012)
       b.box(0,h-.063,0,span,.025,.174,steel)
       for (const s of [-1,1]) {
@@ -814,6 +820,7 @@ function cover(b,map,pal,index,parent) {
     if (jambs.has(box)) {
       const [x,z,w,d,h]=box
       b.box(x,h/2,z,w,h,d,trim,.009)
+      if (w<.04) continue
       b.box(x,.13,z,.144,.26,.144,steel,.017)
       b.box(x,.265,z,.154,.029,.154,silver)
       b.box(x,h-.113,z,.141,.188,.141,trim,.01)
@@ -1290,7 +1297,8 @@ function flyover(parent,animate) {
     const a=time*.213-.653
     heli.position.set(15*sin(a)+.29,13.19+.75*sin(a*2.5)+.063*sin(time*4),-20.44+2*cos(a))
     heli.rotation.set(.039*sin(a),Math.atan2(2*sin(a),15*cos(a))+.12,-.043)
-    main.rotation.y=time*27
+    // Foreshorten the rotor disc against the high horizon.
+    main.rotation.set(.276,time*27,-.065,'ZXY')
     rudder.rotation.z=time*43
     heli.updateMatrix()
     cast.multiplyMatrices(projection,heli.matrix).scale(footprint)

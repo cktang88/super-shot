@@ -43,12 +43,16 @@ export class Gait {
     this.progress=0
     this.firstRate=0
     this.moving=false
-    const wide=type==='warden'
+    // The runner settles into a broad, low stop. A ranger arrives in
+    // mid-stride with weight on the front leg and one toe trailing.
+    const runner=type==='runner', ranger=type==='ranger'
     this.cycle=new Stride()
-    this.width=wide ? .188 : .152
-    this.height=type==='runner' ? .903 : .927
+    this.width=runner ? .287 : ranger ? .071 : .188
+    this.stagger=runner ? .088 : ranger ? -.247 : .15
+    this.opening=ranger ? .035 : runner ? .31 : .19
+    this.height=runner ? .866 : ranger ? .936 : .927
     this.hip={x:0,y:this.height,z:0,yaw:-.13,roll:0}
-    this.feet=[-1,1].map(s=>boot(s*this.width,s*.151,s*.19))
+    this.feet=[-1,1].map(s=>boot(s*this.width,s*this.stagger,s*this.opening))
     const c=cos(this.yaw), s=sin(this.yaw)
     // Store contact points independently of the rotating and translating
     // body. A planted boot must never inherit the actor's horizontal drift.
@@ -114,8 +118,10 @@ export class Gait {
     const travel=ramp(v/1.22), sideStep=abs(this.strafe)
     const run=ramp((v-1.72)/1.48)*ramp(forward)*(1-this.slope)
     const track=actor.type==='warden' ? .098 : .069
-    const width=this.width+(track-this.width)*ramp(abs(forward)*v/.96)+.016*sideStep
-    const stagger=.14*(1-ramp(abs(forward)*v/.86)*(1-sideStep))
+    const stanceWidth=this.width+(min(.152,this.width)-this.width)*sideStep
+    const width=stanceWidth+(track-stanceWidth)*ramp(abs(forward)*v/.96)+.016*sideStep
+    const stagger=this.stagger*(1-ramp(abs(forward)*v/.86)*(1-sideStep))
+    const footAngle=this.opening+(.069-this.opening)*travel
     const stepLength=(.34+.31*sqrt(v)+.166*run)*(1-.665*sideStep)*(1-.32*this.slope)
     let cadence=max(2.24-.44*travel+abs(this.turn)*2.58,v/stepLength)
     // Move the pair at least as fast as the lateral displacement.
@@ -133,7 +139,7 @@ export class Gait {
         const f=contacts[i], side=2*i-1
         const x=p.x+side*(c*width+s*stagger)-f.x
         const z=p.z+side*(c*stagger-s*width)-f.z
-        const angle=abs(wrap(this.yaw+side*.19-f.yaw))
+        const angle=abs(wrap(this.yaw+side*footAngle-f.yaw))
         const error=max(sqrt(x*x+z*z),.31*angle)
         if (error>worst) {
           worst=error
@@ -142,7 +148,12 @@ export class Gait {
       }
       if (v>.13 || worst>.123) {
         if (v>.13) {
-          this.next=abs(lateral)>.8 ? Number(lateral>0) : Number(forward<0)
+          // From a wide stance pull the inside leg in first, instead of
+          // dragging the trailing ankle behind the body's center of mass.
+          const wide=this.width>.25
+          const trailing=this.feet[0].z<this.feet[1].z ? 0 : 1
+          this.next=abs(lateral)>.8 ? Number(wide ? lateral<0 : lateral>0) :
+            forward<0 ? 1-trailing : trailing
           // There is less room behind the body on the first stride. Use
           // measured speed to establish the cadence before the blend settles.
           this.firstRate=min(6.2,dist/(dt*.56))
@@ -181,7 +192,7 @@ export class Gait {
       const gain=(ease(t)-ease(prev))/max(1e-9,1-ease(prev))
       swing.x+=(tx-swing.x)*gain
       swing.z+=(tz-swing.z)*gain
-      swing.yaw+=wrap(a+side*(.19-.121*travel)-swing.yaw)*gain
+      swing.yaw+=wrap(a+side*footAngle-swing.yaw)*gain
       const floor=tread(space,tx,tz,p)
       swing.y+=(floor-swing.y)*gain
       this.phase=(moving+t)*PI
@@ -214,7 +225,9 @@ export class Gait {
       // carrying that rotation smoothly into the next swing. The forefoot
       // is 21 cm ahead of the ankle and the heel is 8 cm behind it.
       if (!lifting) anchor.toe=(.22+.56*run+.19*this.slope)*max(0,forward)*ramp((t-.66+.20*run)/.34)
-      const toe=anchor.toe*(lifting ? 1-ramp(t/.52) : 1)
+      // Lift the heel on a long first stride as the back boot pushes off.
+      const driveToe=lifting ? .39*ramp(t/.126)*ramp((-f.z-.14)/.11)*ramp((.5-t)/.37)*max(0,forward) : 0
+      const toe=max(driveToe,anchor.toe*(lifting ? 1-ramp(t/.52) : 1))
       const push=.1*sin(toe)+.21*(1-cos(toe))
       f.x+=push*sin(f.yaw)
       f.z+=push*cos(f.yaw)

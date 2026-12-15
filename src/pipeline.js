@@ -1,3 +1,4 @@
+import { glare } from "./highlights.js"
 import {
   Color, HalfFloatType, RenderPipeline, UnsignedByteType, Vector2, Vector3,
 } from 'three/webgpu'
@@ -95,14 +96,20 @@ function indirectLight(scene, depth, normals, camera, high) {
         const delta = position(coord).sub(p).toVar()
         const d2 = dot(delta, delta)
         const cosine = dot(n, delta).sub(.012).div(d2.add(.0001).sqrt())
-        const weight = max(cosine.sub(.06), 0).mul(max(d2.oneMinus(), 0)).toVar()
+        // Two facing patches transfer diffuse energy. Reject open edges
+        // and backfaces to keep silhouettes out of the colour bleed.
+        const emitter = normals.sample(coord).level(0).rgb
+        const facing = dot(emitter,delta).negate().div(d2.add(.0001).sqrt()).saturate()
+        const edge = min(coord,coord.oneMinus())
+        const weight = max(cosine.sub(.035), 0).mul(max(d2.oneMinus(), 0))
+          .mul(smoothstep(0,.026,min(edge.x,edge.y))).toVar()
         shade.addAssign(weight)
-        bounce.addAssign(min(scene.sample(coord).level(0).rgb, 2).mul(weight))
+        bounce.addAssign(min(scene.sample(coord).level(0).rgb, 4).mul(weight).mul(facing))
         dir.assign(dir.mul(-.73737).add(dir.yx.mul(vec2(-.67549, .67549))))
       })
       const pigment = scene.sample(center).level(0).rgb
       const falloff = smoothstep(16, 32, p.z.negate()).oneMinus().div(count)
-      result.rgb.assign(bounce.mul(pigment.mul(.75).add(.22)).mul(falloff))
+      result.rgb.assign(bounce.mul(pigment.mul(.91).add(.13)).mul(falloff).mul(2.32))
       // Medium uses the diffuse sample weights for a cheaper contact shadow.
       if (!high) result.a.assign(min(shade.mul(2.1).mul(falloff), .53))
       const deck = abs(dot(p, up).add(height).sub(3.6)).lessThan(.025).and(dot(n, up).greaterThan(.94))
@@ -211,6 +218,12 @@ export class Pipeline {
       })()
     }
 
+    // Use scene energy, before the separately projected hands. A halo
+    // behind the player cannot bleed over the foreground silhouette.
+    if (effects) {
+      const halo=glare(color,data.pixel,target,high)
+      surface=surface.add(halo.mul(data.optics))
+    }
     let distance=logDistance(depth.r,camera.near,camera.far)
     if (handsScene && handsCamera) {
       this.mirror=floorMirror(scene,quality,keep,format)

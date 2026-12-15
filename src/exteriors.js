@@ -114,10 +114,10 @@ export function furniture(b,[x,z,w,d,h],index) {
     if(index===0) {
       // The gardener's tool trolley has a pale butcher-block surface,
       // casters on all four corners and a small packet of seedlings.
-      const green='#498179'
+      const green='#263133'
       b.box(0,h-.037,0,length,.074,depth,'#b69476',.027)
       b.box(0,h-.094,0,length-.017,.04,depth-.016,steel,.015)
-      b.box(0,.437,0,length-.065,.582,depth-.074,'#3f655f',.032)
+      b.box(0,h*.5+.017,0,length-.065,h-.258,depth-.074,'#192021',.032)
       for(const s of [-1,1]) {
         for(const t of [-1,1]) b.at(s*(end-.132),0,t*(front-.107),0,()=>{
           b.box(0,.13,0,.088,.091,.097,steel,.015)
@@ -126,9 +126,9 @@ export function furniture(b,[x,z,w,d,h],index) {
         })
         b.at(0,0,0,s>0?0:PI,()=>{
           for(let j=0;j<3;j++) {
-            const y=.251+j*.182
-            b.box(0,y,front-.036,length-.143,.163,.031,green,.013)
-            b.box(.054,y+.038,front-.015,length*.46,.034,.03,zinc,.007)
+            const step=(h-.294)/3, y=.166+(j+.5)*step
+            b.box(0,y,front-.036,length-.143,step-.018,.031,green,.013)
+            b.box(.054,y+.016,front-.015,length*.46,.029,.03,zinc,.007)
             b.panel(-end+.17,y+.013,front-.015,.107,.061,j===1?amber:chalk)
           }
         })
@@ -223,29 +223,14 @@ function servicePad(b,x,z,w) {
   })
 }
 
-// The nursery opens to the rear garden. A pitched ridge carries timber
-// shade battens, hanging baskets and the drip line along the glazing.
+// Low parapet glazing keeps wind off the hanging planters while the
+// skyline remains visible from the entrance.
 function nursery(b) {
   const green='#4d6b68'
-  for(const z of [-5.5,-7.2,-8.9]) {
-    b.box(0,3.114,z,7.69,.098,.155,green)
-    for(const s of [-1,1]) {
-      b.bar(3.8*s,3.1,0,4.19,z+.077,.154,.154,green)
-      b.bar(1.24*s,3.11,0,4.11,z+.036,.057,.071,zinc)
-      b.box(1.88*s,3.366,z,.08,.51,.09,green)
-    }
-  }
-  for (let j=-9;j<=9;j++) {
-    const x=j*.421,y=4.296-Math.abs(x)*.286
-    b.box(x,y,-7.2,.146,.094,3.97,j%2 ? '#b7926c':'#d2a877')
-  }
-  b.box(0,4.19,-7.2,.171,.129,3.87,green)
   for (const s of [-1,1]) {
-    b.box(3.813*s,3.152,-7.2,.19,.081,3.96,'#91a6a5')
-    b.box(3.696*s,1.588,-8.854,.06,3.146,.076,green)
     for(let i=0;i<3;i++) {
-      const x=s*(.36+i*1.35),y=2.77+.092*sin(i*11+s)
-      for(const t of [-1,1]) b.bar(x+t*.107,y+.11,x,3.079,-5.402,.011,.012,ink)
+      const x=s*(.36+i*1.35),y=1.64+.092*sin(i*11+s)
+      for(const t of [-1,1]) b.bar(x+t*.107,y+.11,x,2.02,-5.402,.011,.012,ink)
       b.box(x,y,-5.386,.284,.177,.256,'#b47956',.086,1.26)
       b.box(x,y+.095,-5.386,.37,.049,.338,'#db9c67',.104)
       for(let k=0;k<17;k++) {
@@ -366,7 +351,7 @@ function garden(b,rand) {
       const a=k*PI/4, end=a+PI/4
       for(let j=-2;j<2;j++) {
         const lo=j*PI/4, hi=lo+PI/4
-        b.face([globe(a,lo),globe(end,lo),globe(end,hi),globe(a,hi)],'#ffffff')
+        b.face([globe(a,lo),globe(end,lo),globe(end,hi),globe(a,hi)],'#ffffff',3.85)
       }
     }
   }

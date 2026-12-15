@@ -41,18 +41,18 @@ export function floorMirror(scene,quality,keep,format) {
     const scratch=interleavedGradientNoise(row.yx.mul(vec2(1,.12)).floor())
     const split=grain.add(scratch).sub(1)
     const coord=vec2(uv().x,uv().y.oneMinus())
-      .add(vec2(split.mul(.0036),grain.sub(.5).mul(.0011)))
+      .add(vec2(split.mul(.0024),grain.sub(.5).mul(.0011)))
     const mirror=reflected.sample(coord).rgb.toVar()
     const red=smoothstep(.06,.35,mirror.r.sub(max(mirror.g,mirror.b).mul(2)))
-    const fleck=smoothstep(.15,.32,scratch).mul(.41).add(.59)
+    const fleck=smoothstep(.15,.32,scratch).mul(.23).add(.77)
     // A dark sole or the foot of a wall touches its reflected image. As
     // those surfaces recede underneath the floor, expose more paper.
     const z=mix(data.planes.x,data.planes.y,mirroredDepth.sample(coord).r).reciprocal()
     const gap=abs(z.add(p.z))
     const contact=smoothstep(.025,1.42,gap).oneMinus().mul(.69)
-    const amount=max(mix(.28,.93,red),contact.add(.26)).mul(light).mul(fleck)
+    const amount=max(mix(.43,.99,red),contact.add(.26)).mul(light).mul(fleck)
     const polish=mix(shade,shade.mul(1.23),light)
-    const wash=mix(polish,min(mirror,1),amount)
+    const wash=mix(polish,min(mirror,1),mix(amount,light.mul(.985),red.mul(fleck)))
     return wash
   })()}
 }

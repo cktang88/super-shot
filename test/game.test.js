@@ -108,7 +108,8 @@ test('a hand-thrown relic stays ineligible for points after hitting a wall', () 
 
 test('dash, disarm a sentinel, catch the tumbling relic and finish the encounter', () => {
   const { game, events } = start()
-  game.evade(forward)
+  // A short analog dash stops in front of the nearer opening suit.
+  game.evade({x:0,z:.62})
   game.evade(forward)
   game.update(.19, idle)
   assert.deepEqual(events.filter(e => e !== 'near'), ['dash'])

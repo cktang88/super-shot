@@ -9,7 +9,7 @@ import {
 const inks = [
   [0x0b0807,0x9b0e05,0xfc2810], // vermilion
   [0x111111,0x242424,0x505050],
-  [0x1b1712,0x8f8982,0xc6c2bb], // skin
+  [0x1b1712,0xafa8a0,0xd7d1cb], // skin
   [0x080808,0x141414,0x303030], // black
   [0x6a6a6a,0xe4e4e4,0xffffff], // linen
   [0x0b0b0b,0x212121,0x434343], // satin
@@ -64,7 +64,7 @@ export function suitColor(worldNormal,impact,reach) {
       .mul(smoothstep(.026,.29,p.y)).mul(.36)
     const shadow = leg.select(shadeLeg,costume.x.equal(1).select(underArm,0))
     const tone = key.add(rake.mul(.048)).sub(shadow.mul(cloth.select(1,0))).toVar()
-    const terminator = cloth.select(-.105,id.equal(2).select(-.14,-.29))
+    const terminator = cloth.select(-.105,id.equal(2).select(-.33,-.29))
     const fill = smoothstep(terminator,terminator.add(.072),tone)
     const light = smoothstep(.095,.19,tone)
     const shade = attribute('shade','vec4')

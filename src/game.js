@@ -52,6 +52,8 @@ export class Game {
     const [px,pz,py] = map.start || [0,map.bounds[1]-3.2,0]
     this.pos = vec(px,py,pz)
     this.yaw = this.pitch = this.vy = this.slide = this.air = 0
+    // Rise from the low rooftop entrance stance on the first step.
+    this.entry = index===0 && !map.stage && !shuffle && map.spawns.length>10 ? .28 : 0
     this.item = armed(loadouts[index])
     this.real = this.time = this.beat = this.stop = this.focus = 0
     this.cool = this.invuln = this.dash = this.dashWait = this.turn = 0
@@ -82,7 +84,8 @@ export class Game {
   }
 
   viewport(aspect) { this.aspect = aspect }
-  get eye() { return up(this.pos, 1.62 - .75 * this.slide) }
+  get height() { return 1.82 - .75*this.slide - this.entry*(1-this.slide) }
+  get eye() { return up(this.pos, this.height - .2) }
   get dir() { return forward(this.yaw, this.pitch) }
   get remaining() { return this.enemies.filter(e => !e.dead).length }
   get threat() { return 1 + Math.min(this.index,3) * .078 + (this.difficulty - 1) * .16 + Math.min(.7, .065 * (this.wave - 1)) }
@@ -134,7 +137,8 @@ export class Game {
     const type=kind==='maul' ? 'warden' : kind==='saber' ? 'runner' : 'ranger'
     const spot=this.entrances.indexOf(pos)
     const flyby=this.wave===1 && this.index===0 && !this.shuffle && slot.j===2 && kind==='pulse'
-    const path=!flyby && this.map.patrols?.[spot]
+    const runner=this.index===0 && !this.map.stage && !this.shuffle && this.wave===1 && spot===11
+    const path=!flyby && !runner && this.map.patrols?.[spot]
     const facing=path ? this.space.waypoint(pos,this.entrances[path[0]]) : undefined
     slot.warning={path,facing,id:++this.id,pos:pos.clone(),left:warningTime,kind,type,armored:slot.armored}
     this.warnings.push(slot.warning)
@@ -179,6 +183,8 @@ export class Game {
         wait:(.45 + (j%4)*.205 + (this.wave>1?.14:0)) / this.threat, charge:0,
         stun:0, dead:false, death:0, path:0, burst:0, aim:0, vy:0,
       }
+      if (this.index===0 && !this.map.stage && !this.shuffle && this.wave===1 && slot.j===0)
+        e.advanceUntil=this.time+.32
       if (warning.path) {
         e.patrol={path:warning.path,index:0,goal:warning.facing,
           left:(type==='ranger' ? 1.95 : 1.12)/this.threat}
@@ -588,7 +594,7 @@ export class Game {
     if (e.patrol) followPatrol(this,e,dt,los && distance<2.65 && Math.abs(ray.y)<1.8)
     const valid = !e.patrol && !e.seek && (e.lock || (los && distance <= range && Math.abs(ray.y) < (melee ? 1.55 : 10)))
     const ease = this.threat
-    const chase = !valid || distance > (melee ? 1.25 : 8)
+    const chase = !valid || distance > (melee ? 1.25 : this.time<e.advanceUntil ? 2.94 : 8)
     let speed = e.type === 'warden' ? 2.34 : melee ? 3.5 : 1.65
     speed *= (1 - .85 * e.charge) * (1 - .62 * e.attack) * ease
     const stride = steerEnemy(this,e,delta,distance,ray.y,chase,melee,speed,dt)
@@ -656,7 +662,7 @@ export class Game {
     if (wall <= 1) { this.emit('wall',b); b.remove = true; return }
     if (b.hostile) {
       const dist = horizontal(b.pos.clone().sub(this.pos)), height = b.pos.y - this.pos.y
-      if (dist < .325 && height > .02 && height < 1.82 - .75 * this.slide) {
+      if (dist < .325 && height > .02 && height < this.height) {
         this.hurt(b.source,b.pos)
         b.remove = true
       } else if (!b.near && dist < .85 && height > 0 && height < 2.1) {
@@ -803,6 +809,8 @@ export class Game {
       this.kicking=0
       this.kickImpact()
     }
+    if (walking || this.air || this.dash || input.crouch) this.entered=true
+    if (this.entered) this.entry *= Math.exp(-9*dt)
     const targetSlide = this.dash ? .68 : input.crouch ? 1 : 0
     this.slide += (targetSlide - this.slide) * (1 - Math.exp(-18 * dt))
     let rate = walking || this.air ? movingRate :
@@ -825,7 +833,7 @@ export class Game {
     const displacement = this.dash ? this.dashDir.clone().multiplyScalar(21 * dt) :
       move.multiplyScalar((5.32 - 2.15 * this.slide) * dt)
     this.dash = dec(this.dash,dt)
-    const height = 1.82-.75*this.slide
+    const height = this.height
     const floor = this.space.move(this.pos,displacement,.33,height)
     this.scenery.resolve(this.pos,.33,height,this.dash ? this.dashDir : null)
     if (!this.air && floor>=this.pos.y-.20) this.pos.y = floor

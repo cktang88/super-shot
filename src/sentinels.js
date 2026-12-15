@@ -462,7 +462,7 @@ export function createSentinel(kind = 'ranger') {
         boot.rotation.set(foot.pitch,foot.yaw,foot.roll,'YXZ')
         // Keep the knee over the second toe on a forward stride. Let it
         // open toward the outside boot on a lateral transfer.
-        const spread=close ? .17 : .08+.11*Math.abs(strafe)-.14*travel
+        const spread=close ? .17 : -.041+.18*Math.abs(strafe)-.03*travel
         pole.set(sin(foot.yaw)*.6+side*spread,0,1)
       } else {
         // Isolated pose studies have no path or floor contacts.
