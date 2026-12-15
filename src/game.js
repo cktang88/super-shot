@@ -234,6 +234,11 @@ export class Game {
     const light=['can','phone','shard'].includes(d.kind)
     const force=(heavy ? 1.24 : light ? .81 : 1)*(e.type==='warden' ? .78 : 1)
     const loose=this.dislodge(e,true)
+    // Separate the airborne reward and the rebounding object in screen
+    // space, even on a straight-on hit. Keep the actor's face visible.
+    const scatter=side>0 ? -1 : 1
+    loose.vel.x+=push.z*2.85*scatter
+    loose.vel.z-=push.x*2.85*scatter
     e.reel={back,lateral,turn,force,duration:.56+.24*force}
     e.push=push.multiplyScalar(3.26*force)
     e.attack=e.charge=e.speed=e.strafe=e.path=0
@@ -244,6 +249,7 @@ export class Game {
     this.beat=Math.max(this.beat,.18)
     this.score+=50
     this.emit('disarm',{enemy:e,loose,pos:e.pos,dir,thrown:true})
+    return scatter
   }
 
   hurt(origin) {
@@ -288,6 +294,9 @@ export class Game {
     let best, value = -Infinity
     for (const d of this.drops) {
       if (d.grace || d.remove || (d.swapped && !d.ground)) continue
+      // A throw cannot be caught on its way out. Once the other item is
+      // caught, wait for the rebound to land before offering another swap.
+      if (d.playerThrown && (d.thrown || (!d.ground && this.item.kind!=='fists'))) continue
       const ray = d.pos.clone().sub(eye), dist = ray.length()
       if (dist > (d.ground ? 3.6 : 5.4)) continue
       const dot = ray.normalize().dot(dir)
@@ -504,6 +513,7 @@ export class Game {
     e.attack = dec(e.attack, dt * 2.75)
     if (e.flyby && !e.attack) e.flyby=null
     e.path -= dt
+    if (e.push && !e.stun) e.push=null
     if (e.push) {
       const damping=6.6, drag=Math.exp(-damping*dt)
       const floor=this.space.move(e.pos,e.push.clone().multiplyScalar((1-drag)/damping),.365)
@@ -512,7 +522,8 @@ export class Game {
       e.vy -= 22*dt
       e.pos.y=Math.max(floor,e.pos.y+e.vy*dt)
       if (e.pos.y===floor) e.vy=0
-      if (e.push.lengthSq()<.01) e.push=null
+      // Keep applying gravity if the step carried the actor off an edge.
+      if (e.push.lengthSq()<.01 && e.pos.y===floor) e.push=null
     }
     if (e.reel || e.stun > .15) { e.speed = 0; return }
     const ray = this.eye.sub(up(e.pos,1.35))
@@ -676,7 +687,7 @@ export class Game {
       const dir = d.vel.clone().normalize()
       d.hit.add(e.id)
       if (objectProfiles[d.kind] || d.kind==='shard') this.emit('objectHit',{kind:d.kind,pos:d.pos.clone(),dir})
-      this.thrownHit(e,d,dir)
+      const scatter=this.thrownHit(e,d,dir) ?? 1
       if (d.kind === 'shard') {
         // The bottle still bursts. Neighbours recoil away from its centre.
         for (const other of this.enemies) {
@@ -691,7 +702,7 @@ export class Game {
       }
       if (d.kind !== 'disc') {
         d.thrown = false
-        d.vel.set(-dir.x * 2,2.26,-dir.z * 2)
+        d.vel.set(-dir.x*1.7-dir.z*3.55*scatter,-1.25,-dir.z*1.7+dir.x*3.55*scatter)
         if (!d.ammo || d.kind==='mug') d.remove = true
         return
       }
