@@ -16,6 +16,16 @@ const range = (a, b) => a + random() * (b - a)
 const pick = a => a[Math.floor(random() * a.length)]
 const randomUnit = () => new V().randomDirection()
 
+// Solve linear drag and gravity over the whole frame. An Euler step made
+// the same shard fall several centimetres farther on slower displays.
+export function advanceDebris(pos, velocity, dt, drag, gravity) {
+  const travel = drag ? -Math.expm1(-drag * dt) / drag : dt
+  pos.addScaledVector(velocity, travel)
+  pos.y -= gravity * (drag ? (dt - travel) / drag : .5 * dt * dt)
+  velocity.multiplyScalar(1 - drag * travel)
+  velocity.y -= gravity * travel
+}
+
 // Cut a glass sliver with a raised ridge, chipped corner and polished bevel.
 // The facets have different values even on the unlit side.
 function splinter() {
@@ -177,23 +187,25 @@ class Batch {
     if (!this.active) return
     const g = this.mesh.geometry
     const {fxCenter: center, fxAxis: axis, fxExtent: extent, fxTint: tint} = g.attributes
-    for (let i = 0; i < this.active; i++) {
-      const p = this.objects[i]
+    // Preserve draw order as billows expire. Moving the last puff into a
+    // hole made overlapping translucent layers visibly flicker.
+    let used = 0
+    for (let j = 0; j < this.active; j++) {
+      const p = this.objects[j]
       p.age += dt
-      if (p.age >= p.life) {
-        this.objects[i] = this.objects[--this.active]
-        this.objects[this.active] = p
-        i--
-        continue
+      if (p.age >= p.life) continue
+      const i = used++
+      if (i !== j) {
+        this.objects[j] = this.objects[i]
+        this.objects[i] = p
       }
-      p.vel.multiplyScalar(1 / (1 + dt * p.drag))
-      p.vel.y -= dt * p.gravity
-      p.pos.addScaledVector(p.vel, dt)
+      advanceDebris(p.pos, p.vel, dt, p.drag, p.gravity)
       const t = p.age / p.life
       write(p, t, axis, extent, i, dt)
       center.setXYZW(i, p.pos.x, p.pos.y, p.pos.z, max(0, 1 - t * 7))
       tint.setXYZW(i, p.tint.r, p.tint.g, p.tint.b, p.fade)
     }
+    this.active = used
     if (this.active) {
       for (const attr of [center, axis, extent, tint]) {
         attr.clearUpdateRanges()

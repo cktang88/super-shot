@@ -3,7 +3,7 @@ import {
   attribute, normalFlat, cameraViewMatrix, positionView, smoothstep, step, mix,
   uv, vec3,
 } from 'three/tsl'
-import { Effects } from './fx.js'
+import { Effects, advanceDebris } from './fx.js'
 
 const { PI, sin, cos, max, min, random } = Math
 const tau = PI * 2
@@ -15,6 +15,7 @@ const orange = 0xff610a, amber = 0xffb229, hot = 0xffec8d
 const col = new T.Color()
 const temp = new V()
 const spin = new T.Quaternion()
+const transform = new T.Matrix4()
 
 // Flat faces keep sharp changes in value even when a large pane breaks
 // into hundreds of small, independently turning pieces.
@@ -340,9 +341,7 @@ function move(part,dt) {
     else p.finished=true
     if (t<0) continue
     const step=min(dt,time-p.delay)
-    p.speed.multiplyScalar(1/(1+step*1.35))
-    p.speed.y-=16*step
-    p.center.addScaledVector(p.speed,step)
+    advanceDebris(p.center,p.speed,step,1.35,16)
     if (p.center.y<.026 && p.speed.y<0) {
       p.center.y=.026
       p.speed.multiplyScalar(.63)
@@ -351,9 +350,14 @@ function move(part,dt) {
     }
     p.rotation.multiply(spin.setFromAxisAngle(p.axis,p.turn*step))
     const scale=max(0,1-t**4)
+    // Compute the rigid transform once per piece, including its bevels.
+    const e=transform.compose(p.center,p.rotation,temp.setScalar(scale)).elements
+    const src=model.points, dst=position.array
     for (let i=p.first; i<p.last; i+=3) {
-      temp.fromArray(model.points,i).sub(p.origin).multiplyScalar(scale)
-        .applyQuaternion(p.rotation).add(p.center).toArray(position.array,i)
+      const x=src[i]-p.origin.x, y=src[i+1]-p.origin.y, z=src[i+2]-p.origin.z
+      dst[i]=e[0]*x+e[4]*y+e[8]*z+e[12]
+      dst[i+1]=e[1]*x+e[5]*y+e[9]*z+e[13]
+      dst[i+2]=e[2]*x+e[6]*y+e[10]*z+e[14]
     }
   }
   position.needsUpdate=true
