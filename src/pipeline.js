@@ -264,7 +264,7 @@ export class Pipeline {
     data.planes.value.set(1 / camera.near, 1 / camera.far)
     data.height.value = camera.matrixWorld.elements[13]
     data.up.value.setFromMatrixColumn(camera.matrixWorldInverse, 1)
-    if (this.mirror) reflectCamera(camera,this.mirror.camera)
+    if (this.mirror) reflectCamera(camera,this.mirror.camera,this.mirror.overscan)
     renderer.getDrawingBufferSize(data.pixel.value)
     // Prime the AO resolution before the denoiser reads it on the very
     // first frame. The denoiser's texture dependency then schedules the AO.

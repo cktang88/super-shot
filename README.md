@@ -89,3 +89,13 @@ After a run, **Watch replay** resimulates the same inputs and random seed with p
 - [Surface scan credits](docs/textures.md) explain how the TSL materials use diffuse, roughness and projected normal data. [Arena dimensions](docs/scale.md) list the references for furniture, stairs and props.
 - `npm test` runs the framing, simulation and replay tests. These include an input-driven clear on all three difficulty settings for every location. `npm run build` produces the static site and replaces the contents of `dist/`.
 - [Reference notes](docs/references.md) cover motion, color and level studies. [Project skills](.agents/skills) and [Codex agents](.codex/agents) cover shader development, animation review, gameplay QA and independent playtesting.
+
+### Art review
+
+With Playwright and Chromium installed, run `node tools/compare-art.mjs` to pair
+the live Rooftop opening with the [ink reference](docs/art/rooftop-red-ink.png).
+Use `--quality high` to include HDR glare and screen-space light bounce. Use
+`--local` after `npm run package` to compare a local build. See
+[the reviewer instructions](.codex/agents/last-shot-playtest-judge.toml) for the
+motion checks. The HDR stage processes linear light internally and delivers an
+SDR print in the browser.

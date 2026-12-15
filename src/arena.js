@@ -61,7 +61,7 @@ function glazing(runs) {
 const gardenHouse=glazing([
   [-3.76,-5.5,3.76,-5.5,4,2.02],
   ...[-1,1].map(s=>[s*3.76,-5.5,s*3.76,-8.9,2,2.02]),
-  [-3.16,4.74,-3.16,7,1,2.15,false,'wind'],
+  [-3.16,5.49,-3.16,7.75,1,2.15,false,'wind'],
 ])
 const ticketHall=glazing([
   [-1.7,-3,1.7,-3,1,3.08,true],

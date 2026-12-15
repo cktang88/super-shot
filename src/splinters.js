@@ -37,7 +37,7 @@ function fracture(w,h) {
     triangle([x-.53*dx,y-.53*dy],b,d,1)
     triangle([x-.53*dx,y-.53*dy],c,d,1)
   }
-  const x=-.31,y=1.356
+  const x=.44,y=1.356
   const center=[x,y], n=25
   const rays=Array.from({length:n},(_,i)=>tau*(i+.69*rand())/n)
   let prev=rays.map(()=>center)
@@ -52,10 +52,10 @@ function fracture(w,h) {
       const b=prev[i], c=next[(i+1)%n]
       if(radius<.1) triangle(center,a,c,.005)
       if(radius<.18 || i%3 || rand()<.45) score(b,a,.021/(1+radius*1.42))
-      if(rand()<.53/(1+radius*3)) score(a,c,.008)
+      if(rand()<.79/(1+radius*1.13)) score(a,c,.009)
       if(radius<.18 && rand()<.74) {
         triangle(b,a,[b[0]+(c[0]-b[0])*.31,b[1]+(c[1]-b[1])*.31],.985)
-      } else if(radius<.71 && rand()<.27) {
+      } else if(radius<1.51 && rand()<.37) {
         const bend=[(a[0]+c[0])*.5,(a[1]+c[1])*.5]
         score(b,bend,.007)
       }
