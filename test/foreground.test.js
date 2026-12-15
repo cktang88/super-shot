@@ -72,3 +72,27 @@ test('each animated panel has the same vertex positions on the single-mesh picku
     assert.equal(held.findIndex((p,i)=>p!==dropped[i]),-1,kind)
   }
 })
+
+test('switching props preserves each finger, thumb and cuff at the handoff',()=>{
+  const hands=createHands()
+  const parts=[]
+  for(const side of ['left','right']) {
+    parts.push(hands.root.getObjectByName(side+' sleeve'))
+    hands.root.getObjectByName(side+' palm').children[0].traverse(part=>parts.push(part))
+  }
+  function capture() {
+    hands.root.updateMatrixWorld(true)
+    return parts.map(part=>part.matrixWorld.clone())
+  }
+  for (const [start,next,action] of [['pulse','stream','catch'],['scatter','fists','throw'],['fists','lance','catch']]) {
+    hands.equip(start)
+    hands.update(.8,{})
+    const before=capture()
+    hands.equip(next,action)
+    hands.play(action)
+    hands.update(0,{})
+    capture().forEach((m,i)=>m.elements.forEach((v,k)=>assert.ok(Math.abs(v-before[i].elements[k])<1e-7)))
+    hands.update(.75,{})
+    assert.ok(capture().some((m,i)=>!m.equals(before[i])))
+  }
+})

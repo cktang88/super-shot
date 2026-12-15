@@ -348,6 +348,22 @@ const fan = [.155,.047,-.056,-.207]
 const closed = [
   [1.00,1.22,1.08], [1.19,1.22,1.10], [1.25,1.14,1.17], [1.30,1.09,1.21],
 ]
+// The second hand can clasp the other glove or cradle a broad object.
+// Keep the pose in the item's space, including the thumb and cuff contact.
+function hold(offset, angles, spread, fingers, thumb, cuff) {
+  return { offset, rotation:new THREE.Quaternion().setFromEuler(new THREE.Euler(...angles,'ZXY')),
+    spread, fingers, thumb, cuff }
+}
+const holds = {
+  pulse:hold([-.046,-.003,-.012],[.19,-.33,-.34],.12,
+    [.14,.045,-.04,-.08],[-.02,.33,-.28],[-.009,-.013,.055]),
+  stream:hold([-.017,.046,-.197],[.24,-.32,.89],.21,
+    [.025,-.04,-.06,-.04],[-.36,.21,-.29],[-.012,-.008,.054]),
+  scatter:hold([-.018,.041,-.266],[.24,-.21,1.14],.22,
+    [.075,.01,-.04,-.06],[-.48,.28,-.14],[-.012,-.007,.055]),
+  lance:hold([-.016,.033,-.285],[.25,-.27,.99],.16,
+    [.095,.03,-.04,-.06],[-.35,.26,-.19],[-.011,-.005,.055]),
+}
 function hand(root, side) {
   const pivot = new THREE.Group(), body = part('glove', glove)
   pivot.add(body)
@@ -372,13 +388,25 @@ function hand(root, side) {
   const elbow = new V(.396*side, -.492, -.023)
   const wrist = new V(.005*side, -.006, .06)
   const direction = new V(), axis = new V(0, 0, 1)
+  const joints=[body,thumbBone,...digits.flat()]
   return {
     pivot,
-    update(spread, twist = 0, brace = 0) {
+    snapshot() {
+      return {joints:joints.map(j=>j.quaternion.clone()), position:arm.position.clone(),
+        rotation:arm.quaternion.clone(), scale:arm.scale.clone()}
+    },
+    blend(previous,weight) {
+      joints.forEach((j,i)=>j.quaternion.slerp(previous.joints[i],weight))
+      arm.position.lerp(previous.position,weight)
+      arm.quaternion.slerp(previous.rotation,weight)
+      arm.scale.lerp(previous.scale,weight)
+    },
+    update(spread, twist = 0, brace = 0, hold) {
       body.rotation.y = twist
       for (let i=0;i<4;i++) {
         const [proximal, middle, distal]=digits[i]
-        const reach = Math.min(1, spread * (1.12-i*.072))
+        const reach = THREE.MathUtils.clamp(spread * (1.12-i*.072)
+          + (hold ? hold.fingers[i]*brace : 0),0,1)
         const [a,b,c]=closed[i]
         proximal.rotation.set(fan[i]*reach, a+(.075-a)*reach, -.035*i, 'YXZ')
         middle.rotation.y=b+(.095-b)*reach
@@ -387,8 +415,16 @@ function hand(root, side) {
       thumbBone.rotation.y = -.11 + .96*spread
       thumbBone.rotation.x = -.24 + .66*spread
       thumbBone.rotation.z = -.12 + .53*spread
-      arm.position.copy(wrist).applyQuaternion(body.quaternion).applyQuaternion(pivot.quaternion).add(pivot.position)
-      elbow.x = .396*side + .061*brace + pivot.position.x*.14
+      arm.position.copy(wrist)
+      if (hold) {
+        const {thumb,cuff}=hold
+        thumbBone.rotation.x += (thumb[0]-thumbBone.rotation.x)*brace
+        thumbBone.rotation.y += (thumb[1]-thumbBone.rotation.y)*brace
+        thumbBone.rotation.z += (thumb[2]-thumbBone.rotation.z)*brace
+        arm.position.lerp(direction.fromArray(cuff),brace)
+      }
+      arm.position.applyQuaternion(body.quaternion).applyQuaternion(pivot.quaternion).add(pivot.position)
+      elbow.x = .396*side + (hold===holds.pulse ? .056 : -.023)*brace + pivot.position.x*.14
       elbow.y = -.48 + brace*.083 + (pivot.position.y+.18)*.24
       elbow.z = -.023 + brace*.036
       direction.subVectors(elbow, arm.position)
@@ -433,6 +469,7 @@ export function createHands() {
   function equip(next, action, incoming) {
     transition = action ? {
       action, incoming,
+      gloves:[right.snapshot(), left.snapshot()],
       wrists:[r,l].map(h=>({position:h.position.clone(),rotation:h.quaternion.clone()})),
     } : null
     kind = tips[next] || objectProfiles[next] ? next : 'fists'
@@ -506,7 +543,6 @@ export function createHands() {
     const roll = strength * (beat(t,.29,.81) - .14*beat(t-.67,.177,.33))
     const profile = objectProfiles[kind]
     const melee = kind === 'saber' || kind === 'maul', throwing = profile || kind === 'shard' || kind === 'disc'
-    const both = isRanged(kind)
     const swing = a.swing/(kind === 'maul' ? 1.35 : 1)
     const bracing = beat(swing, .065, .128)
     const slash = beat(swing, .196, .51)
@@ -678,21 +714,20 @@ export function createHands() {
       r.position.lerp(handoff,blend)
       r.quaternion.slerp(atRelease,blend)
     }
-    if (both) {
-      const compact = kind==='pulse'
-      const grip = compact ? leftTarget.set(-.039,-.014,-.008)
-        : leftTarget.set(-.033,kind==='lance'?.043:.036,kind==='stream'?-.199:-.275)
-      grip.applyQuaternion(r.quaternion).add(r.position)
+    const hold=holds[kind]
+    if (hold) {
+      const grip=leftTarget.fromArray(hold.offset).applyQuaternion(r.quaternion).add(r.position)
       brace = 1 - Math.max(guard, punch, bank, liftBack, kick, reach)
       l.position.lerp(grip,brace)
-      relative.setFromEuler(compact ? clasp : carry)
-      l.quaternion.slerp(relative.premultiply(r.quaternion),brace)
-      support = THREE.MathUtils.lerp(support,compact?.18:.24,brace)
+      relative.multiplyQuaternions(r.quaternion,hold.rotation)
+      l.quaternion.slerp(relative,brace)
+      support = THREE.MathUtils.lerp(support,hold.spread,brace)
     }
+    let remaining=0
     if (transition) {
       const {action,wrists,incoming}=transition
       const blendTime = action==='throw' ? .034 : .094
-      const remaining=pose.launch || phase===1 ? 0 : 1-ease(a[action]/blendTime)
+      remaining=pose.launch || phase===1 ? 0 : 1-ease(a[action]/blendTime)
       for (const [i,h] of [r,l].entries()) {
         h.position.lerp(wrists[i].position,remaining)
         h.quaternion.slerp(wrists[i].rotation,remaining)
@@ -712,10 +747,12 @@ export function createHands() {
     }
     const twist = profile?.twist ?? (melee || kind==='shard' ? 1.06 : 0)
     right.update(open,twist*(1-wrist))
-    left.update(Math.min(1, support), 0, brace)
+    left.update(Math.min(1, support), 0, brace, hold)
+    if (transition) {
+      right.blend(transition.gloves[0],remaining)
+      left.blend(transition.gloves[1],remaining)
+    }
   }
-  const clasp = new THREE.Euler(.40,-.25,-.19,'YXZ')
-  const carry = new THREE.Euler(1.21,-.19,.36,'YXZ')
   const relative = new THREE.Quaternion()
   const atRelease = new THREE.Quaternion(), handoff = new V(), launchPoint = new V()
   const castEnd = new V(.10,-.05,-.648)
