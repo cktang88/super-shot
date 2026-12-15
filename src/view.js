@@ -69,7 +69,18 @@ function makeDrop(d) {
     if (d.ground) {
       pivot.position.y = .15 + .028 * wave
       const blade = d.kind === 'saber' || d.kind === 'maul'
-      pivot.rotation.set(blade ? .56 : .13, -1.13 + Math.sin(time * .67 + d.id * .51) * .37, blade ? .16 : .24,'YXZ')
+      const turn = Math.sin(time * .67 + d.id * .51)
+      const bearing = Math.atan2(g.pos.x-d.pos.x, g.pos.z-d.pos.z)
+      // Read the hole in a disc, the neck on a bottle and the long profile
+      // of a dropped item even when approached from the end of its axis.
+      if (d.kind === 'disc') {
+        pivot.rotation.set(-.4, bearing + turn * .36, time * .6, 'YXZ')
+      } else if (d.kind === 'shard') {
+        pivot.rotation.set(1.22, bearing - 1.57 + turn * .3, 0, 'YXZ')
+      } else {
+        const angle = bearing - 1.57 + .37 * turn
+        pivot.rotation.set(blade ? .56 : .13, angle, blade ? .16 : .24, 'YXZ')
+      }
       pivot.scale.setScalar(blade ? 1.16 : 1.34)
     } else {
       pivot.position.y = 0
