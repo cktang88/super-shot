@@ -32,6 +32,7 @@ const canvas = $('#world')
 const panel = $('#panel')
 const body = document.body
 const touch = matchMedia('(pointer:coarse)').matches
+const posters = ["/arena-0.webp","/arena-1.webp","/arena-2.webp","/arena-3.webp","/arena-4.webp","/arena-5.webp"]
 const load = () => {
   try { return JSON.parse(localStorage.getItem('rift-shot')) ?? {} }
   catch { return {} }
@@ -88,7 +89,7 @@ function show(name) {
     case 'arenas':
       html = heading('Arena select')+`<div id="stages">${arenas.map((a,i)=>{
         const best = settings.scores[rankKey(i,endless,settings.difficulty)]
-        return `<button data-act="level" data-level="${i}"><img src="/arena-${i}.webp" alt=""><span><small>0${i+1}</small>${a}</span><small>${best?'Best  '+fmt(best):loadouts[i]+'  /  Start'}</small></button>`
+        return `<button data-act="level" data-level="${i}"><img src="${posters[i]}" alt=""><span><small>0${i+1}</small>${a}</span><small>${best?'Best  '+fmt(best):loadouts[i]+'  /  Start'}</small></button>`
       }).join('')}</div><div class="row"><button data-act="waves" aria-pressed="${!endless && !shuffle}">Scripted</button>
         <button data-act="shuffle" aria-pressed="${shuffle}">Shuffle</button>
         <button data-act="endless" aria-pressed="${endless}">Endless</button></div><p>${shuffle?'Choose an arena for three randomized waves. Enemy roles, entrances and timing change on every run.':endless?'Survive escalating waves. Recover one life every three waves.':'Select an arena to begin. Clear all three waves to advance.'}</p>`
