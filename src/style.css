@@ -166,6 +166,7 @@ body[data-panel=loading] #panel{background:none;box-shadow:none;border:none;text
   #touch [data-touch=fire]{right:4vw;bottom:24vh;width:76px;height:76px;background:#e83918b8;font-size:18px}
   [data-touch=take]{right:calc(4vw + 83px);bottom:24vh}
   [data-touch=throw]{right:calc(4vw + 69px);bottom:calc(24vh + 57px)}
+  [data-touch=kick]{right:calc(4vw + 64px);bottom:calc(24vh + 114px)}
   [data-touch=punch]{right:4vw;bottom:calc(24vh + 86px)}
   [data-touch=dash]{right:calc(4vw + 138px);bottom:23vh}
   [data-touch=jump]{right:calc(4vw + 123px);bottom:calc(24vh + 52px)}

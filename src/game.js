@@ -1,6 +1,8 @@
 import { Space, vec, clamp, up, flat } from './space.js'
 
-import { enemyShot, playerShot, tips } from './shot.js'
+import { objectProfiles } from './objects.js'
+import { kickContact, throwTime } from './motion.js'
+import { enemyShot, playerShot, tips, focusDistance } from './shot.js'
 import { Scenery } from './scenery.js'
 import { loadouts } from './levels.js'
 export const gear = {
@@ -13,6 +15,7 @@ export const gear = {
   fists:   { name: 'Fists', range: 2.15, delay: .27 },
   shard:   { name: 'Bottle', ammo: 1 },
   disc:    { name: 'Disc', ammo: 1 },
+  ...Object.fromEntries(Object.entries(objectProfiles).map(([kind,{name}]) => [kind,{name,ammo:1}])),
 }
 export const dashCooldown = 1.65
 // Even before the first input, the world creeps forward while play is active.
@@ -50,8 +53,17 @@ export class Game {
     this.next = null
     this.finished = ''
     this.id = 0
-    for (const [x,z,kind,y=0] of map.items) {
-      const obj = this.drop(armed(kind), vec(x,y+.24,z), vec())
+    this.throwing = null
+    this.kicking = 0
+    let stockId = 0
+    for (const [x,z,kind,y=0,displayY] of map.items) {
+      // Give the additional dressing its own IDs so it never changes patrol phases.
+      const stock = displayY !== undefined
+      const obj = this.drop(armed(kind),vec(x,y+.24,z),vec(),false,stock ? --stockId : undefined)
+      if (stock) {
+        obj.stock = true
+        obj.surfaceOffset = displayY-y
+      }
       obj.ground = true
       obj.grace = 0
     }
@@ -131,9 +143,9 @@ export class Game {
     return v.clampLength(0, 1)
   }
 
-  drop(item, pos, vel, thrown = false) {
+  drop(item, pos, vel, thrown = false, id = ++this.id) {
     const d = { ...item, pos, vel, thrown, playerThrown: thrown, age: 0, ground: false, grace: thrown ? .23 : 0,
-      id: ++this.id, hit: new Set(), spin: 0 }
+      id, hit: new Set(), spin: 0 }
     this.drops.push(d)
     return d
   }
@@ -185,6 +197,7 @@ export class Game {
   // Rank with both view angle and distance so a tumbling item can be caught
   // after it has passed below the crosshair. Cover always blocks the reach.
   target() {
+    if (this.throwing) return
     const eye = this.eye, dir = this.dir
     let best, value = -Infinity
     for (const d of this.drops) {
@@ -193,7 +206,9 @@ export class Game {
       if (dist > (d.ground ? 3.6 : 5.4)) continue
       const dot = ray.normalize().dot(dir)
       if (dot < (dist < 1.95 ? -.55 : d.ground ? .57 : .45) || !this.space.clear(eye,d.pos) || this.scenery.obstructs(eye,d.pos)) continue
-      const rank = 2.3 * dot - .56 * dist + (d.ground ? 0 : 3.25)
+      // Favor the item under the cursor when the desk holds several objects.
+      const precision = d.ground ? 1.8 * clamp((dot-.92)/.08) : 0
+      const rank = 2.3 * dot - .56 * dist + (d.ground ? precision : 3.25) - (d.stock ? .38 : 0)
       if (rank > value) { best = { action: d.ground ? 'Take' : 'Catch', obj:d }; value = rank }
     }
     for (const e of this.enemies) {
@@ -234,14 +249,74 @@ export class Game {
   }
 
   toss() {
-    if (this.item.kind === 'fists') return
-    const dir = this.dir
-    this.beat = .24
-    const d = this.drop(this.item, this.eye, dir.multiplyScalar(this.item.kind === 'disc' ? 21 : 19), true)
-    d.vel.y += .85
-    this.item = armed('fists')
-    this.cool = .2
+    if (this.item.kind === 'fists' || this.kicking || this.throwing) return
+    const item=this.item, duration=throwTime(item.kind)
+    // Preserve the point chosen on input while the player sidesteps.
+    const target=this.eye.addScaledVector(this.dir,clamp(focusDistance(this),1,14))
+    this.throwing={item,target,left:duration}
+    this.item=armed('fists')
+    this.cool=duration+.11
+    this.emit('windup',item)
+  }
+
+  release() {
+    const {item,target}=this.throwing
+    this.throwing=null
+    const eye=this.eye
+    const dir=target.sub(eye).normalize()
+    const offset=dir.clone().multiplyScalar(.58)
+    offset.y-=.055
+    const edge=this.scenery.first(eye,offset,.19)
+    const fraction=Math.min(this.space.trace(eye,offset,.19),edge ? eye.distanceTo(edge.point)/offset.length() : 1)
+    const origin=eye.addScaledVector(offset,clamp(fraction-.015))
+    const speed=item.kind==='disc' ? 21 : item.kind==='brick' ? 16 : 19
+    const d=this.drop(item,origin,dir.multiplyScalar(speed),true)
+    d.vel.y+=item.kind==='disc' ? .68 : 1.08
+    d.grace=.23-throwTime(item.kind)
+    this.beat=.25
     this.emit('throw',d)
+  }
+
+  kick() {
+    if (this.cool>.001 || this.kicking || this.throwing) return
+    this.kicking=kickContact
+    this.cool=.5
+    this.beat=.24
+    this.emit('kick')
+  }
+
+  kickImpact() {
+    const dir=this.dir, origin=up(this.eye,-.5)
+    const reach=2.35, sweep=dir.clone().multiplyScalar(reach)
+    const barrier=this.scenery.first(origin,sweep,.19,Math.min(1,this.space.trace(origin,sweep,.09)))
+    let nearest=barrier ? origin.distanceTo(barrier.point) : reach
+    let target
+    for(const e of this.enemies) {
+      if(e.dead) continue
+      const p=up(e.pos,1.04), ray=p.clone().sub(origin), distance=ray.length()
+      if(distance>nearest || ray.normalize().dot(dir)<.68 ||
+        !this.space.clear(origin,p) || this.scenery.obstructs(origin,p)) continue
+      nearest=distance
+      target=e
+    }
+    if (!target && !barrier) return
+    this.stop=.057
+    if (target) {
+      const finishing=target.kind==='fists' || target.stun>.1
+      if (!finishing) {
+        this.dislodge(target,true)
+        target.stun=1
+        target.attack=target.charge=0
+        target.wait=.55
+        this.score+=50
+        this.focus=.28
+      } else this.hit(target,dir,2,'Kick finish')
+      if (!target.dead) target.push=flat(dir).normalize().multiplyScalar(8)
+      this.emit('kickHit',{pos:up(target.pos,1.04),dir,disarmed:!finishing})
+    } else {
+      this.scenery.break(barrier.prop,barrier.point,dir)
+      this.emit('kickHit',{pos:barrier.point,dir})
+    }
   }
 
   bolt(pos, dir, speed, kind, hostile = false) {
@@ -279,7 +354,7 @@ export class Game {
     if (this.cool > .001) return
     const kind = forceFist ? 'fists' : this.item.kind
     const g = gear[kind]
-    if (kind === 'disc' || kind === 'shard') return this.toss()
+    if (kind === 'disc' || kind === 'shard' || objectProfiles[kind]) return this.toss()
     this.cool = g.delay
     const dir = this.dir, eye = this.eye
     if (g.range) {
@@ -337,6 +412,16 @@ export class Game {
     e.stun = dec(e.stun, dt * 1.5)
     e.attack = dec(e.attack, dt * 2.75)
     e.path -= dt
+    if (e.push) {
+      const drag=Math.exp(-5.8*dt)
+      const floor=this.space.move(e.pos,e.push.clone().multiplyScalar((1-drag)/5.8),.365)
+      this.scenery.resolve(e.pos,.365,1.84,e.push)
+      e.push.multiplyScalar(drag)
+      e.vy -= 22*dt
+      e.pos.y=Math.max(floor,e.pos.y+e.vy*dt)
+      if (e.pos.y===floor) e.vy=0
+      if (e.push.lengthSq()<.01) e.push=null
+    }
     if (e.stun > .15) { e.speed = 0; return }
     const ray = this.eye.sub(up(e.pos,1.35))
     const delta = flat(ray), distance = delta.length()
@@ -455,7 +540,7 @@ export class Game {
     d.grace = dec(d.grace,realDt)
     d.age += dt
     if (d.ground || d.remove) return
-    d.spin += dt * (d.thrown ? 14 : 8)
+    d.spin += dt * (d.thrown ? (objectProfiles[d.kind]?.spin ?? 14) : 8)
     if (d.thrown && d.kind === 'disc') {
       if (d.age > .46) {
         d.vel.copy(this.eye).sub(d.pos).normalize().multiplyScalar(24)
@@ -468,7 +553,7 @@ export class Game {
         }
         if (d.age > 1.35) d.thrown = false
       }
-    } else d.vel.y -= dt * (d.thrown ? 3.7 : 10.5)
+    } else d.vel.y -= dt * (d.thrown ? 8.6 : 10.5)
     const delta = d.vel.clone().multiplyScalar(dt)
     const t = this.space.trace(d.pos,delta,.19)
     if (d.thrown) {
@@ -478,8 +563,11 @@ export class Game {
     d.pos.addScaledVector(delta,clamp(t - .01))
     if (t <= 1) {
       if (d.thrown && d.kind === 'disc' && d.age < .46) { d.age = .46; return }
-      if (d.thrown) this.emit('wall',{ pos:d.pos, dir:d.vel.clone().normalize() })
-      if (!d.ammo || d.kind === 'shard') { d.remove = true; return }
+      if (d.thrown) {
+        const object=objectProfiles[d.kind] || d.kind==='shard'
+        this.emit(object?'objectHit':'wall',{kind:d.kind,pos:d.pos,dir:d.vel.clone().normalize()})
+      }
+      if (!d.ammo || d.kind === 'shard' || d.kind==='mug') { d.remove = true; return }
       const floor = this.space.floor(d.pos,.19)
       if (d.pos.y < floor + .24 && d.vel.y <= 0) {
         d.pos.y = floor + .24
@@ -496,6 +584,7 @@ export class Game {
       if (e.dead || d.hit.has(e.id) || horizontal(e.pos.clone().sub(d.pos)) > .58 || d.pos.y > e.pos.y + 2.16 || d.pos.y < e.pos.y) continue
       const dir = d.vel.clone().normalize()
       d.hit.add(e.id)
+      if (objectProfiles[d.kind] || d.kind==='shard') this.emit('objectHit',{kind:d.kind,pos:d.pos.clone(),dir})
       if (d.kind === 'shard') {
         for (const other of this.enemies) {
           if (other.pos.distanceTo(e.pos) < 3.6 && this.space.clear(d.pos,up(other.pos,1))) this.hit(other,dir,2,'Burst')
@@ -512,12 +601,12 @@ export class Game {
         e.charge = 0
         this.focus = .31
         this.score += 50
-        this.emit('disarm',e)
+        this.emit('disarm',{...e,thrown:true})
       }
       if (d.kind !== 'disc') {
         d.thrown = false
         d.vel.set(-dir.x * 2,2.26,-dir.z * 2)
-        if (!d.ammo) d.remove = true
+        if (!d.ammo || d.kind==='mug') d.remove = true
         return
       }
     }
@@ -555,6 +644,11 @@ export class Game {
     const walking = move.lengthSq() > .01
     if (input.fire && this.item.kind === 'stream' && this.item.ammo) this.attack()
     this.real += dt
+    if (this.throwing && (this.throwing.left-=dt)<=1e-8) this.release()
+    if (this.kicking) {
+      this.kicking=dec(this.kicking,dt)
+      if (!this.kicking) this.kickImpact()
+    }
     const targetSlide = this.dash ? .68 : input.crouch ? 1 : 0
     this.slide += (targetSlide - this.slide) * (1 - Math.exp(-18 * dt))
     let rate = walking || this.air ? 1 : Math.max(this.turn,idleRate,Math.abs(targetSlide - this.slide))
@@ -607,7 +701,9 @@ export class Game {
       if (this.next <= 0) {
         if (this.wave === 3 && !this.endless) { this.finished = 'won'; return }
         this.spawnWave()
-        this.drops = this.drops.filter(d => !d.ground || d.age < 20).slice(-24)
+        const stock=this.drops.filter(d=>d.stock)
+        const loose=this.drops.filter(d=>!d.stock && (!d.ground || d.age<20))
+        this.drops=stock.concat(loose.slice(-24))
         if (this.endless && this.wave % 3 === 1) this.life = Math.min(this.maxLife,this.life + 1)
       }
     }

@@ -18,6 +18,7 @@ for (const el of $$('[data-icon]')) el.innerHTML = icon(el.dataset.icon)
 import { Title } from './title.js'
 import { Soundscape } from './audio.js'
 import { Take } from './replay.js'
+import { objectProfiles } from './objects.js'
 import { gear, dashCooldown } from './game.js'
 import { arenas, loadouts } from './levels.js'
 import { View } from './view.js'
@@ -93,16 +94,16 @@ function show(name) {
         <button data-act="endless" aria-pressed="${endless}">Endless</button></div><p>${shuffle?'Choose a location for three randomized waves. Enemy roles, entrances and timing change on every run.':endless?'Survive escalating waves. Recover one life every three waves.':'Pick a location to begin. Clear all three waves to advance.'}</p>`
       break
     case 'controls': {
-      const binds = touch ? [['Left stick','Move'],['Swipe','Look'],['Fire','Fire or strike'],['Toss','Throw item'],['Grab','Take or disarm'],['Parry','Punch or reflect'],['Dash','Dodge'],['Jump','Vault cover']] :
-        [['W A S D','Move'],['Mouse','Look'],['Left click','Fire or strike'],['Right click','Throw item'],['E','Take or disarm'],['F','Punch or reflect'],['Shift','Dash'],['Space','Jump'],['C','Crouch'],['R','Retry'],['Esc','Pause'],['↑ ↓ ← →','Keyboard aim']]
+      const binds = touch ? [['Left stick','Move'],['Swipe','Look'],['Fire','Fire or strike'],['Toss','Throw item'],['Grab','Take or disarm'],['Parry','Punch or reflect'],['Kick','Kick or break glass'],['Dash','Dodge'],['Jump','Vault cover']] :
+        [['W A S D','Move'],['Mouse','Look'],['Left click','Fire or strike'],['Q / RMB','Throw item'],['V','Kick or break glass'],['E','Take or disarm'],['F','Punch or reflect'],['Shift','Dash'],['Space','Jump'],['C','Crouch'],['R','Retry'],['Esc','Pause'],['↑ ↓ ← →','Keyboard aim']]
       html = heading('How to play')+`<p>Take out each crew. Stand still to slow time. Moving and attacking speed it up again.</p>
         <div id="binds">${binds.map(([k,v])=>`<div><kbd>${k}</kbd>${v}</div>`).join('')}</div>
-        <p>Disarm up close, then grab again to catch the weapon in flight. Throw empty weapons to knock gear loose. Parry a red shot to send it back. Dash through glass or hit an orange drum for a chain reaction.</p>
+        <p>No reloads. Toss an empty weapon or grab a nearby object and throw it to disarm an opponent. Catch their gear midair, or kick again to finish a staggered opponent. Parry a red shot to send it back.</p>
         ${action('gear','Loadout guide  →')}`
       break
     }
     case 'gear':
-      html = heading('Loadout')+'<div id="catalog">'+
+      html = heading('Loadout')+'<p>Grab a mug, soda can, handset, book, brick or stapler. Press '+(touch?'Fire or Toss':'left click or Q')+' to throw it. Mugs shatter on impact.</p><div id="catalog">'+
         ['Five shots','A wide burst','Hold for automatic fire','Pierces multiple targets','Slash and reflect','Staggers a whole group','Disarm, then strike again','Throw for a burst on impact','Curves back to your open hand'].map((text,i)=>
           `<div><strong>${Object.values(gear)[i].name}</strong>${text}</div>`).join('')+'</div>'
       break
@@ -257,6 +258,9 @@ function event(name,data) {
     case 'hit': hit = .18; toast('Armor cracked'); break
     case 'kill': hit=.25; if(data.style) toast(data.style); break
     case 'catch': if(!data.ground) toast('Air catch'); break
+    case 'kickHit':
+      if(data.disarmed) toast('Disarmed')
+      break
     case 'disarm': toast('Disarmed'); break
     case 'parry': toast('Reflected'); break
     case 'cancel': toast('Intercepted'); break
@@ -349,14 +353,15 @@ function updateHud(dt,target) {
   bars($('#health'), g.life,g.maxLife)
   $('#dash span').style.width=100*(1-g.dashWait/dashCooldown)+'%'
   $('#dash').style.color=g.dashWait?'#fff7e4': 'var(--mint)'
-  const {kind,ammo} = g.item, relic = gear[kind]
+  const {kind,ammo} = g.throwing?.item ?? g.item, relic = gear[kind]
+  const throwable=objectProfiles[kind] || kind==='shard' || kind==='disc'
   change($('#relic strong'),relic.name)
-  change($('#relic span'),ammo===Infinity?'∞':String(ammo).padStart(2,'0'))
-  bars($('#relic div'),ammo,relic.ammo || 0)
+  change($('#relic span'),throwable?'':ammo===Infinity?'∞':String(ammo).padStart(2,'0'))
+  bars($('#relic div'),ammo,throwable?0:relic.ammo || 0)
   const prompt = $('#prompt')
   if (target) {
     const el = target.obj.pos.clone()
-    el.y += target.action==='Disarm' ? .81 : target.action==='Take' ? .54 : .43
+    el.y += target.obj.stock ? (target.obj.surfaceOffset ?? 0)+.19 : target.action==='Disarm' ? .81 : target.action==='Take' ? .54 : .43
     el.project(view.camera)
     const visible = el.z<1 && el.z>-1 && Math.abs(el.x)<1 && Math.abs(el.y)<1
     const margin = touch ? 40 : 80
@@ -370,15 +375,17 @@ function updateHud(dt,target) {
     if (prompt.innerHTML!==node) prompt.innerHTML=node
   } else change(prompt,'')
   if (touch) {
+    change($('[data-touch=fire]'),throwable?'Throw':kind==='fists'?'Punch':relic.range?'Strike':'Fire')
     const button=$('[data-touch=take]')
     change(button,target?.action || 'Grab')
     button.classList.toggle('available',!!target)
   }
   let tip = ''
   if (!ammo) tip=touch?'Toss empty weapon':'Right click   /   Throw empty weapon'
+  else if (throwable && !touch) tip='Click or Q  ·  Throw'
   else if (g.real < 5 && !g.kills && !touch) tip = 'WASD Move  ·  Click Attack  ·  E Grab'
   else if (g.real < 9 && g.kills===1 && !touch) tip = 'Stand still to slow time  ·  F Parry'
-  else if (kind==='fists' && !target) tip=touch?'Strike to disarm':'Click Strike  ·  E Disarm up close'
+  else if (kind==='fists' && !target) tip=touch?'Strike to disarm':'Click Punch  ·  V Kick  ·  E Disarm'
   change($('#tip'),tip)
   // Directional cues only mark imminent off-screen attacks.
   const danger = $('#danger')
@@ -405,6 +412,7 @@ function aim(dx,dy) {
 function command(id) {
   if(mode!=='play') return
   if(id==='fire') { input.fire=true;tape.apply(game,'attack') }
+  if(id==='kick') tape.apply(game,'kick')
   if(id==='throw') tape.apply(game,'toss')
   if(id==='punch') tape.apply(game,'attack',true)
   if(id==='take') tape.apply(game,'take')
@@ -439,7 +447,7 @@ window.addEventListener('keydown',e=>{
   if (e.repeat) return
   if(e.code==='KeyR') return start()
   if(e.code==='Escape' || e.code==='KeyP') return pause()
-  command(({ KeyE:'take',KeyF:'punch',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyQ:'throw',Enter:'fire' })[e.code])
+  command(({ KeyE:'take',KeyF:'punch',KeyV:'kick',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyQ:'throw',Enter:'fire' })[e.code])
 })
 window.addEventListener('keyup',e=>{
   keys.delete(e.code)

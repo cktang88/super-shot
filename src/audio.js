@@ -53,6 +53,60 @@ function envelope(out, at, duration, peak, attack) {
   return node
 }
 
+// Keep the first tap short enough to layer over a hit or break. The decay
+// gives each material its identity, even when several objects land together.
+function objectContact(kind, tone, rush) {
+  switch (kind) {
+    case 'mug':
+      rush(3300, 670, .11, .26)
+      tone(860, 851, .31, .133)
+      tone(2112, 2093, .19, .064)
+      tone(1240, 1200, .16, .069, .086)
+      break
+    case 'can':
+      tone(463, 302, .23, .122, 0, 'triangle')
+      tone(1344, 1252, .16, .071)
+      rush(4100, 940, .19, .27, 0, .002, 1.9)
+      rush(2200, 4660, .104, .143, .076)
+      break
+    case 'stapler':
+      // The spring snaps back after the heavier base hits.
+      rush(3200, 910, .079, .32)
+      tone(372, 204, .125, .148, 0, 'triangle')
+      rush(5080, 1750, .086, .225, .041)
+      tone(1630, 1470, .19, .065, .044)
+      break
+    case 'book':
+      tone(147, 62, .31, .235)
+      rush(810, 228, .228, .32)
+      for (const t of [.029, .065, .113]) rush(1960, 810, .117, .125, t, .013)
+      break
+    case 'phone':
+      tone(533, 331, .145, .119, 0, 'triangle')
+      tone(2285, 2285, .108, .052)
+      rush(2830, 510, .126, .31)
+      tone(513, 351, .114, .076, .084, 'triangle')
+      rush(2120, 610, .098, .17, .085)
+      break
+    case 'brick':
+      tone(202, 76, .273, .25, 0, 'triangle')
+      rush(1340, 175, .26, .409)
+      rush(3550, 540, .283, .175, .041)
+      break
+    case 'shard':
+      rush(4650, 1260, .286, .308)
+      tone(1150, 1114, .168, .086)
+      for (let i=0; i<5; i++) {
+        const f = 1650 + Math.random()*1980
+        tone(f, f*.974, .18 + .16*Math.random(), .063 - i*.009, i*.041 + .025*Math.random())
+      }
+      break
+    default:
+      rush(2110, 420, .168, .26)
+      tone(256, 112, .181, .164, 0, 'triangle')
+  }
+}
+
 export class Soundscape {
   constructor() {
     this.master = .84
@@ -335,7 +389,33 @@ export class Soundscape {
         rush(1340, 145, .52, .38, .105)
         tone(88, 44, .38, .29, .085)
         break
-      case 'throw':
+      case 'windup':
+        // Sleeve movement and the grip tightening precede the release.
+        rush(501, 1850, .195, .213, 0, .038)
+        rush(1980, 930, .113, .141, .053, .012)
+        tone(97, 146, .159, .086, .012, 'sine', .026)
+        break
+      case 'throw': {
+        const heavy = kind === 'brick' || kind === 'book' || kind === 'maul'
+        rush(heavy ? 860 : 1780, 127, .32, .478, 0, .019)
+        rush(3710, 1230, .115, .195, 0, .006)
+        if (heavy) tone(138, 62, .227, .158, 0, 'sine', .024)
+        break
+      }
+      case 'kick':
+        rush(1640, 600, .157, .183, 0, .024)
+        rush(630, 131, .324, .482, .018, .079)
+        tone(137, 71, .238, .123, .032, 'sine', .07)
+        break
+      case 'kickHit':
+        tone(159, 45, .432, .389)
+        tone(319, 84, .162, .157, 0, 'triangle')
+        rush(1950, 390, .129, .409)
+        rush(570, 143, .296, .35, .022)
+        break
+      case 'objectHit':
+        objectContact(kind, tone, rush)
+        break
       case 'swing':
         rush(2420, 120, .37, .47, 0, .061)
         if (kind === 'saber' || kind === 'disc') tone(625, 170, .37, .18, 0, 'triangle', .05)

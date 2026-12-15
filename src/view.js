@@ -8,6 +8,8 @@ import { createHands, makeRelic } from './relics.js'
 import { contactShadow } from './contact.js'
 import { Effects } from './fx.js'
 import { boltSprite, makeBolt, tickBolts } from './bolt.js'
+import { objectProfiles } from './objects.js'
+import { throwTime } from './motion.js'
 import { gear } from './game.js'
 import { focusDistance, enemyPose, tips } from './shot.js'
 import { vec, up, clamp } from './space.js'
@@ -44,13 +46,16 @@ function transferPose(model,transform) {
 }
 
 function makeDrop(d,release) {
+  const profile=objectProfiles[d.kind]
+  const tumble=vec(-1,.23,.27).normalize()
   const group = new T.Group()
   const pivot = new T.Group()
   const model = makeRelic(d.kind,true)
   const bounds = new T.Box3().setFromObject(model)
   const center=bounds.getCenter(vec())
   model.position.sub(center)
-  if (release) release.position.add(center.multiply(release.scale).applyQuaternion(release.rotation))
+  if (release) release.offset=release.position.add(center.multiply(release.scale)
+    .applyQuaternion(release.rotation)).sub(release.origin)
   pivot.add(model)
   const shade = shadow()
   const badge = new T.Sprite(marker)
@@ -60,7 +65,15 @@ function makeDrop(d,release) {
     const chosen = d === target, dist = g.eye.distanceTo(d.pos)
     const wave = Math.sin(2.7*time+d.id)
     group.visible = dist > .43 && (!d.swapped || d.age > .11)
-    if (d.ground) {
+    const still = d.ground && (profile || d.stock)
+    if (still) {
+      // Furniture collision includes dividers and seat backs. Rest each mesh
+      // on its visible support instead of placing it on top of the collider.
+      const [rx,ry,rz]=profile?.ground ?? [Math.PI/2,0,0]
+      pivot.rotation.set(rx,ry+.28*Math.sin(d.id*3.7),rz,'YXZ')
+      pivot.scale.setScalar(1)
+      pivot.position.y=(d.surfaceOffset ?? 0)-.24+(profile?.height ?? .145)
+    } else if (d.ground) {
       pivot.position.y = .08 + .018 * wave
       const blade = d.kind === 'saber' || d.kind === 'maul'
       const turn = Math.sin(time * .67 + d.id * .51)
@@ -81,10 +94,10 @@ function makeDrop(d,release) {
       if (release) {
         // The model leaves the actual palm, including any recoil in progress.
         // Close the gap to its physics center over the first part of the arc.
-        const t=T.MathUtils.smoothstep(d.age,0,.1)
+        const t=T.MathUtils.smoothstep(d.age,0,.084)
         if (t<1) group.visible=true
-        group.position.lerp(release.position,1-t)
-        pivot.rotation.set(d.spin,d.spin*.49,d.spin*.62)
+        group.position.addScaledVector(release.offset,1-t)
+        pivot.quaternion.setFromAxisAngle(tumble,d.spin)
         pivot.quaternion.premultiply(release.rotation)
         pivot.scale.copy(release.scale).lerp(unitDrop,t)
       } else {
@@ -92,14 +105,14 @@ function makeDrop(d,release) {
         pivot.scale.setScalar(1.2)
       }
     }
-    badge.visible = !d.swapped && !d.thrown && !chosen
-    badge.position.y = pivot.position.y + .4 + .035 * wave
+    badge.visible = !d.swapped && !d.thrown && !chosen && (!still || dist<6.8)
+    badge.position.y = pivot.position.y + (still ? .225 : .4) + .035 * wave
     badge.scale.setScalar(clamp(.024*dist,.105,.26))
     shade.visible = d.ground
     if (d.ground) {
-      shade.position.y = -.222
+      shade.position.y = (d.surfaceOffset ?? 0)-.222
       const long = ['saber','lance','maul','scatter'].includes(d.kind)
-      shade.scale.set(long ? .36 : .48,long ? 1.4 : .68,1)
+      shade.scale.set(still ? .24 : long ? .36 : .48,still ? .32 : long ? 1.4 : .68,1)
       shade.rotation.set(-Math.PI/2,pivot.rotation.y,0,'YXZ')
     }
   } }
@@ -202,14 +215,18 @@ export class View {
   event(name,data,game) {
     const fx = this.effects
     if (name === 'throw') {
-      this.releases.set(data,transferPose(this.hands.item,this.camera.matrixWorld))
+      // Evaluate the exact release between frames, even on a slow display.
+      this.hands.update(0,{windup:1})
+      const hand=transferPose(this.hands.item,this.camera.matrixWorld)
+      hand.origin=data.pos.clone()
+      this.releases.set(data,hand)
       this.hands.equip(game.item.kind,name)
     } else if (name === 'catch') {
       const drop=this.figures.get(data)
       const incoming=drop?.root.visible && transferPose(drop.model,this.camera.matrixWorldInverse)
       this.hands.equip(game.item.kind,name,incoming && incoming.position.z<-.35 ? incoming : null)
     }
-    this.hands.play(name === 'disarm' ? 'punch' : name)
+    if (name!=='disarm' || !data.thrown) this.hands.play(name === 'disarm' ? 'punch' : name)
     switch (name) {
       case 'fire':
         this.launch = { ...data.shot, depth:data.depth, scale:data.scale }
@@ -220,6 +237,15 @@ export class View {
         break
       case 'break': this.props.break(data.index,data.pos,data.dir); break
       case 'dash': fx.dash(data.pos,data.dir); this.lean += .052; break
+      case 'kick': this.lean-=.045; break
+      case 'kickHit':
+        fx.impact(data.pos,data.dir.clone().negate(),mint,1.22)
+        this.impulse=.045
+        this.shake=.015
+        break
+      case 'objectHit':
+        fx.impact(data.pos,data.dir.clone().negate(),data.kind==='mug'?0xffffff:mint,.87)
+        break
       case 'parry': fx.flash(data.pos,mint,1.45); this.kick = .048; break
       case 'disarm': fx.impact(up(data.pos,1.3),game.dir.clone().negate(),mint); break
       case 'enemyFire': fx.flash(data.pos,fire,.83); break
@@ -270,7 +296,8 @@ export class View {
     camera.rotation.set(game.pitch + this.kick * shake + tremor(),game.yaw + tremor()*.68,
       (this.lean + tremor()) * shake,'YXZ')
     camera.updateMatrixWorld()
-    hands.update(dt, { time:this.elapsed, speed, side:input.x, air:clamp(game.vy/7.7,-1,1),
+    const windup=game.throwing ? 1-game.throwing.left/throwTime(game.throwing.item.kind) : 0
+    hands.update(dt, { windup, time:this.elapsed, speed, side:input.x, air:clamp(game.vy/7.7,-1,1),
       slide:game.slide, swayX:input.dx, swayY:input.dy, launch:this.launch, camera,
       depth:this.launch?.depth ?? focusDistance(game) })
     this.launch = null

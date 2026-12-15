@@ -137,7 +137,7 @@ test('throwing a held weapon disarms the opponent and leaves the player unarmed'
   game.toss()
   assert.equal(game.item.kind, 'fists')
   game.update(.35, right)
-  assert.deepEqual(events, ['throw', 'disarm'])
+  assert.deepEqual(events, ['windup', 'throw', 'disarm'])
   assert.equal(game.kills, 0)
   assert.equal(game.enemies[0].kind, 'fists')
 })
@@ -245,12 +245,14 @@ function playFrame(game, dt) {
     const direction = b.pos.clone().sub(eye).normalize()
     return !game.scenery.obstructs(eye,b.pos) && game.dir.dot(direction) > .2 && b.dir.dot(direction) < -.86
   })
+  // Avoid starting a windup just before a parry opportunity.
+  const incoming = game.bolts.some(b => b.hostile && b.pos.distanceTo(eye) < 4)
   const barrier = reach && game.scenery.first(eye,target.clone().sub(eye))
   if (aligned && barrier?.prop.kind==='glass' && eye.distanceTo(barrier.point)<reach) game.attack()
   else if (approaching && range > 1.82) game.attack(!reach)
   else if (!item.ammo || (item.kind === 'maul' && aligned && clear && range > 4 && range < 9)) game.toss()
-  else if (item.kind === 'fists' && game.target() && !game.bolts.some(b => b.hostile && b.pos.distanceTo(eye) < 4)) game.take()
-  else if (aligned && clear && (ranged || range < reach - .2)) game.attack()
+  else if (item.kind === 'fists' && game.target() && !incoming) game.take()
+  else if (aligned && clear && (ranged || range < reach - .2) && (!incoming || gear[item.kind].speed || reach)) game.attack()
 
   const keepDistance = ranged ? 6 : item.kind === 'fists' ? 1.6 : reach - .45
   if (clear && range <= keepDistance) return game.update(dt, idle)

@@ -1,4 +1,6 @@
 import * as THREE from 'three/webgpu'
+import { createKick } from './kick.js'
+import { objectProfiles } from './objects.js'
 import { neutralPose, tips } from './shot.js'
 import { attribute, normalView, positionViewDirection, vec3, texture, smoothstep, mix } from 'three/tsl'
 
@@ -52,13 +54,15 @@ function surfaceMaterial(drop) {
   const gloss = smoothstep(.85,.99,highlight).mul(.08)
     .add(smoothstep(.971,.998,highlight).mul(.29)).mul(mix(1,.25,soft))
   const light = diffuse.add(rim).add(gloss).add(.0014).mul(tooth.add(1))
-  mat.colorNode = vec3(light.mul(reflectance).mul(drop ? .56 : 1))
+  mat.colorNode = reflectance.lessThan(0).select(
+    vec3(.13,.97,.78).mul(light.mul(3).add(.64)),
+    vec3(light.mul(reflectance).mul(drop ? .56 : 1)))
   return mat
 }
 const material = surfaceMaterial(false)
 const dropMaterial = surfaceMaterial(true)
 const cache = new Map()
-const values = { ink: .19, carbon: .54, graphite: .89, glass: 1.56, polish: 2.4, hide: .82, suede: .48, twill: .63, seam: 1.15 }
+const values = { mint: -1, ink: .19, carbon: .54, graphite: .89, glass: 1.56, polish: 2.4, hide: .82, suede: .48, twill: .63, seam: 1.15 }
 const corners = [[1,.69],[.96,.79],[.8,.96],[.68,1],[-.68,1],[-.8,.96],[-.96,.79],[-1,.69],
   [-1,-.75],[-.96,-.84],[-.85,-.97],[-.75,-1],[.75,-1],[.85,-.97],[.96,-.84],[1,-.75]]
 
@@ -267,9 +271,10 @@ const isRanged = kind => kind === 'pulse' || kind === 'scatter' || kind === 'str
 export function makeRelic(kind, isDrop = false) {
   const root = new THREE.Group()
   root.name = kind
-  if (!tips[kind] || kind === 'fists') return root
+  if ((!tips[kind] && !objectProfiles[kind]) || kind === 'fists') return root
   const model = part(kind, m => {
-    if (isRanged(kind)) frame(m,kind)
+    if (objectProfiles[kind]) objectProfiles[kind].build(m)
+    else if (isRanged(kind)) frame(m,kind)
     else if (kind === 'shard') bottle(m)
     else if (kind === 'disc') ring(m)
     else if (kind === 'saber') blade(m)
@@ -401,7 +406,9 @@ export function createHands() {
   const mount = new THREE.Group(), tip = new THREE.Object3D()
   mount.add(tip)
   r.add(mount)
-  const actions = { fire: 10, dry: 10, punch: 10, swing: 10, dash: 10, throw: 10, catch: 10, parry: 10 }
+  const leg = createKick()
+  root.add(leg.root)
+  const actions = { kick: 10, fire: 10, dry: 10, punch: 10, swing: 10, dash: 10, throw: 10, catch: 10, parry: 10 }
   const models = new Map()
   let kind, relic, raised = 1, step = 0, punchSide = -1, kickSide = -1
   let yaw = 0, pitch = 0, run = 0, strafe = 0, bounce = 0, focus = 1/5
@@ -411,7 +418,7 @@ export function createHands() {
       action, incoming,
       wrists:[r,l].map(h=>({position:h.position.clone(),rotation:h.quaternion.clone()})),
     } : null
-    kind = tips[next] ? next : 'fists'
+    kind = tips[next] || objectProfiles[next] ? next : 'fists'
     if (relic) mount.remove(relic)
     if (!models.has(kind)) models.set(kind, makeRelic(kind))
     relic = models.get(kind)
@@ -419,9 +426,9 @@ export function createHands() {
     relic.quaternion.identity()
     relic.scale.setScalar(1)
     mount.add(relic)
-    for (const id in actions) actions[id] = 10
+    for (const id in actions) if (!action || id!=='kick') actions[id] = 10
     raised = 0
-    tip.position.set(...tips[kind])
+    tip.position.set(...(tips[kind] ?? [0,0,-.08]))
     if (!transition) update(0, {})
   }
   function play(action) {
@@ -456,12 +463,15 @@ export function createHands() {
     const land = beat(raised, .27, .46)
     const sprint = beat(a.dash, .07, .34)
     const guard = beat(a.parry, .076, .405)
-    const grab = beat(a.throw, .092, .34)
+    const grab = 1-ease((a.throw-.036)/.31)
+    const kick = beat(a.kick,.157,.486)
+    leg.update(a.kick,root.parent?.aspect)
     const reach = 1 - ease((a.catch-.082)/.24)
     const recoilTime = kind === 'stream' ? .109 : kind === 'pulse' ? .275 : .35
     const strength = { pulse: 1, stream: .43, scatter: 1.52, lance: 1.34 }[kind] || .4
     const recoil = strength * (beat(a.fire, .052, recoilTime) - .075*beat(a.fire, recoilTime, recoilTime*1.28)) + .13*beat(a.dry, .025, .14)
-    const melee = kind === 'saber' || kind === 'maul', throwing = kind === 'shard' || kind === 'disc'
+    const profile = objectProfiles[kind]
+    const melee = kind === 'saber' || kind === 'maul', throwing = profile || kind === 'shard' || kind === 'disc'
     const both = isRanged(kind) && kind !== 'pulse'
     const swing = a.swing/(kind === 'maul' ? 1.35 : 1)
     const bracing = beat(swing, .065, .128)
@@ -499,7 +509,12 @@ export function createHands() {
       place(l, guard, -.165, -.15, -.50, .09, -.04, -.31)
       support += guard*.65
     } else if (throwing) {
-      if (kind === 'disc') {
+      if (profile) {
+        place(r,1,.235,-.161,-.406,-.26,.32,-.12)
+        mount.position.fromArray(profile.position)
+        mount.rotation.set(...profile.rotation)
+        open = profile.open
+      } else if (kind === 'disc') {
         place(r,1,.246,-.196,-.464,.04,.37,-.54)
         mount.position.set(-.059,.073,-.031)
         mount.rotation.set(-.55, -.83, -.26)
@@ -541,15 +556,40 @@ export function createHands() {
       place(l, guard, -.064, -.027, -.534, .35, -.49, 1.13)
       support += guard*.9
     }
-    place(r, grab, .044, -.027, -.683, .56, .68, -1.53)
+    // The palm travels beyond the release, then rolls inward and drops.
+    const sweep = ease(a.throw/.102)
+    place(r,grab,.10-.208*sweep,-.05-.138*sweep,-.648+.106*sweep,
+      .08-.48*sweep,.42+.37*sweep,-.68-.78*sweep)
+    place(l,grab,-.30,-.24,-.354,.18,-.22,.22)
     place(r, reach, .058, -.056, -.708, .31, .43, -.33)
     r.position.y += .035*beat(a.catch, .22, .45)
     r.rotation.x += .24*beat(a.catch, .23, .41)
-    open = Math.max(open, reach*.72, grab)
+    open = Math.max(open, reach*.72, grab*(.82+.18*sweep))
     place(r, sprint, .334, -.288, -.39, -.30, .78, -.67)
     place(l, sprint, -.236, -.194, -.677, -.04, -.18, 1.21)
     support += sprint
+    place(r,kick,.345,-.17,-.325,.65,.12,-.49)
+    place(l,kick,-.28,-.069,-.435,.32,-.7,.92)
+    support+=kick*.58
+    // Windup pulls the elbow back. The wrist turns last, then the fingers
+    // uncurl around the release. Keep the opposite hand in counterbalance.
+    const phase=pose.windup ?? 0
+    const liftBack=ease(phase/.56), drive=ease((phase-.46)/.54)
+    const wrist=ease((phase-.64)/.36)
+    if (phase>0) {
+      place(r,liftBack,.338,.048,-.337,.72,-.31,-.53)
+      r.position.y+=.052*Math.sin(drive*PI)
+      r.position.lerp(castEnd,drive)
+      r.rotation.x+=(.08-r.rotation.x)*wrist
+      r.rotation.y+=(.42-r.rotation.y)*wrist
+      r.rotation.z+=(-.68-r.rotation.z)*wrist
+      place(l,liftBack,-.206,-.106,-.553,.45,-.46,.68)
+      place(l,drive,-.30,-.24,-.354,.18,-.22,.22)
+      support+=liftBack*.66
+      open=Math.max(open,.78*ease((phase-.89)/.11))
+    }
     for (const h of [l, r]) {
+      if (phase===1) continue
       const sign = h === r ? 1 : -1
       h.position.x += drift + stride - (yaw*.031 + strafe*.019)*sway
       h.position.y += bob + drift*1.6 + (pitch*.027 - bounce*.046)*sway - lift*.23 + land*.017 - slide*.052
@@ -587,14 +627,14 @@ export function createHands() {
     if (both) {
       const grip = leftTarget.set(-.033, kind === 'lance' ? .048 : .038, kind === 'stream' ? -.21 : -.278)
         .applyQuaternion(r.quaternion).add(r.position)
-      brace = 1 - Math.max(guard, punch, sprint)
+      brace = 1 - Math.max(guard, punch, sprint, liftBack, kick)
       place(l, brace, grip.x, grip.y, grip.z,
         1.23 + r.rotation.x, -.19 + r.rotation.y, .39 + r.rotation.z)
-      support = .20 + guard*.61
+      support = .20 + guard*.61 + liftBack*.49
     }
     if (transition) {
       const {action,wrists,incoming}=transition
-      const remaining=pose.launch ? 0 : 1-ease(a[action]/.098)
+      const remaining=pose.launch || phase===1 ? 0 : 1-ease(a[action]/.098)
       for (const [i,h] of [r,l].entries()) {
         h.position.lerp(wrists[i].position,remaining)
         h.quaternion.slerp(wrists[i].rotation,remaining)
@@ -612,9 +652,11 @@ export function createHands() {
       }
       if (!remaining) transition=null
     }
-    right.update(open, melee || kind === 'shard' ? 1.06 : 0)
+    const twist = profile?.twist ?? (melee || kind==='shard' ? 1.06 : 0)
+    right.update(open,twist*(1-wrist))
     left.update(Math.min(1, support), 0, brace)
   }
+  const castEnd = new V(.10,-.05,-.648)
   const leftTarget = new V(), axis = new V(0,0,-1), aim = new V()
   equip('fists')
   return { root, equip, play, update, tip, get item() { return relic } }
