@@ -14,13 +14,8 @@ const symbols = {
 }
 const icon = name => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+symbols[name]+'</svg>'
 for (const el of $$('[data-icon]')) el.innerHTML = icon(el.dataset.icon)
-for (let i=0;i<52;i++) {
-  const spark = document.createElement('i')
-  const rand = Math.random
-  spark.style.cssText = 'left:'+rand()*100+'%;top:'+rand()*113+'%;animation-duration:'+(4+rand()*7)+'s;animation-delay:'+(-rand()*9)+'s;width:'+(1+rand()**3*6)+'px'
-  $('#embers').append(spark)
-}
 
+import { Title } from './title.js'
 import { Soundscape } from './audio.js'
 import { Take } from './replay.js'
 import { gear, dashCooldown } from './game.js'
@@ -51,7 +46,7 @@ const save = () => {
 save()
 let mode = 'menu', screen = '', level = 0, endless = false, shuffle = false
 let tape, playback, endHold=0
-let game,view,ready,last = 0, focus = -1, locked = false
+let game,title,last = 0, focus = -1, locked = false
 let messageEnd = 0, noticeEnd = 0, damage = 0, hit = 0
 const keys = new Set()
 const input = { x:0,z:0,dx:0,dy:0,fire:false,crouch:false }
@@ -108,7 +103,7 @@ function show(name) {
     }
     case 'gear':
       html = heading('Loadout')+'<div id="catalog">'+
-        ['Five shots','A wide burst','Hold for automatic fire','Pierces multiple targets','Slash and reflect','Staggers a whole group','Throw for a burst on impact','Curves back to your open hand','Disarm, then strike again'].map((text,i)=>
+        ['Five shots','A wide burst','Hold for automatic fire','Pierces multiple targets','Slash and reflect','Staggers a whole group','Disarm, then strike again','Throw for a burst on impact','Curves back to your open hand'].map((text,i)=>
           `<div><strong>${Object.values(gear)[i].name}</strong>${text}</div>`).join('')+'</div>'
       break
     case 'settings':
@@ -183,6 +178,7 @@ function act(id,el) {
       mode = 'menu'
       level = 0
       endless = shuffle = false
+      title?.resize()
       release()
       show('')
       break
@@ -269,6 +265,19 @@ function event(name,data) {
   }
 }
 
+// Share the device and mesh caches between the title and the playable scenes.
+const view = new View(canvas)
+const ready = view.init()
+ready.then(()=>{
+  title = new Title(view.renderer,view.software)
+  if (mode === 'menu') title.resize()
+}).catch(console.error)
+window.addEventListener('pointermove',e=>{
+  if (mode !== 'menu' || !title) return
+  title.targetX = e.clientX/innerWidth*2-1
+  title.targetY = e.clientY/innerHeight*2-1
+})
+
 function start() {
   if (mode==='loading') return
   resetInput()
@@ -279,10 +288,6 @@ function start() {
   audio.play('start')
   requestAnimationFrame(()=>requestAnimationFrame(async()=>{
     try {
-      if (!view) {
-        view = new View(canvas)
-        ready = view.init()
-      }
       await ready
       tape = new Take(level,settings.difficulty,endless,shuffle)
       game = tape.create(event)
@@ -428,7 +433,7 @@ window.addEventListener('keyup',e=>{
   if (e.code==='Enter') input.fire=false
 })
 window.addEventListener('blur',()=>{ if(mode==='play') pause() })
-window.addEventListener('resize',()=>{ if(mode==='play' || mode==='replay') view.resize(settings) })
+window.addEventListener('resize',()=>{ if(mode==='menu') title?.resize();else if(mode==='play' || mode==='replay') view.resize(settings) })
 document.addEventListener('pointerlockchange',()=>{
   const had = locked
   locked = document.pointerLockElement === canvas
@@ -478,6 +483,15 @@ const axis = (a,b) => Number(keys.has(a))-Number(keys.has(b))
 function frame(now) {
   const dt = clamp((now-last)/1000,.0001,.085)
   last = now
+  if (mode==='menu' && title && (!screen || !title.last)) {
+    try {
+      title.render(now)
+      body.classList.add('staged')
+    } catch(error) {
+      console.error(error)
+      title=null
+    }
+  }
   audio.update(mode==='replay'?'play':mode,mode==='replay'?1:game?.scale||0)
   if (mode==='replay') {
     const clip = playback.advance(dt)
