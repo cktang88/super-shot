@@ -116,9 +116,6 @@ export class View {
     this.hands = createHands()
     this.lens.add(this.hands.root)
     this.burst = boltSprite(false)
-    // Add the flare into foreground RGB while preserving coverage for the world pass.
-    this.burst.material = this.burst.material.clone()
-    Object.assign(this.burst.material, {blending:T.CustomBlending, blendSrc:T.SrcAlphaFactor, blendDst:T.OneFactor, blendSrcAlpha:T.ZeroFactor, blendDstAlpha:T.OneFactor})
     this.hands.tip.add(this.burst)
     this.effects = new Effects(this.scene)
     this.figures = new Map()

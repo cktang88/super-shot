@@ -154,6 +154,28 @@ function glow(source, extract = false) {
   })()
 }
 
+// Short screen-space integration towards the painted sun. Only gaps in
+// the skyline contribute, so the towers and cables break up the shafts.
+function shafts(depth, sun, frustum) {
+  return Fn(() => {
+    const ray = sun.xy.sub(uv())
+    const radius = ray.mul(frustum).length()
+    const power = sun.z.mul(smoothstep(.03, .63, radius).oneMinus())
+    const sum = float(0).toVar()
+    If(power.greaterThan(.002), () => {
+      const dimensions = vec2(textureSize(depth, 0))
+      const jitter = interleavedGradientNoise(screenCoordinate)
+      Loop(24, ({ i }) => {
+        const f = float(i).add(jitter).div(24)
+        const coord = uv().add(ray.mul(f))
+        const z = depth.load(ivec2(coord.mul(dimensions))).r
+        sum.addAssign(smoothstep(.99997, 1, z).mul(f.oneMinus()))
+      })
+    })
+    return vec4(vec3(1, .74, .44).mul(sum).mul(power).mul(.015), 1)
+  })()
+}
+
 function grade(color) {
   // Cool ink in deep shadows and a soft shoulder on gold and energy effects.
   const r = uv().mul(2).sub(1)
@@ -190,13 +212,13 @@ export class Pipeline {
     }
     const target = (node, scale, name, type = HalfFloatType) => {
       const image = keep(rtt(node, null, null, { resolutionScale: scale, depthBuffer: false, type }))
-      image.name = name.replaceAll(' ', '')
+      image.name = name
       return image
     }
 
-    // WebGPU cannot resolve MSAA depth to a sampleable depth texture.
-    const multisample = high && renderer.backend.isWebGLBackend
-    const world = keep(pass(scene, camera, { samples: multisample ? 4 : 0 }))
+    // Keep scene depth sampleable on both backends, then antialias the
+    // composite. This also avoids two full-size multisample colour buffers.
+    const world = keep(pass(scene, camera, { samples: 0 }))
     const color = world.getTextureNode()
     const depth = world.getTextureNode('depth')
     const data = this.data = {
@@ -207,6 +229,7 @@ export class Pipeline {
       frustum: uniform(new Vector2()),
       up: uniform(new Vector3()),
       height: uniform(0),
+      sun: uniform(new Vector3()),
     }
 
     let surface = color.rgb
@@ -215,9 +238,10 @@ export class Pipeline {
       const scale = high ? .5 : 1 / 3
       const center = uv().div(data.pixel).add(.01).floor().add(.5).mul(data.pixel)
       const normal = getDepthNormal(center, depth, data.inverse, false, d => d)
-      const normals = target(vec4(normal, 1), scale, 'Surface normals')
-      const indirect = target(indirectLight(color, depth, normals, data, high), scale, 'Reflected light')
+      const normals = target(vec4(normal, 1), scale, 'SurfaceNormals')
+      const indirect = target(indirectLight(color, depth, normals, data, high), scale, 'ReflectedLight')
       let visibility = float(1)
+      let atmosphere = vec3(0)
       if (high) {
         const ao = keep(gtvbao(depth, normals, camera))
         const denoise = keep(gtvbaoDenoise(ao.getTextureNode(), depth, normals, camera, { linearDepthSource: ao }))
@@ -227,25 +251,29 @@ export class Pipeline {
         this.ao = ao
         const coverage = ao.createDepthAwareAoFromBuffers(denoise.getTextureNode(), depth, normals, uv())
         visibility = mix(.33, 1, coverage)
+        atmosphere = target(shafts(depth, data.sun, data.frustum), .25, 'SunShafts').rgb
       }
       const bright = target(glow(color, true), .25, 'Highlights')
-      const halo = target(glow(bright), .125, 'Near bloom')
-      const haze = target(glow(halo), .0625, 'Wide bloom')
+      const halo = target(glow(bright), .125, 'NearBloom')
+      const haze = target(glow(halo), .0625, 'WideBloom')
       surface = Fn(() => {
         const light = interpolate(indirect, depth, data.planes).toVar()
         const shaded = color.rgb.mul(light.a.oneMinus()).add(light.rgb).mul(visibility)
-        return grade(shaded.add(halo.rgb.mul(.16)).add(haze.rgb.mul(.18)))
+        return grade(shaded.add(halo.rgb.mul(.16)).add(haze.rgb.mul(.18)).add(atmosphere))
       })()
     }
 
     if (handsScene && handsCamera) {
-      const front = keep(pass(handsScene, handsCamera, { samples: high ? 4 : 0 }))
+      const front = keep(pass(handsScene, handsCamera, { samples: 0 }))
       const hands = front.getTextureNode()
-      surface = surface.mul(hands.a.oneMinus()).add(hands.rgb)
+      // Use the opaque geometry's depth for coverage. The additive flash
+      // writes light without depth and must never occlude the scene behind it.
+      const uncovered = front.getTextureNode('depth').r.greaterThanEqual(1)
+      surface = uncovered.select(surface, vec3(0)).add(hands.rgb)
     }
     const pipeline = this.pipeline = keep(new RenderPipeline(renderer))
     const output = vec4(surface, 1)
-    if (high && !multisample) {
+    if (high) {
       pipeline.outputColorTransform = false
       const display = target(renderOutput(output, renderer.toneMapping, renderer.outputColorSpace), 1, 'Display', UnsignedByteType)
       pipeline.outputNode = fxaa(display)
@@ -269,7 +297,19 @@ export class Pipeline {
     data.planes.value.set(1 / camera.near, 1 / camera.far)
     data.height.value = camera.matrixWorld.elements[13]
     data.up.value.setFromMatrixColumn(camera.matrixWorldInverse, 1)
+    const sun = data.sun.value.set(0, 0, 0)
+    const sky = quality === 'high' && scene.children.find(child => child.userData.sunPosition)
+    if (sky) {
+      sun.copy(sky.userData.sunPosition).applyMatrix4(camera.matrixWorldInverse)
+      if (sun.z < -1) {
+        sun.applyMatrix4(camera.projectionMatrix)
+        const fade = (1 - Math.max(Math.abs(sun.x), Math.abs(sun.y))) * 6
+        sun.set(.5 + .5 * sun.x, .5 - .5 * sun.y, Math.min(1, Math.max(0, fade)))
+      } else sun.z = 0
+    }
     renderer.getDrawingBufferSize(data.pixel.value)
+    // Prime the AO resolution before the denoiser reads it on the very
+    // first frame. The denoiser's texture dependency then schedules the AO.
     this.ao?.setSize(data.pixel.value.x, data.pixel.value.y)
     data.pixel.value.set(1 / data.pixel.value.x, 1 / data.pixel.value.y)
 
