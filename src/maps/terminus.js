@@ -1,8 +1,8 @@
 import * as T from 'three/webgpu'
-import { Masonry, brush, haze, paint, panorama, paper, patina, randomGenerator, stroke, wash } from './kit.js'
+import { Masonry, brush, paint, paper, patina, randomGenerator, stroke, wash } from './kit.js'
 
 // From the concourse, both outer stairs climb to the galleries. The
-// transverse footbridge crosses a second, lower route to the departure gate.
+// transverse footbridge crosses a second, lower route to the subway transfer.
 const level = 3.6
 export const map = {
   bounds: [16, 19],
@@ -52,81 +52,55 @@ export const map = {
   ],
 }
 
-const { sin, cos, PI } = Math
-const sides = [-1, 1]
-const marble = '#a3b8c4', lead = '#536e82', steel = '#819cae', bright = '#d2e1e5'
-const windowTint = '#5c8395', brass = '#f3d390', ivory = '#fff5cd'
-const palette = {
-  sky: ['#738699','#8ba3b7','#d8e7e9','#fffaec','#c4d1db'],
-  cloud: '#fffff4', shade: '#909baa', mist: '#e3eced',
-  trim: '#ffedc6', shadow: '#3f566b', stone: '#899fae', ridge: '#dfe6e6', city: '#87a0b0',
-}
+const { PI, sin, cos } = Math
+const sides = [-1,1]
+const concrete = '#a3afb5', steel = '#7b909a', iron = '#4c616e', dark = '#344754'
+const lit = '#f4ffff', silver = '#c0d0d1', caution = '#e4bd58', line = '#517c83'
+const mist = '#dde6e7'
 
-function pavement(parent, rand) {
-  const ctx = paper(2048)
-  ctx.scale(64, 2048 / 38)
-  ctx.translate(16, 19)
-  ctx.fillStyle = '#869cac'
-  ctx.fillRect(-16, -19, 32, 38)
-  for (let i = -16; i < 16; i += 2) {
-    for (let z = -19; z < 19; z += 2) {
-      ctx.fillStyle = ['#b9cbd3','#afc5ce','#bacdd3','#b6c8d0'][Math.floor(rand()*4)]
-      ctx.fillRect(i+.015,z+.015,1.97,1.97)
-      stroke(ctx,'#e7eeefa0',.018,i+.03,z+1.96,i+.03,z+.03,i+1.96,z+.03)
-    }
+// Damp brushed concrete below the crosswalks, with poured slab seams,
+// yellow tactile edging and a noisy linear reflection under the strip lights.
+function ground(parent,rand) {
+  const ctx=paper(2048)
+  ctx.scale(64,2048/38)
+  ctx.translate(16,19)
+  ctx.fillStyle='#899aa1'
+  ctx.fillRect(-16,-19,32,38)
+  for(let i=-16;i<16;i+=2) for(let j=-19;j<19;j+=2) {
+    ctx.fillStyle=['#b2c0c5','#a9b8bf','#acbfc3','#b3c1c5'][Math.floor(rand()*4)]
+    ctx.fillRect(i+.014,j+.014,1.972,1.972)
+    stroke(ctx,'#dee8e880',.016,i+.03,j+1.97,i+.03,j+.03,i+1.97,j+.03)
   }
-  for (let i = 0; i < 2600; i++) {
-    const w = .08 + rand()**2 * 1.4
-    brush(ctx,rand()*32-16,rand()*38-19,w,.029+rand()*.13,-.41,
-      i%2 ? '#4267960a' : '#fffbdb14',rand)
-  }
-  // Twin plated guide strips branch to the two upper platforms.
-  for (const side of sides) {
+  for(const s of sides) {
     ctx.save()
-    ctx.scale(side,1)
-    for (const [ink, width] of [['#879eac',.36],['#d4d6c7',.29],['#8b9fa9',.058]]) {
-      stroke(ctx,ink,width,1.82,-19,1.82,9.63,5,12.81,5,19)
-      stroke(ctx,ink,width,12.5,-19,12.5,13.72,10.79,15.43,5,15.43)
+    ctx.scale(s,1)
+    for(const x of [3.5,11.9]) {
+      ctx.fillStyle=wash(ctx,['#d9fafa00','#f5ffff71','#d9fafa00'],x-2,0,x+2,0)
+      ctx.fillRect(x-2,-19,4,38)
     }
-    for (let j = 0; j < 3; j++) {
-      const z = 14.2-j*.4
-      stroke(ctx,'#f5edd7',.12,12.03,z,12.5,z-.22,12.97,z)
-    }
-    for (let j = 0; j < 76; j++) {
-      ctx.fillStyle = '#faf4de'
-      ctx.fillRect(15.45,j*.5-19,.26,.34)
+    ctx.fillStyle='#d9b966'
+    ctx.fillRect(15.42,-19,.53,38)
+    ctx.fillStyle='#665b4b58'
+    for(let i=0;i<4;i++) for(let j=0;j<380;j++)ctx.fillRect(15.48+i*.12,j*.1-19,.045,.042)
+    for(let z=-16;z<=16;z+=8) {
+      ctx.fillStyle='#465768'
+      ctx.fillRect(8.1,z-.61,.42,1.22)
+      ctx.fillStyle='#85969f'
+      for(let i=0;i<16;i++)ctx.fillRect(8.13,z-.59+i*.074,.36,.041)
     }
     ctx.restore()
   }
-  // A compass rose on the concourse.
-  ctx.save()
-  ctx.translate(0, 6.95)
-  for (const r of [1.39,1.54,1.64]) {
-    ctx.lineWidth = r === 1.54 ? .08 : .026
-    ctx.strokeStyle = '#7095a6'
-    ctx.beginPath()
-    ctx.arc(0,0,r,0,2*PI)
-    ctx.stroke()
+  for(let i=0;i<2900;i++){
+    brush(ctx,rand()*32-16,rand()*38-19,.09+rand()**2*1.62,.014+rand()*.159,-.31,
+      i%2 ? '#2d446314' : '#ffffff1c',rand)
   }
-  for (let i = 0; i < 8; i++) {
-    ctx.rotate(PI/4)
-    const h = i%2 ? 1.39 : .88
-    for (const s of sides) {
-      ctx.fillStyle = s === 1 ? '#efe8cf' : '#839eae'
-      ctx.beginPath()
-      ctx.moveTo(0,0)
-      ctx.lineTo(s*.22,.29)
-      ctx.lineTo(0,h)
-      ctx.fill()
-    }
+  for(let i=0;i<19000;i++) {
+    ctx.fillStyle=i%4?'#31465642':'#faffffa6'
+    ctx.fillRect(rand()*32-16,rand()*38-19,.011+rand()**6*.043,.014+rand()**8*.016)
   }
-  ctx.restore()
-  // Roof lattice and mezzanine shadows painted into the albedo.
-  ctx.fillStyle = wash(ctx,['#33497065','#ffffff08','#ffffff1c','#43557443'],-16,0,16,0)
-  ctx.fillRect(-16,-19,32,38)
-  for (let i = -5; i <= 5; i++) {
-    stroke(ctx,'#32497614',.26,-16,i*5-7,16,i*5+7)
-    stroke(ctx,'#3249760c',.65,-16,i*5-6.36,16,i*5+7.64)
+  for (let i=-4;i<=4;i++) {
+    stroke(ctx,'#22324515',1.34,-16,i*6-2.8,16,i*6+1.33)
+    stroke(ctx,'#22324510',.2,-16,i*6-1.97,16,i*6+2.16)
   }
   for (const [x,z,w,d,h,y] of map.boxes) {
     if (y === level) continue
@@ -160,23 +134,19 @@ function pavement(parent, rand) {
 }
 
 function slab(b,w,d) {
-  b.box(0,3.31,0,w,.32,d,lead)
-  b.box(0,3.48,0,w,.11,d,bright)
-  b.box(0,3.561,0,w,.062,d,steel)
-  b.box(0,3.27,0,w+.025,.048,d+.025,brass)
-  const rows = Math.round(d/2)
-  // Long strips of recessed lighting guide players through the underpass.
+  b.box(0,3.3,0,w,.3,d,steel)
+  b.box(0,3.504,0,w,.11,d,concrete)
+  b.box(0,3.575,0,w,.04,d,iron)
   for (const s of sides) {
-    b.box(0,3.133,s*(d/2-.135),w,.034,.075,ivory)
-    const x=s*(w/2-.66)
-    b.box(x,3.108,0,.33,.083,d,steel)
-    b.box(x,3.066,0,.097,.054,d,brass)
-    for(let j=0;j<rows;j++) {
-      b.box(x,3.042,d*((j+.5)/rows-.5),.183,.076,.07,lead)
+    const x=s*(w/2-.81)
+    b.box(x,3.102,0,.366,.096,d,dark)
+    b.box(x,3.049,0,.152,.044,d-.32,lit)
+    for(let i=-1;i<=1;i++) b.box(x+s*(.39+.062*i),3.09,0,.044,.091,d,iron)
+    for(let i=0;i<Math.round(d/2);i++) {
+      b.box(x,3.038,d*((i+.5)/Math.round(d/2)-.5),.217,.068,.055,dark)
     }
   }
 }
-
 // Share one continuous tile atlas between the galleries and the bridge.
 // Mip-filtered inlays remain legible at oblique angles without thin polygons.
 function gallery(parent,rand) {
@@ -186,7 +156,7 @@ function gallery(parent,rand) {
   ctx.fillStyle='#8fa6b5'
   ctx.fillRect(-16,-19,32,38)
   for(let i=-16;i<16;i+=2) for(let j=-19;j<19;j+=2) {
-    ctx.fillStyle=rand()>.5 ? '#c4d4de' : '#c9d8e0'
+    ctx.fillStyle=rand()>.5 ? '#acbbbf' : '#b4c1c4'
     ctx.fillRect(i+.017,j+.017,1.966,1.966)
     stroke(ctx,'#e6e9ec',.031,i+.042,j+1.926,i+.042,j+.042,i+1.946,j+.042)
   }
@@ -195,8 +165,8 @@ function gallery(parent,rand) {
       i%2 ? '#4760870f' : '#fff7e622',rand)
   }
   for(let i=-5; i<=4; i++) {
-    stroke(ctx,'#4a62821b',.49,-16,6.4*i-5.5,16,6.4*i+5.5)
-    stroke(ctx,'#4a628224',.15,-16,6.4*i-6.2,16,6.4*i+4.8)
+    stroke(ctx,'#31445530',.49,-16,6.4*i-5.5,16,6.4*i+5.5)
+    stroke(ctx,'#3144552e',.15,-16,6.4*i-6.2,16,6.4*i+4.8)
   }
   const positions=[],uvs=[],indices=[]
   for (const [x,z,w,d,,base] of map.boxes) {
@@ -217,7 +187,7 @@ function gallery(parent,rand) {
     ctx.strokeStyle='#869dac'
     ctx.lineWidth=.188
     ctx.strokeRect(l+.141,t+.141,w-.282,d-.282)
-    ctx.strokeStyle='#f8ebc9'
+    ctx.strokeStyle='#dadfe0'
     ctx.lineWidth=.097
     ctx.strokeRect(l+.141,t+.141,w-.282,d-.282)
   }
@@ -230,417 +200,489 @@ function gallery(parent,rand) {
   })))
 }
 
-function pillar(b,w,d,h) {
-  b.box(0,.135,0,w,.27,d,lead,.075,.94)
-  b.box(0,.329,0,w*.94,.118,d*.94,marble,.07)
-  b.box(0,h*.5,0,w*.88,h-.36,d*.88,steel,.135)
-  b.box(0,h-.18,0,w,.36,d,marble,.085)
-  b.box(0,h-.37,0,w*.94,.08,d*.94,brass,.07)
-  for (const s of sides) {
-    b.panel(0,h*.5,s*(d*.44+.005),w*.55,h-.91,lead)
-    b.panel(0,h*.5,s*(d*.44+.012),w*.47,h-.91,steel)
-    for (const a of sides) {
-      b.box(s*(w*.44-.095),h*.5,a*(d*.44-.095),.055,h-.55,.055,bright)
-      b.panel(s*w*.22,h*.5,a*(d*.44+.017),.022,h-.91,bright)
+// Pack tiled faces onto one atlas so every column, poster, tiled tunnel
+// and hand-tagged wall can share a single draw call.
+class Panels {
+  pos=[]
+  uv=[]
+  index=[]
+  quad(x,y,z,w,h,yaw,tile) {
+    const a=this.pos.length/3
+    for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]) {
+      const offset=(u-.5)*w
+      this.pos.push(x+cos(yaw)*offset,y+(v-.5)*h,z-sin(yaw)*offset)
+      this.uv.push((tile%4+.002+.996*u)/4,1-(Math.floor(tile/4)+.998-.996*v)/4)
     }
+    this.index.push(a,a+1,a+2,a,a+2,a+3)
+  }
+  mesh(group,texture) {
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.Float32BufferAttribute(this.pos,3))
+    geo.setAttribute('uv',new T.Float32BufferAttribute(this.uv,2))
+    geo.setIndex(this.index)
+    const mesh = new T.Mesh(geo,new T.MeshBasicMaterial({map:texture}))
+    group.add(mesh)
+    return mesh
+  }
+}
+
+function text(ctx,label,size,x,y,tone='#fff',align='center') {
+  ctx.fillStyle=tone
+  ctx.textAlign=align
+  ctx.textBaseline='middle'
+  ctx.font='bold '+size+'px Arial, sans-serif'
+  ctx.fillText(label,x,y)
+}
+
+function graffiti(ctx,rand,x,y,width) {
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.transform(width/450,-.055,-.065,width/450,0,0)
+  ctx.lineJoin='round'
+  ctx.lineCap='round'
+  // Overlapping hand-lettered tag, with overspray and wet paint drips.
+  const shapes=[
+    'M107 -59 Q15 -87 2 19 Q-2 92 87 47 L99 10 Q20 51 48 -8 Q60 -36 95 -16 Z',
+    'M61 81 L137 -66 L177 -74 L180 48 L143 68 L143 31 L115 40 L101 80 Z M135 6 L145 3 L145 -15 Z',
+    'M158 63 L197 -42 L225 -58 L242 -3 L269 -87 L295 -68 L261 41 L228 60 L213 6 L201 48 Z',
+    'M244 67 L318 -50 L354 -72 L346 59 L315 71 L316 28 L296 38 L281 58 Z M312 11 L326 3 L328 -14 Z',
+    'M340 51 L382 -68 L421 -77 L384 15 L446 -7 L420 38 Z'
+  ].map(path=>new Path2D(path))
+  ctx.fillStyle='#314f5c40'
+  for(let i=0;i<150;i++){
+    ctx.beginPath()
+    ctx.arc(rand()*434,rand()*144-69,rand()**3*17,0,2*PI)
+    ctx.fill()
+  }
+  for(const [ink,size] of [['#ced6d2',28],['#213645',18],['#243648',8]]) {
+    ctx.strokeStyle=ink
+    ctx.lineWidth=size
+    for(const shape of shapes) {
+      ctx.stroke(shape)
+      if(size===8) {
+        ctx.fillStyle=wash(ctx,['#e4dfbe','#8eafaf','#6b7c8f'],0,-64,0,59)
+        ctx.fill(shape,'evenodd')
+      }
+    }
+  }
+  stroke(ctx,'#334355',10,436,41,18,101,141,98)
+  stroke(ctx,'#e3ddd1',3,436,41,24,100,141,98)
+  for(let i=0;i<42;i++) {
+    ctx.fillStyle='#2938459d'
+    ctx.fillRect(rand()*415,rand()*48+16,1+rand()*4,rand()**6*64+2)
+  }
+  ctx.restore()
+}
+
+function atlas(rand) {
+  const ctx=paper(2048)
+  for (let i=0;i<16;i++) {
+    ctx.save()
+    ctx.translate(512*(i%4),512*Math.floor(i/4))
+    ctx.beginPath()
+    ctx.rect(0,0,512,512)
+    ctx.clip()
+    if (i<8) {
+      ctx.fillStyle='#798b90'
+      ctx.fillRect(0,0,512,512)
+      const rows=i<4?18:31, cols=i<4?5:13
+      const w=512/cols,h=512/rows
+      for(let j=0;j<rows;j++)for(let k=-1;k<cols;k++) {
+        const x=w*(k+(j%2)/2)
+        const y=j*h
+        ctx.fillStyle=rand()>.5?'#d4dad8':'#c6cece'
+        if(j===3 || j===4||j===rows-2)ctx.fillStyle=line
+        if(j===5 || j===rows-1)ctx.fillStyle='#3e5568'
+        ctx.fillRect(x+1,y+1,w-1.9,h-1.8)
+        ctx.fillStyle='#fcffff52'
+        ctx.fillRect(x+2,y+2,w-4,1.3)
+      }
+      ctx.fillStyle=wash(ctx,['#45576869','#e7fafa00','#3b4b584b','#202932ad'])
+      ctx.fillRect(0,0,512,512)
+      ctx.fillStyle=wash(ctx,['#28415440','#ffffff02','#ffffff00','#26324936'],0,0,512,0)
+      ctx.fillRect(0,0,512,512)
+      if(i===0||i===1||i===5) {
+        ctx.fillStyle='#243541'
+        ctx.fillRect(22,99,468,83)
+        ctx.fillStyle='#edf3f1'
+        ctx.fillRect(22,104,468,3)
+        text(ctx,'Canal St',62,256,145)
+      }
+      if(i===0 || i===3 || i===4 || i===6) graffiti(ctx,rand,36,354,425)
+      if(i===1||i===2||i===7) {
+        const art=i===2
+        ctx.fillStyle=dark
+        ctx.fillRect(122,194,277,201)
+        ctx.fillStyle=art?'#5e8894':'#dce2e0'
+        ctx.fillRect(129,201,263,187)
+        if (art) {
+          text(ctx,'NIGHT',62,257,253)
+          text(ctx,'SHIFT',62,257,310)
+          text(ctx,'MIDNIGHT JAZZ',18,257,365)
+        } else {
+          text(ctx,'Subway Map',21,228,217,dark)
+          stroke(ctx,'#93b5bc',18,218,382,257,373,327,283,322,236)
+          const routes=[
+            ['#497f77',181,373,181,331,252,260,252,235],
+            ['#6082a4',143,341,190,341,281,250,373,250],
+            ['#926953',199,369,199,343,306,236],
+            ['#97516b',268,383,299,352,333,352,358,322,358,268],
+            ['#474e78',147,253,185,291,223,291,277,345,372,345],
+            ['#be9258',214,236,214,278,279,343,279,378]
+          ]
+          for(const [color,...path] of routes) {
+            stroke(ctx,color,5,...path)
+            for(let j=0;j<path.length;j+=2) {
+              ctx.fillStyle=dark
+              ctx.fillRect(path[j]-4,path[j+1]-4,8,8)
+              ctx.fillStyle=lit
+              ctx.fillRect(path[j]-2,path[j+1]-2,4,4)
+            }
+          }
+        }
+      }
+    } else {
+      // Stainless-steel side panels, corrugated sills and door pairs.
+      ctx.fillStyle=wash(ctx,['#74868d','#e1ebeb','#adbdc5','#8598a4','#c6d1d6','#61727f'])
+      ctx.fillRect(0,0,512,512)
+      for(let j=0;j<6;j++) {
+        ctx.fillStyle='#4d627492'
+        ctx.fillRect(0,392+j*16,512,5)
+        ctx.fillStyle='#e0eced'
+        ctx.fillRect(0,397+j*16,512,3)
+      }
+      ctx.fillStyle='#415767'
+      if(i===8||i===9||i===10||i===14) {
+        ctx.fillRect(19,111,474,204)
+        ctx.fillStyle=wash(ctx,['#b4ced2','#78939b','#526270'],0,120,0,310)
+        ctx.fillRect(30,121,451,179)
+        ctx.fillStyle='#e1ece8'
+        ctx.fillRect(44,132,424,11)
+        ctx.fillStyle='#495a66'
+        ctx.fillRect(240,110,10,196)
+        ctx.fillRect(31,179,449,8)
+        if(i===10)graffiti(ctx,rand,48,415,405)
+        if(i===9)text(ctx,'6038',37,115,367,'#334456')
+        if(i===14){
+          ctx.fillStyle='#1d2935'
+          ctx.fillRect(64,27,384,67)
+          text(ctx,'N   ASTORIA',48,249,64,'#f6d38d')
+        }
+      } else if(i===11||i===12) {
+        ctx.fillRect(0,45,512,467)
+        for(const s of [0,1]){
+          ctx.fillStyle='#a0b3bf'
+          ctx.fillRect(8+255*s,54,241,451)
+          ctx.fillStyle='#34495a'
+          ctx.beginPath()
+          ctx.roundRect(42+255*s,99,172,225,24)
+          ctx.fill()
+          ctx.fillStyle='#718996'
+          ctx.fillRect(53+255*s,127,149,167)
+          ctx.fillStyle='#bdcbce'
+          ctx.fillRect(54+255*s,127,146,13)
+        }
+      } else {
+        ctx.fillStyle='#34424d'
+        ctx.fillRect(0,0,512,512)
+        ctx.fillStyle='#718b94'
+        for (let j=0;j<3;j++) ctx.fillRect(21+161*j,118,144,195)
+        ctx.fillStyle='#f2cc62'
+        ctx.beginPath()
+        ctx.arc(256,65,48,0,2*PI)
+        ctx.fill()
+        text(ctx,'N',72,256,70,'#293643')
+        text(ctx,'BROADWAY',24,256,353)
+        for(const x of [58,454]){
+          ctx.fillStyle='#ffffee'
+          ctx.beginPath()
+          ctx.arc(x,407,26,0,2*PI)
+          ctx.fill()
+        }
+      }
+    }
+    for(let j=0;j<160;j++) {
+      brush(ctx,rand()*502,rand()*510,8+rand()*108,1+rand()**2*19,-.37,
+        j%2 ? '#354b6113':'#f6ffff1b',rand)
+    }
+    for(let j=0;j<70;j++) {
+      ctx.fillStyle='#1e303e28'
+      ctx.fillRect(rand()*512,rand()*512,rand()*3,rand()**3*107)
+    }
+    ctx.restore()
+  }
+  return paint(ctx)
+}
+
+// Broad tiled columns and worn steel kick plates. Keep the signs at eye
+// height when descending the two flights into the lower bay.
+function pillar(b,panels,x,z,w,d,h,y) {
+  b.box(0,.076,0,w,.152,d,iron,.026)
+  b.box(0,h-.085,0,w,.17,d,steel,.017)
+  for (const s of sides) {
+    panels.quad(x,y+h/2,z+s*(d/2-.015),w-.034,h-.26,s>0?0:PI,s>0?(x<0?0:1):2)
+    panels.quad(x+s*(w/2-.015),y+h/2,z,d-.034,h-.26,s*PI/2,s>0?(z>5?2:3):(z>5?3:1))
+    for(const k of sides) b.box(s*(w/2-.029),h/2,k*(d/2-.029),.058,h-.2,.058,iron)
   }
 }
 
 function bench(b,w,d,h) {
-  b.box(0,.19,0,w*.9,.38,d*.82,lead,.035)
-  b.box(0,.409,0,w,.134,d,marble,.05)
-  b.box(0,(h+.43)/2,-d*.35,w,h-.43,d*.24,steel,.06)
-  b.box(0,h-.046,-d*.35,w,.097,d*.24,bright,.036)
-  for(let i=0;i<4;i++) b.box(0,.48,.5*d-i*d*.17-.11,w-.2,.058,d*.145,steel)
-  for (const s of sides) b.box((w/2-.088)*s,.592,0,.132,.241,d*.86,lead,.047)
+  b.box(0,.22,0,w-.19,.42,d*.78,iron,.07)
+  for(let i=0; i<5; i++) b.box(0,.434,d*(.41-i*.16),w,.072,d*.145,steel,.014)
+  for(let i=0; i<4; i++) b.box(0,h-.062-i*.13,-d*.409-i*.009,w,.117,.15,steel,.03)
+  for (const s of [-1,0,1]) {
+    b.box(s*(w/2-.071),.568,0,.068,.261,d*.84,iron,.024)
+    b.box(s*(w/2-.071),.687,0,.104,.052,d*.84,concrete,.024)
+  }
 }
 
-function concourse(b) {
+function structure(b,panels) {
   for (const [x,z,w,d,h,y=0] of map.boxes) {
     b.at(x,y===3.15?0:y,z,0,() => {
-      if (y === 3.15) slab(b,w,d)
-      else if (h > 2) pillar(b,w,d,h)
-      else if (w>d) bench(b,w,d,h)
+      if(y===3.15) slab(b,w,d)
+      else if(h>2) pillar(b,panels,x,z,w,d,h,y)
+      else if(w>d) bench(b,w,d,h)
       else b.at(0,0,0,-Math.sign(x)*PI/2,()=>bench(b,d,w,h))
     })
   }
-  for (const [x,z,w,d,h] of map.stairs) {
-    const n = 18
-    for (let i=0; i<n; i++) {
-      const top = h*(i+1)/n
-      const front = z+d/2-d*i/n
-      b.box(x,top*.5,front-d/(2*n),w,top,d/n,steel)
-      b.box(x,top-.026,front-d/(2*n),w,.052,d/n+.008,marble)
-      b.box(x,top-.016,front+.008,w,.035,.025,bright)
+  for(const [x,z,w,d,h] of map.stairs) {
+    for(let i=0;i<18;i++) {
+      const y=h*(i+1)/18
+      const front=z+d/2-d*i/18
+      b.box(x,y/2,front-d/36,w,y,d/18,steel)
+      b.box(x,y-.025,front-d/36,w,.05,d/18+.007,iron)
+      const accent=i===0||i===17?caution:silver
+      b.box(x,y-.015,front-.018,w,.037,.056,accent)
       for (const s of sides) {
-        b.box(x+s*(w/2-.079),top+.025,front-d/(2*n),.154,.071,d/n,lead)
-        b.box(x+s*(w/2-.24),top+.002,front-.044,.122,.006,.06,brass)
+        b.box(x+s*(w/2-.056),y+.032,front-d/36,.11,.09,d/18,dark)
+        if(i%5===1) b.box(x+s*(w/2-.056),y+.409,front-d/36,.041,1,.041,iron)
       }
     }
-  }
-  b.wash(palette,'court')
-}
-
-function sign(parent,text,x,y,z,width,height,angle=0) {
-  const w = Math.round(192*width/height), h = 192
-  const ctx = paper(w,h)
-  ctx.fillStyle = wash(ctx,['#829da9','#526c80'])
-  ctx.fillRect(0,0,w,h)
-  ctx.strokeStyle = '#e8d9c2'
-  ctx.lineWidth=2.5
-  ctx.strokeRect(7,7,w-14,h-14)
-  ctx.font = 'bold 112px sans-serif'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillStyle = '#fff6d9'
-  const step = Math.min(119,(w-36)/text.length)
-  for (let i=0;i<text.length;i++) ctx.fillText(text[i],w/2+step*(i-(text.length-1)*.5),h*.524,step*.925)
-  const label = new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map:paint(ctx)}))
-  label.position.set(x,y,z)
-  label.rotation.y=angle
-  parent.add(label)
-}
-
-// The iron vault consists of elliptical Warren trusses. The narrower chord
-// carries a pearl trim that catches the soft light from the glass roof.
-function truss(b,z) {
-  const n=28
-  const rib = (i,rise,span) => [span*cos(PI*i/n),6.54+rise*sin(PI*i/n)]
-  for (let i=0; i<n; i++) {
-    const lo=rib(i,10.4,16.35), next=rib(i+1,10.4,16.35)
-    const hi=rib(i,11.7,17.46), end=rib(i+1,11.7,17.46)
-    b.bar(...lo,...next,z,.28,.51,steel)
-    b.bar(...hi,...end,z,.25,.51,lead)
-    b.bar(...lo,...next,z+.023,.052,0,bright)
-    b.bar(...(i%2?lo:hi),...(i%2?end:next),z-.16,.097,.12,steel)
-    if (i%2===0) b.bar(...lo,...hi,z-.22,.081,.09,steel)
-  }
-  for (const s of sides) {
-    b.box(16.55*s,3.25,z-.28,.98,6.77,1.32,steel,.12)
-    b.box(16.55*s,6.39,z-.28,1.12,.42,1.51,lead,.095)
-    b.box(16.55*s,6.69,z-.28,1.23,.22,1.68,marble)
-    b.box(16.55*s,6.55,z-.28,1.21,.09,1.55,brass)
-    for(let j=0;j<3;j++) b.box(16.043*s,3.2,z-.28+(j-1)*.3,.055,6.28,.14,bright)
-    b.box(16.55*s,.38,z-.28,1.18,.76,1.55,lead,.108)
+    for(const s of sides) b.at(x+s*(w/2-.056),0,z,PI/2,()=>{
+      b.bar(-d/2-.18,.717,d/2+.18,h+.892,.031,.063,.061,concrete)
+    })
   }
 }
 
-function vault(parent, b, glows) {
-  // Roof panes in a single transparent batch, punctuated by open skylights.
-  const glass = new Masonry()
-  const n=32
-  const arc = (i,z) => [17.56*cos(PI*i/n),6.45+11.93*sin(PI*i/n),z]
-  for (let i=0;i<=n;i++) {
-    const [x,y] = arc(i,0)
-    b.box(x,y,0,.13,.12,46,i%4 ? steel : lead)
-    if (i===n || (i>=13&&i<19)) continue
-    for(let j=0;j<7;j++) {
-      const z = -22.4+j*6.4
-      glass.face([arc(i,z),arc(i+1,z),arc(i+1,z+6.4),arc(i,z+6.4)],(i+j)%3 ? '#a5c7ce' : '#d9f1f2',1,.45)
-    }
-  }
-  const panes = glass.mesh(parent)
-  panes.material.transparent = true
-  panes.material.depthWrite = false
-  panes.material.opacity = .31
-  for (let i=-3;i<=3;i++) truss(b,i*6.4+.26)
-  for (const s of sides) {
-    // Hanging strip lights under the longitudinal girders.
-    b.box(10.12*s,11.26,0,.52,.45,43,lead)
-    b.box(10.12*s,11.01,0,.31,.076,43,ivory)
-    b.box(16.91*s,6.22,0,1.25,.45,44,steel)
-    for (let i=-3; i<=3;i++) {
-      b.box(10.12*s,13.1,i*6.4,.117,3.87,.119,steel)
-      b.box(10.12*s,11.23,i*6.4,.745,.612,.84,marble)
-      b.box(10.12*s,10.88,i*6.4,.659,.172,.74,brass)
-      b.box(10.12*s,10.51,i*6.4,.273,.74,.31,bright)
-      b.box(10.12*s,10.14,i*6.4,.31,.13,.37,lead)
-      if (i%2 === 0) glows.push([10.12*s,10.42,i*6.4+.26])
-    }
-  }
-  b.wash(palette,'rail')
-}
-
-function crown(b,parent,glows) {
-  // Sunburst over the destination board. Its vanes are separate solids so
-  // the gaps cast shafts across the moving carriages.
-  const z = -19.35
-  b.box(0,8.25,z,34,.58,.56,lead)
-  b.box(0,8.63,z+.018,34,.12,.66,brass)
-  b.box(0,8.81,z,34,.17,.75,marble)
-  for(let i = 0; i<=24; i++) {
-    const a=PI*i/24
-    const dx=cos(a), dy=sin(a)
-    b.bar(2.8*dx,9+2.8*dy,15.85*dx,9+7.33*dy,z,.13,i%3 ? 0 : .18,i%3 ? steel : lead)
-    if (i%2===1) b.bar(5.4*dx,9+3.2*dy,15.85*dx,9+7.33*dy,z+.03,.055,0,brass)
-  }
-  for (const [r,width,tone] of [[3.6,.21,steel],[3.27,.075,brass],[2.96,.45,lead],[2.56,.069,brass],[2.4,2.4,ivory]]) {
-    b.ring(0,9.1,z+.25,r,width,tone,42,0,PI)
-  }
-  for (const s of sides) {
-    for(let i=0;i<4;i++) {
-      const h=9.64-i*.31
-      const end=14-i*1.31
-      b.face([[s*7.1,h,z+.56],[s*end,h,z+.56],[s*(end-.46),h-.17,z+.56],[s*7.1,h-.17,z+.56]],brass,1,.8)
-    }
-    b.box(14.8*s,6.41,z,1.26,13.05,1.14,marble,.14)
-    b.box(14.8*s,11.4,z,.076,3.1,1.45,brass)
-    for (const k of [5.8,10.2]) {
-      b.box(k*s,4.69,z,.52,9.52,.66,steel,.095)
-      b.box(k*s,7.71,z,.75,.43,.78,bright,.079)
-      b.box(k*s,7.93,z,.79,.24,.8,brass,.06)
-    }
-  }
-  b.box(0,9.32,z+.4,14.7,2.36,.56,steel,.17)
-  b.box(0,9.32,z+.598,14.45,2.1,.35,brass,.09)
-  sign(parent,'TERMINUS',0,9.32,z+.79,14.24,1.96)
-  glows.push([0,10.56,z+.85])
-  b.wash(palette,'court')
-}
-
-function timetable(parent,b) {
-  // Split-flap destination board faces back towards the upper concourse.
-  const ctx = paper(1440,512)
-  ctx.fillStyle = wash(ctx,['#8b9fab','#657f90'])
-  ctx.fillRect(0,0,1440,512)
-  ctx.fillStyle='#fff0cb'
-  ctx.font='bold 57px sans-serif'
-  ctx.fillText('D E P A R T U R E S',52,78)
-  ctx.font='36px sans-serif'
-  ctx.fillText('PLATFORM',1134,76)
-  const services=[
-    '16.03   CLOCKTOWER       01',
-    '16.12   GLASSHOUSE       04',
-    '16.35   OPERA HOUSE      05',
-    '16.57   SKYRAIL          02',
-    '17.21   FOUNDRY          03',
-  ]
-  ctx.textAlign='center'
-  ctx.font='bold 48px monospace'
-  services.forEach((row,i)=>{
-    const y=109+i*76
-    for (const [j,glyph] of [...row].entries()) {
-      const x = 47+j*50
-      ctx.fillStyle='#526c7f'
-      ctx.fillRect(x,y,47,69)
-      ctx.fillStyle=j<6 ? '#ffedc3' : '#f5faf9'
-      ctx.fillText(glyph,x+23,y+51)
-      ctx.fillStyle='#35465aa8'
-      ctx.fillRect(x,y+34,47,2)
-    }
-  })
-  const board = new T.Mesh(new T.PlaneGeometry(13.5,4.8),new T.MeshBasicMaterial({map:paint(ctx)}))
-  board.position.set(0,10.06,19.62)
-  board.rotation.y=PI
-  parent.add(board)
-  b.box(0,10.06,20.03,13.84,5.11,.68,steel,.11)
-  b.box(0,10.06,19.79,13.68,4.97,.26,brass,.12)
+function tracks(b,panels) {
   for(const s of sides) {
-    for (const x of [2.73,5.98]) {
-      b.box(s*x,14.71,19.97,.16,4.49,.162,steel)
-      b.box(s*x,12.82,19.97,.29,.55,.294,marble)
+    // Express and local tracks cross at separate heights.
+    b.box(0,3.178,-22.68*s,84,.49,6.4,iron)
+    b.box(0,2.99,-19.45*s,84,.11,.092,steel)
+    b.box(18.54*s,-1.12,0,5.08,.47,90,dark)
+    for(const k of sides) {
+      b.box((18.54+.78*k)*s,-.82,0,.116,.185,90,steel)
+      b.box(0,3.517,(22.68+.78*k)*s,84,.174,.132,steel)
     }
-    b.box(10.2*s,6.42,19.43,.52,12.96,.63,steel)
-    b.box(10.2*s,11.56,19.43,1.03,.58,1.02,marble)
-    b.bar(6.8*s,10,15.3*s,10,19.88,.47,.26,steel)
-    b.bar(6.8*s,10,13.4*s,12.01,19.88,.19,.14,marble)
-    b.bar(6.8*s,10,16.28*s,7.6,19.88,.19,.14,marble)
+    for(let i=-17;i<=17;i++) {
+      b.box(18.54*s,-.921,i*1.37,3.01,.18,.28,iron)
+      b.box(i*1.37,3.363,22.68*s,.28,.185,3.01,dark)
+    }
+    for(let i=-2;i<=2;i++) {
+      panels.quad(i*9.8,4.51,25.91*s,9.8,11.9,s>0?PI:0,4+(i+2)%4)
+      const end=Math.abs(i)===2
+      panels.quad(21.28*s,4.51,end?i*8.45:i*9.8,end?4.4:9.8,11.9,-s*PI/2,4+(i+3)%4)
+      b.box(i*9.8,1.19,-20.1*s,.49,3.09,.65,steel)
+      b.box(20.84*s,4.17,i*9.8,.52,10,.53,steel)
+    }
+    // Railings only at world boundaries, leaving the galleries open to jumps.
+    b.at(16.068*s,0,0,PI/2,()=>{
+      for(let i=0;i<2;i++) railing(b,i?7:0,i?level:0,i?24:38)
+    })
+    for(const h of [0,level]) b.at(0,h,19.09*s,0,()=>railing(b,0,0,32))
   }
-  b.wash(palette,'rail')
 }
 
-// Openwork parapets along the track edges and on the arrival side.
-function boundary(b) {
+function railing(b,x,y,w) {
+  b.box(x,y+.115,0,w,.23,.132,iron)
+  b.box(x,y+.518,0,w,.063,.061,steel)
+  b.box(x,y+1,0,w,.098,.152,concrete)
+  for(let i=0;i<=w;i+=2) b.box(x+i-w/2,y+.511,0,.084,.97,.088,iron)
+}
+
+function roof(b) {
+  // Reinforced cast concrete, I-beams, surface conduits and suspended lights.
+  b.box(0,10.32,0,55,.49,55,concrete)
+  for(let i=-5;i<=5;i++) {
+    const z=i*4.76
+    b.box(0,9.631,z,46,.94,.547,steel)
+    b.box(0,9.147,z,46,.094,.76,iron)
+    b.box(0,9.078,z,46,.037,.594,concrete)
+    for(const s of sides) {
+      b.box(s*16.36,4.6,z,.48,9.2,.47,steel)
+      b.box(s*16.36,4.6,z+s*.211,.551,9.2,.065,iron)
+      b.box(s*16.36,8.62,z,.667,.79,.752,iron)
+      b.bar(s*16.36,7.15,s*14.55,9.15,z+.206,.31,.362,steel)
+    }
+  }
   for(const side of sides) {
-    b.at(16.13*side,0,0,PI/2, () => {
-      for (const floor of [0,level]) {
-        const length = floor ? 24 : 38, mid = floor ? 7 : 0
-        b.box(mid,floor+.126,0,length,.25,.23,lead)
-        b.box(mid,floor+.97,0,length,.086,.17,steel)
-        b.box(mid,floor+1.05,0,length,.078,.175,brass)
-        b.box(mid,floor+.55,0,length,.069,.081,steel)
-        for(let i=0;i<=length;i+=2) {
-          b.box(mid-length/2+i,floor+.51,0,.122,1.033,.123,steel)
-        }
-      }
-    })
-  }
-  for(const [z,y] of [[-19.1,0],[-19.1,level],[19.1,0]]) {
-    b.box(0,y+.136,z,32,.27,.26,steel)
-    b.box(0,y+.54,z,32,.064,.088,steel)
-    b.box(0,y+1,z,32,.09,.183,lead)
-    b.box(0,y+1.059,z,32,.046,.186,brass)
-    for(let i=-16;i<=16;i+=2) b.box(i,y+.55,z,.13,.95,.11,steel)
-  }
-  // Lower platforms extend beyond the playable area into the train shed.
-  for (const s of sides) {
-    b.box(18.68*s,-1.37,0,5.44,.32,103,lead)
-    for(let j=-1;j<=1;j+=2) {
-      b.box(18.68*s+.83*j,-1.02,0,.112,.34,103,steel)
-      b.box(18.68*s+.83*j,-.826,0,.148,.06,103,bright)
+    for (const x of [1.5,7.57,14.9]) {
+      b.box(x*side,8.745,0,.31,.42,49,iron)
+      for(const s of sides) b.box(x*side,8.74+s*.193,0,.636,.096,49,steel)
+      for(let i=0;i<4;i++) b.box((x+.55+i*.147)*side,8.924,0,.086,.09,49,iron)
+      for(let i=-5;i<=5;i++) b.box(side*(x+.751),8.811,i*4.76,.956,.08,.102,steel)
     }
-    b.box(22.42*s,-.4,0,3.46,.83,95,steel)
-    b.box(22.42*s,.028,0,3.46,.055,95,bright)
+    for(const x of [3.35,11.85,18.44]) {
+      for(let i=-5;i<=5;i++){
+        const z=i*4.76+1.05
+        for(const a of sides) b.box(x*side,9.234,z+1.82*a,.059,1.82,.063,iron)
+        b.box(x*side,8.342,z,.584,.195,4.45,iron)
+        b.box(x*side,8.238,z,.467,.086,4.27,silver)
+        for(const a of sides) b.box(x*side+.113*a,8.178,z,.149,.085,4.2,lit)
+      }
+    }
   }
-  b.box(0,2.9,-22.37,120,.7,5.8,lead)
-  b.box(0,2.46,-22.37,120,.18,6.05,marble)
-  b.box(0,3.33,-22.37,120,.24,6,steel)
-  b.box(0,3.3,-19.32,120,.068,.045,brass)
-  b.box(0,2.9,22.77,111,.96,5.58,steel)
-  b.box(0,3.2,19.92,111,.082,.13,brass)
-  b.box(0,2.54,19.88,111,.22,.22,lead)
-  for(const s of sides) for(let j=0;j<7;j++) {
-    b.box(s*(j*8+4),-2,-22.13,1.1,10,1.56,steel)
-    b.box(s*(j*8+4),-2,22.88,1.1,10,1.56,steel)
-  }
-  b.wash(palette,'rail')
 }
 
-// Cross sections of the streamliner. The panoramic windscreen sweeps down
-// toward the prow, with three bands of enamel continuing down all six cars.
-function streamliner(parent, animate) {
-  const b = new Masonry()
-  const section = [
-    [0,.27], [1.42,.27], [1.67,.49], [1.68,.71], [1.68,.83], [1.68,1.42],
-    [1.68,1.54], [1.67,1.62], [1.592,2.56], [1.5,2.68], [1.47,2.78],
-    [1.17,3.04], [.67,3.17], [0,3.23],
-  ]
-  const skin = [lead,steel,lead,brass,marble,steel,lead,windowTint,lead,brass,marble,bright,marble]
-  const profiles = [
-    [-14.91,.89,.98],[-14.5,1,1],[0,1,1],[1.03,.99,.925],[2.45,.87,.68],
-    [3.7,.69,.5],[4.51,.43,.39],[4.77,.16,.29],[4.86,0,.27],
-  ]
-  for(const s of sides) {
-    const point = ([x,w,h],[z,y]) => [x,.42+(y-.42)*h,z*s*w]
-    for(let i=1;i<profiles.length;i++) {
-      for(let j=1;j<section.length;j++) {
-        const prev=profiles[i-1], next=profiles[i]
-        const low=section[j-1], high=section[j]
-        b.face([point(prev,low),point(next,low),point(next,high),point(prev,high)],
-          skin[j-1],j>9?1.28:1,.87)
-      }
-    }
-    for (let i=0;i<6;i++) {
-      const x=-.32-i*15.14
-      if(i) {
-        if(s>0) {
-          b.box(x-7.16,1.62,0,14.67,2.63,3.29,marble,.19)
-          b.box(x-7.16,2.982,0,14.4,.24,3.13,bright,.148,.93)
-          b.box(x+.334,1.648,0,.57,2.46,3.08,lead)
-        }
-        b.box(x-7.16,2.114,s*1.655,14.53,1.23,.06,windowTint)
-        b.box(x-7.16,.78,s*1.657,14.48,.145,.06,brass)
-        b.box(x-7.16,1.489,s*1.657,14.48,.084,.06,steel)
-        b.box(x-7.16,2.748,s*1.657,14.48,.056,.06,brass)
-      }
-      for(let j=0;j<8;j++) {
-        const xx=x-j*1.754-.508
-        if (j===1 || j===6) {
-          b.box(xx,1.502,s*1.681,1.407,2.502,.068,steel,.023)
-          for(const a of sides) {
-            b.panel(xx+a*.355,2.112,s*1.725,.51,.865,windowTint)
-            b.panel(xx+a*.355,1.653,s*1.727,.51,.059,ivory)
-          }
-          b.panel(xx,1.502,s*1.738,.037,2.497,bright)
-        } else {
-          b.box(xx-.764,2.11,s*1.66,.188,1.127,.096,steel)
-          b.panel(xx,2.238,s*1.69,1.352,.582,'#b1d1d4',.6)
-          b.panel(xx,2.48,s*1.697,1.352,.09,ivory)
-        }
-      }
-      for(const d of [1.83,12.14]) {
-        if (s>0) b.box(x-d,.215,0,2.72,.416,2.77,lead)
-        b.box(x-d,.33,1.4*s,2.41,.18,.067,steel)
-      }
-    }
-    b.box(3.79,.865,s*.979,.31,.166,.42,brass,.055)
-    b.box(3.807,.875,s*1.004,.34,.113,.434,ivory,.045)
+function routeSign(group,b,{x,y,z,width,label,lines,reverse=false}) {
+  const h = width*.177
+  const ctx=paper(1024,180)
+  ctx.fillStyle=wash(ctx,['#182934','#111c26','#25333c'])
+  ctx.fillRect(0,0,1024,180)
+  ctx.fillStyle='#ecf1ef'
+  ctx.fillRect(0,8,1024,6)
+  ctx.lineJoin='round'
+  stroke(ctx,'#f3f7f4',15,45,96,91,52,137,96)
+  stroke(ctx,'#f3f7f4',15,91,52,91,150)
+  const end = 1000-lines.length*124
+  ctx.textBaseline='middle'
+  ctx.fillStyle='#f8f8f3'
+  ctx.font='bold 70px Arial, sans-serif'
+  ctx.fillText(label,177,100,end-195)
+  for(const [i,letter] of [...lines].entries()) {
+    const px=end+62+i*124
+    ctx.beginPath()
+    ctx.fillStyle='#ebcb63'
+    ctx.arc(px,100,55,0,PI*2)
+    ctx.fill()
+    text(ctx,letter,77,px,104,'#17252f')
   }
-  b.wash(palette,'court')
-  const express=b.mesh(parent)
-  const local=express.clone(), arrival=express.clone(), last=express.clone()
-  parent.add(local,arrival,last)
-  express.position.set(1.84,3.41,-22.26)
-  local.position.set(-18.7,-.72,9.2)
+  b.box(x,y,z,width+.095,h+.12,.213,iron)
+  for(const s of sides)b.box(x+width*.392*s,(9.28+y)/2,z,.056,9.28-y,.058,dark)
+  const sign=new T.Mesh(new T.PlaneGeometry(width,h),new T.MeshBasicMaterial({map:paint(ctx)}))
+  sign.position.set(x,y,z+(reverse?-.135:.135))
+  sign.rotation.y=reverse?PI:0
+  group.add(sign)
+}
+
+// One rolling-stock mesh shared across all four tracks. The long bodies
+// brake into the station, pause at the platform, then accelerate out.
+function trains(group,atlasTexture,animate) {
+  const cars=new T.Group()
+  const b=new Masonry(), skins=new Panels()
+  const len=17.3
+  for(let i=0;i<5;i++) {
+    const x=-i*len
+    b.box(x-8.419,1.835,0,16.842,2.73,3.1,concrete,.095)
+    b.box(x-8.419,3.21,0,16.73,.341,3.07,concrete,.136,.91)
+    b.box(x-8.419,.422,0,16.73,.23,3.09,iron,.049)
+    b.box(x-8.4,.21,0,11,.32,2.6,dark)
+    b.box(x-8.4,3.41,0,11,.21,2.08,steel)
+    if(i) b.box(x+.2,1.756,0,.86,2.66,2.83,iron,.14)
+    for(let j=0;j<21;j++) b.box(x-3.35-j*.49,3.54,0,.071,.066,1.97,iron)
+    for(const side of sides) {
+      for(let j=0;j<9;j++) {
+        const tile=j%2 ? 11 : (j===0?14:j===4?9:i%2===1&&j===8?10:8)
+        const tx=x-.97-j*1.86
+        skins.quad(tx,1.821,side*1.565,1.864,2.703,side>0?0:PI,tile)
+        b.box(tx-.925,1.832,side*1.572,.034,2.68,.034,steel)
+      }
+      for(const tx of [x-2,x-14.84])b.box(tx,.263,1.18*side,2.58,.52,.284,dark)
+      b.box(x-.009,1.72,side*1.43,.142,2.65,.107,iron)
+    }
+  }
+  skins.quad(.021,1.808,0,2.916,2.75,PI/2,13)
+  paintSteel(b,cars)
+  skins.mesh(cars,atlasTexture)
+  const local=cars.clone(), opposite=cars.clone(), far=cars.clone()
+  group.add(cars,local,opposite,far)
   local.rotation.y=-PI/2
-  arrival.position.set(18.7,-.72,-7.5)
-  arrival.rotation.y=PI/2
-  last.position.set(-7,3.39,22.57)
-  last.rotation.y=PI
+  opposite.rotation.y=PI/2
+  far.rotation.y=PI
+  function travel(time){
+    const t=(time+28)%46
+    if(t<7) return -53+7.5*t
+    if(t<11) return -.5+7.5*(t-7)-.9375*(t-7)**2
+    if(t<21) return 14.5
+    if(t<25) return 14.5+.9375*(t-21)**2
+    return 29.5+7.5*(t-25)
+  }
   animate.push(t=>{
-    express.position.x = ((t*6.62+55)%208)-53
-    arrival.position.z = 55-((t*9.1+62.5)%204)
-    last.position.x = 56-((t*4.55+63)%209)
+    cars.position.set(travel(t+25),3.61,-22.49)
+    local.position.set(-18.54,-.752,travel(t+34))
+    opposite.position.set(18.54,-.752,-travel(t+26))
+    far.position.set(-travel(t+19),3.61,22.49)
   })
 }
 
-function metropolis(b, rand) {
-  for(let side=0;side<4;side++) {
-    b.at(0,0,0,side*PI/2,()=>{
-      for(let i=-9;i<=9;i++) {
-        const w=3+rand()*5, h=8+rand()**2*28, z=-36-rand()*17
-        const x=6*i
-        b.box(x,(h-11)/2,z,w,h+11,w,steel,.34)
-        b.box(x,h+.136,z,w+.22,.24,w+.22,lead)
-        b.box(x,h+1.4,z,w*.81,2.8,w*.81,marble,.21,.65)
-        if (i%3) b.box(x,h+5,z,w*.39,6,w*.39,steel,.15,.016)
-        for(const panel of [-1,0,1]) b.box(x+panel*w*.29,h/2,z+w*.5,w*.145,h,.18,lead)
-      }
-      for(let i=-6;i<=6;i++) {
-        const x=i*6.2
-        b.box(x,1,-26,1.02,21,1.11,steel,.133)
-        b.box(x,11,-26,1.72,2.36,1.7,marble,.136,.27)
-        b.box(x,8,-26,6.22,.55,1.03,lead)
-        b.bar(x-3.1,8,x,4,-26,.26,.15,steel)
-        b.bar(x+3.1,8,x,4,-26,.26,.15,steel)
-      }
-    })
+function paintSteel(b,group,texture=null) {
+  // Keep the station cool and washed by tube light. The slight lifted
+  // shadow tint leaves the moving red characters the strongest silhouettes.
+  for(let i=0;i<b.c.length;i+=3) {
+    const x=b.p[i],y=b.p[i+1],z=b.p[i+2]
+    const lift=.065+.024*cos(z*1.32+x*.09)+.017*sin(x*.96)
+    const shade=y>7?.77:.86
+    b.c[i]   = Math.min(1.6,b.c[i]*shade+lift)
+    b.c[i+1] = Math.min(1.6,b.c[i+1]*shade+lift+.012)
+    b.c[i+2] = Math.min(1.6,b.c[i+2]*shade+lift+.024)
   }
-  b.wash(palette,'city')
+  return b.mesh(group,texture)
+}
+
+function lightStrips(group) {
+  const b = new Masonry()
+  for(const s of sides) for(const fx of [3.35,11.85,18.44]) for(let j=-5;j<=5;j++) {
+    const z=4.76*j+1.05
+    for(const a of sides) {
+      const x=s*fx+.114*a
+      b.face([[x-.077,8.124,z-2.09],[x+.077,8.124,z-2.09],[x+.077,8.124,z+2.09],[x-.077,8.124,z+2.09]],lit,2.1)
+    }
+  }
+  b.mesh(group)
 }
 
 export function build(scene) {
   const group = new T.Group()
-  group.name='Terminus'
+  group.name='Subway'
   scene.add(group)
   const fog=scene.fog, background=scene.background
-  scene.fog=new T.Fog(palette.mist,19,59)
-  scene.background=new T.Color(palette.mist)
-  const upper = new T.DirectionalLight('#fff2d4',2.12)
-  upper.position.set(6,14,-5)
-  group.add(upper,new T.HemisphereLight('#e2f5ff','#858aaa',1.95))
-  const rand = randomGenerator(8806)
-  const animate=[], glows=[]
-  panorama(group,palette,1,rand)
-  pavement(group,rand)
+  scene.fog=new T.Fog(mist,10,39)
+  scene.background=new T.Color(mist)
+  const key=new T.DirectionalLight('#effaff',2.25)
+  key.position.set(6,14,-5)
+  group.add(key,new T.HemisphereLight('#ddf4ff','#838293',1.98))
+  const rand=randomGenerator(8806)
+  const animate=[]
+  const skins=atlas(rand)
+  const panels=new Panels(), b=new Masonry()
+  ground(group,rand)
   gallery(group,rand)
-  const hall = new Masonry()
-  concourse(hall)
-  boundary(hall)
-  hall.mesh(group,patina())
-  const skyline = new Masonry()
-  metropolis(skyline,rand)
-  vault(group,skyline,glows)
-  crown(skyline,group,glows)
-  timetable(group,skyline)
-  skyline.mesh(group)
-  streamliner(group,animate)
-  sign(group,'06',-6.8,1.89,9.694,1.15,1.12)
-  sign(group,'07',6.8,1.89,9.694,1.15,1.12)
-  haze(group,glows,palette,rand,animate)
+  structure(b,panels)
+  tracks(b,panels)
+  roof(b)
+  lightStrips(group)
+  routeSign(group,b,{x:0,y:7.12,z:1.63,width:8.1,label:'Uptown & Queens',lines:'NQR'})
+  routeSign(group,b,{x:0,y:7.12,z:-3.59,width:8.1,label:'Downtown',lines:'NQR',reverse:true})
+  routeSign(group,b,{x:-3.66,y:8,z:-18.86,width:5.27,label:'Canal St',lines:'NQ'})
+  routeSign(group,b,{x:3.66,y:8,z:-18.86,width:5.27,label:'Broadway',lines:'RW'})
+  routeSign(group,b,{x:0,y:7.55,z:17.4,width:6.5,label:'Exit to street',lines:'',reverse:true})
+  paintSteel(b,group,patina())
+  panels.mesh(group,skins)
+  trains(group,skins,animate)
+  for (const update of animate)update(0)
   return {
-    update(time) { for (const f of animate) f(time) },
+    update(time) { for(const f of animate)f(time) },
     dispose() {
       scene.remove(group)
       scene.fog=fog
       scene.background=background
       const assets=new Set()
       group.traverse(o=>{
-        if(o.geometry&&!o.isSprite) assets.add(o.geometry)
-        if(o.material) assets.add(o.material)
-        if(o.material?.map) assets.add(o.material.map)
+        if(o.geometry&&!o.isSprite)assets.add(o.geometry)
+        if(o.material)assets.add(o.material)
+        if(o.material?.map)assets.add(o.material.map)
       })
-      for (const asset of assets) asset.dispose()
+      for (const asset of assets)asset.dispose()
     },
   }
 }
