@@ -50,11 +50,11 @@ let tape, playback, endHold=0
 let game,title,last = 0, focus = -1, locked = false
 let messageEnd = 0, noticeEnd = 0, damage = 0, hit = 0
 const keys = new Set()
-const input = { x:0,z:0,dx:0,dy:0,fire:false,crouch:false }
+const input = { x:0,z:0,fire:false,crouch:false }
 let dragX=0,dragZ=0
 const resetInput = () => {
   keys.clear()
-  dragX = dragZ = input.dx = input.dy = input.x = input.z = 0
+  dragX = dragZ = input.x = input.z = 0
   input.fire = input.crouch = false
   $('#stick div').style.translate = '0 0'
 }
@@ -413,8 +413,6 @@ function updateHud(dt,target) {
 function aim(dx,dy) {
   const k = (.22+settings.sensitivity/64) * (touch?.0058:.00245)
   tape.apply(game,'look',dx*k,dy*k)
-  input.dx=clamp(dx/28,-1,1)
-  input.dy=clamp(dy/28,-1,1)
 }
 function command(id) {
   if(mode!=='play') return
@@ -543,8 +541,6 @@ function frame(now) {
     const target=game.target()
     view.render(game,dt,world,input,settings,target)
     updateHud(dt,target)
-    input.dx*=.53
-    input.dy*=.53
     if(game.finished) finish()
   }
   requestAnimationFrame(frame)

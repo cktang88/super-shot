@@ -6,3 +6,24 @@ export const throwTime = kind => {
   if (['disc','can','stapler'].includes(kind)) return .106
   return .128
 }
+
+// Exact solution of a critically damped spring for a constant target over
+// this frame. Preserve velocity when the player reverses a turn or lets go.
+export class Follow {
+  constructor(frequency) {
+    this.frequency = frequency
+    this.reset()
+  }
+  reset() {
+    this.value = this.velocity = 0
+  }
+  step(target, dt) {
+    const rate = this.frequency
+    const decay = Math.exp(-rate * dt)
+    const distance = this.value - target
+    const slope = this.velocity + rate * distance
+    this.value = target + (distance + slope * dt) * decay
+    this.velocity = (this.velocity - rate * slope * dt) * decay
+    return this.value
+  }
+}

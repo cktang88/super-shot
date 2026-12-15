@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { Follow } from './motion.js'
 import { createKick } from './kick.js'
 import { objectProfiles } from './objects.js'
 import { neutralPose, tips } from './shot.js'
@@ -70,17 +71,18 @@ function surfaceMaterial(drop) {
   const warm = vec3(1,.81,.64).mul(gloss.add(band(.1,.19,.1).mul(.016)))
   const light = matte.add(cool).add(warm)
   const finish = light.mul(reflectance).mul(drop ? .56 : 1)
+  const nickel = vec3(.49,.54,.61).mul(light.mul(2.4).add(.15))
   const pearl = vec3(.74,.68,.56).mul(light.mul(2).add(.45))
   const enamel = vec3(.13,.97,.78).mul(light.mul(3).add(.64))
-  mat.colorNode = reflectance.lessThan(-2).select(pearl,
-    reflectance.lessThan(0).select(enamel,finish))
+  mat.colorNode = reflectance.lessThan(-4).select(nickel,
+    reflectance.lessThan(-2).select(pearl,reflectance.lessThan(0).select(enamel,finish)))
   return mat
 }
 const material = surfaceMaterial(false)
 const dropMaterial = surfaceMaterial(true)
 const cache = new Map()
 const values = {
-  pearl: -3, mint: -1, ink: .16, carbon: .43, graphite: .87, glass: 1.46,
+  nickel: -6, pearl: -3, mint: -1, ink: .16, carbon: .43, graphite: .87, glass: 1.46,
   polish: 2.7, hide: .86, suede: .39, twill: .58, seam: 1.15,
 }
 const corners = [[1,.69],[.96,.79],[.8,.96],[.68,1],[-.68,1],[-.8,.96],[-.96,.79],[-1,.69],
@@ -208,10 +210,10 @@ function frame(m, kind) {
         [-105,.89,.93,side*(w-.7)*.8,(h-1.5)*.96],[-75,.88,.95,side*(w-1)*.8,(h-2)*.96],
         [rear-19,.68,.76,side*(w+.9)*.8,(h+.8)*.96],[rear-15,.16,.12,side*(w+1)*.8,(h+1)*.96]])
     }
-    // Suede shoulder panels with a narrow overcast seam on both edges.
+    // Suede panels with narrow piping on both edges.
     const edge = rear-27, hem = small ? .35 : wide ? .43 : .48
     for (const s of [-1,1]) {
-      m.shell('carbon',[[front+27,1,h*.56,s*(w-.4)],[front+44,1.35,h*.6,s*(w-.1)],
+      m.shell('suede',[[front+27,1,h*.56,s*(w-.4)],[front+44,1.35,h*.6,s*(w-.1)],
         [-68,1.23,h*.58,s*(w-.75)],[edge-12,1.26,h*.59,s*(w+.55)],
         [edge,.8,h*.45,s*(w+.35)]])
       m.loft('glass',6,[[front+40,.35,.28,s*(w+1),h*hem],
@@ -235,14 +237,14 @@ function frame(m, kind) {
     // Deep black inset and stepped bevel at the near end. The small diagonal
     // motif is repeated on the cloth and enamel trims.
     m.shell('carbon',[[rear-9,w-5,h-3],[rear+3,w-6,h-8]],.75)
-    m.shell('polish',[[rear+1,w-7,h-9],[rear+2.25,w-7.85,h-9.9]])
+    m.shell('nickel',[[rear+1,w-7,h-9],[rear+2.25,w-7.85,h-9.9]])
     m.shell('ink',[[rear+2,w-8.5,h-10],[rear+3,w-9.2,h-11]])
     m.shell('graphite',[[rear+2.8,w-10,h-12],[rear+3.6,w-11,h-13]])
     m.shell('suede',[[rear+3.4,w-12,h-14],[rear+4,w-12.5,h-14.5]])
     if (!wide && !long) {
-      for (let i=0; i<(small?2:3); i++) {
+      for (let i=0; i<(small ? 2 : 3); i++) {
         m.at((i-(small ? .5 : 1))*5,0,rear+4.23,0,0,-.38,()=>{
-          m.loft(i===0 ? 'pearl' : 'polish',4,[[-.3,1.65,6],[.27,1.42,5.6]])
+          m.loft(i===0 ? 'pearl' : 'nickel',4,[[-.3,1.65,6],[.27,1.42,5.6]])
         })
       }
     }
@@ -254,8 +256,12 @@ function frame(m, kind) {
         const width = w * (compact ? .26 : .21)
         const x = s*w*(wings-.24)
         m.shell('graphite',[[rear-37,width*.5,2,x,h+3],[rear-28,width,4,x,h+6],
-          [rear-12,width,4,x,h+6],[rear-9,width*.85,3,x,h+5]],.56)
-        m.loft('pearl',8,[[rear-9.4,1.56,1.28,x,h+5],[rear-8.6,1.48,1.2,x,h+5]])
+          [rear-12,width,4,x,h+6],[rear-9,width*.85,3,x,h+5]],.65)
+        m.shell('carbon',[[rear-13,width*.95,4,x,h+5],[rear-7,width*.92,3.5,x,h+4],
+          [rear-5,width*.8,3,x,h+4]])
+        m.at(x,h+4,rear-5,0,0,-.34,()=>{
+          m.loft(s===-1 ? 'pearl' : 'nickel',4,[[-.4,1.8,3.4],[.4,1.6,3.2]])
+        })
       }
       m.shell(compact ? 'suede' : 'glass', [[rear-29,w*.33,1,0,h+7],
         [rear-13,w*.32,1.7,0,h+8],[rear-10,w*.29,1.2,0,h+7]])
@@ -272,9 +278,9 @@ function frame(m, kind) {
       for (const z of [-137,-125,-113]) {
         m.shell('carbon',[[z,15,1,0,h-1],[z+4,16,2,0,h+1],[z+7,15,1,0,h]])
       }
-      for (const s of [-1,1]) m.at(s*w,0,-38,-.44,0,0,()=>{
-        m.loft('polish',4,[[0,1.4,h*.67],[2,1.52,h*.68]])
-        m.loft('carbon',4,[[3,1.4,h*.67],[9,1.5,h*.68]])
+      for (const s of [-1,1]) m.at(s*(w+1),0,-38,-.44,0,0,()=>{
+        m.loft('nickel',4,[[0,1.4,h*.65],[3,1.52,h*.64]])
+        m.loft('carbon',4,[[3,1.4,h*.68],[11,1.5,h*.68]])
       })
     } else if (wide) {
       for (const side of [-1,1]) {
@@ -300,12 +306,13 @@ function frame(m, kind) {
         m.loft('suede',24,[[-29,27],[-23,28.4],[3,28.6],[9,27.9]])
         m.loft('polish',24,[[9,27.9],[11,28.25]])
         m.loft('carbon',24,[[11,28],[22,27.6],[27,24.2]])
-        m.loft('polish',24,[[25,24],[27.4,23]])
+        m.loft('nickel',24,[[25,24],[27.4,23]])
         m.loft('ink',24,[[26,22.8],[28,21.3]])
         m.loft('glass',24,[[27.9,19.7],[28.4,14],[28.85,8],[29,2]])
         m.at(-8,10,28.38,0,0,-.53,()=>{
           m.loft('pearl',10,[[-.5,5.7,1.26],[.28,4.3,.76]])
         })
+        m.at(-14,4,28.28,0,0,0,()=>m.loft('nickel',10,[[-.4,1.6],[.42,1.35]]))
       })
     }
     if (wide || long) {
@@ -519,7 +526,9 @@ export function createHands() {
   const actions = { kick: 10, fire: 10, dry: 10, punch: 10, swing: 10, dash: 10, throw: 10, catch: 10, parry: 10 }
   const models = new Map()
   let kind, relic, raised = 1, step = 0, punchSide = -1, kickSide = -1
-  let yaw = 0, pitch = 0, run = 0, strafe = 0, bounce = 0, focus = 1/5
+  const turnX = new Follow(27), turnY = new Follow(25), lean = new Follow(19)
+  const gait = new Follow(21), height = new Follow(23)
+  let focus = 1/5
   let transition
   function equip(next, action, incoming) {
     transition = action ? {
@@ -537,7 +546,13 @@ export function createHands() {
     for (const id in actions) if (!action || id!=='kick') actions[id] = 10
     raised = 0
     tip.position.set(...(tips[kind] ?? [0,0,-.08]))
-    if (!transition) update(0, {})
+    if (!transition) {
+      for (const spring of [turnX,turnY,lean,gait,height]) spring.reset()
+      focus = 1/5
+      step = 0
+      punchSide = kickSide = -1
+      update(0, {})
+    }
   }
   function play(action) {
     if (!(action in actions)) return
@@ -556,12 +571,10 @@ export function createHands() {
     for (const key in actions) actions[key] += dt
     if (pose.launch) actions.fire = 0
     const smooth = 1 - Math.exp(-dt*14)
-    yaw += (swayX-yaw)*smooth
-    pitch += (swayY-pitch)*smooth
-    run += (speed-run)*smooth
-    strafe += (side-strafe)*smooth
-    bounce += (air-bounce)*smooth
-    step += dt * (6 + run*5)
+    const yaw = turnX.step(swayX,dt), pitch = turnY.step(swayY,dt)
+    const run = gait.step(speed,dt), strafe = lean.step(side,dt)
+    const bounce = height.step(air,dt)
+    step += dt * (7.5 + speed*4.5)
     raised += dt
     // Blend inverse depth, so a focus change from a distant skyline to a
     // nearby figure doesn't jump visibly in one frame.
@@ -569,15 +582,25 @@ export function createHands() {
     const a = actions
     const lift = 1 - ease(raised/.29)
     const land = beat(raised, .27, .46)
-    const sprint = beat(a.dash, .07, .34)
+    const sprint = beat(a.dash,.092,.346)
+    const bank = beat(a.dash,.138,.395)
+    const recover = beat(a.dash-.244,.112,.215)
     const guard = beat(a.parry, .076, .405)
     const grab = 1-ease((a.throw-.036)/.31)
     const kick = beat(a.kick,.157,.486)
     leg.update(a.kick,root.parent?.aspect)
-    const reach = 1 - ease((a.catch-.082)/.24)
-    const recoilTime = kind === 'stream' ? .109 : kind === 'pulse' ? .275 : .35
-    const strength = { pulse: 1, stream: .43, scatter: 1.52, lance: 1.34 }[kind] || .4
-    const recoil = strength * (beat(a.fire, .052, recoilTime) - .075*beat(a.fire, recoilTime, recoilTime*1.28)) + .13*beat(a.dry, .025, .14)
+    const reach = 1 - ease((a.catch-.065)/.174)
+    const gather = beat(a.catch-.084,.094,.245)
+    // The initial compression, upward arc, and settling roll peak on
+    // different frames. Shorten the whole arc for uninterrupted repeats.
+    const fast = kind === 'stream'
+    const cycle = fast ? .096 : kind==='pulse' ? .274 : .367
+    const strength = { pulse: 1, stream: .46, scatter: 1.47, lance: 1.28 }[kind] || .4
+    const t = a.fire/cycle
+    const compress = strength * beat(t,.105,.63)
+    const rebound = beat(t-.58,.205,.42)
+    const recoil = strength * (beat(t,.196,.776) - .092*rebound) + .13*beat(a.dry,.025,.14)
+    const roll = strength * (beat(t,.29,.81) - .14*beat(t-.67,.177,.33))
     const profile = objectProfiles[kind]
     const melee = kind === 'saber' || kind === 'maul', throwing = profile || kind === 'shard' || kind === 'disc'
     const both = isRanged(kind)
@@ -637,27 +660,24 @@ export function createHands() {
       const rest = neutralPose(kind,1/focus,root.parent?.aspect)
       r.position.copy(rest.position)
       r.rotation.setFromQuaternion(rest.rotation,'YXZ')
-      if (kind === 'pulse') {
-        r.position.x += (.052 + kickSide*.004)*recoil
-        r.position.y += .112*recoil
-        r.position.z += .036*recoil
-        r.rotation.x += .41*recoil
-        r.rotation.z -= (.007 + kickSide*.02)*recoil
-      } else {
-        r.position.y += recoil*.019
-        r.position.z += recoil*.036
-        r.position.x += kickSide*recoil*.012
-        r.rotation.x += recoil*.18
-        r.rotation.z += kickSide*recoil*.059
-      }
+      const compact = kind === 'pulse'
+      r.position.x += compact ? .044*roll + kickSide*.005*recoil : kickSide*.008*roll
+      r.position.y += (compact ? .09 : .018)*recoil
+      r.position.z += (compact ? .041 : .031)*compress - .004*rebound
+      r.rotation.x += (compact ? .39 : .142)*recoil
+      r.rotation.y -= kickSide*.012*roll
+      r.rotation.z -= (compact ? .078+kickSide*.027 : kickSide*.043)*roll
     }
 
-    const punch = beat(a.punch, .105, .323)
+    const punch = beat(a.punch,.087,.264)
+    const twistPunch = beat(a.punch,.108,.27)
     const fist = punchSide === 1 ? r : l
     const backup = punchSide === 1 ? l : r
     place(fist, punch, .027*punchSide, -.018, -.635, .61, .38*punchSide, -.91*punchSide)
     place(backup, punch, -.275*punchSide, -.13, -.337, .24,
       (kind === 'fists' ? -1.21 : -.38)*punchSide, .18*punchSide)
+    fist.rotation.z -= punchSide*twistPunch*.24
+    fist.position.y += .036*(twistPunch-punch)
     const activeTip = punchSide === -1 && kind === 'fists' ? l : mount
     if (tip.parent !== activeTip) activeTip.add(tip)
     if (!melee) {
@@ -670,12 +690,18 @@ export function createHands() {
       .08-.48*sweep,.42+.37*sweep,-.68-.78*sweep)
     place(l,grab,-.30,-.24,-.354,.18,-.22,.22)
     place(r, reach, .058, -.056, -.708, .31, .43, -.33)
-    r.position.y += .035*beat(a.catch, .22, .45)
-    r.rotation.x += .24*beat(a.catch, .23, .41)
+    r.position.x += .038*gather
+    r.position.y += .016*gather
+    r.position.z += .053*gather
+    r.rotation.z -= .37*gather
+    r.rotation.x += .19*gather
     open = Math.max(open, reach*.72, grab*(.82+.18*sweep))
-    place(r, sprint, .334, -.288, -.39, -.30, .78, -.67)
-    place(l, sprint, -.236, -.194, -.677, -.04, -.18, 1.21)
-    support += sprint
+    // Stagger the two hands through the dash and roll back into the pose.
+    place(r, sprint, .288, -.232, -.418, .01, .68, -.35)
+    r.position.y += .019*recover - .036*bank
+    r.rotation.z += .095*recover - .62*bank
+    place(l, bank, -.213, -.213, -.589, .16, -.42, .86)
+    support += .69*bank
     place(r,kick,.345,-.17,-.325,.65,.12,-.49)
     place(l,kick,-.28,-.069,-.435,.32,-.7,.92)
     support+=kick*.58
@@ -702,9 +728,9 @@ export function createHands() {
       h.position.x += drift + stride - (yaw*.031 + strafe*.019)*sway
       h.position.y += bob + drift*1.6 + (pitch*.027 - bounce*.046)*sway - lift*.23 + land*.017 - slide*.052
       h.position.z += lift*.07 + slide*.021
-      h.rotation.y += yaw*.084*sway + lift*.43*sign - stride*1.1
+      h.rotation.y += yaw*.105*sway + lift*.43*sign - stride*1.1
       h.rotation.x += bob*.78 - lift*.73 - pitch*.066*sway + drift*1.5
-      h.rotation.z -= strafe*.09 + sign*(slide*.48 + lift*.62 - .09*land)
+      h.rotation.z -= strafe*.084 + yaw*.067 + sign*(slide*.48 + lift*.62 - .09*land)
     }
     // Compress the stance and lower both arms on phones, retaining a single
     // grip transform so the leading palm stays connected to the casing.
@@ -737,7 +763,7 @@ export function createHands() {
       const grip = compact ? leftTarget.set(-.039,-.014,-.008)
         : leftTarget.set(-.033,kind==='lance'?.043:.036,kind==='stream'?-.199:-.275)
       grip.applyQuaternion(r.quaternion).add(r.position)
-      brace = 1 - Math.max(guard, punch, sprint, liftBack, kick, reach)
+      brace = 1 - Math.max(guard, punch, bank, liftBack, kick, reach)
       l.position.lerp(grip,brace)
       relative.setFromEuler(compact ? clasp : carry)
       l.quaternion.slerp(relative.premultiply(r.quaternion),brace)
@@ -745,7 +771,8 @@ export function createHands() {
     }
     if (transition) {
       const {action,wrists,incoming}=transition
-      const remaining=pose.launch || phase===1 ? 0 : 1-ease(a[action]/.098)
+      const blendTime = action==='throw' ? .034 : .094
+      const remaining=pose.launch || phase===1 ? 0 : 1-ease(a[action]/blendTime)
       for (const [i,h] of [r,l].entries()) {
         h.position.lerp(wrists[i].position,remaining)
         h.quaternion.slerp(wrists[i].rotation,remaining)
