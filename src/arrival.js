@@ -1,5 +1,9 @@
 import * as T from 'three/webgpu'
-import { attribute, mix, smoothstep, texture, uv, vec2, vec3 } from 'three/tsl'
+import { attribute, mix, positionWorld, uniform, smoothstep, texture, uv, vec2, vec3 } from 'three/tsl'
+import { warningTime } from './game.js'
+import { createSentinel } from './sentinels.js'
+import { makeRelic } from './relics.js'
+import { Gait } from './gait.js'
 
 const { sin, cos, min, max, floor, PI } = Math
 const saturate = x => min(1,max(0,x))
@@ -92,8 +96,8 @@ function pigment() {
   return material
 }
 
-// Stream only the active prefix. One draw each for scorches, hot air,
-// sparks and type regardless of how many arrivals overlap.
+// Stream only the active prefix. One draw each for scorches, hot air
+// and sparks regardless of how many arrivals overlap.
 class Batch {
   constructor(scene,material,order,capacity) {
     const g=new T.BufferGeometry()
@@ -145,33 +149,51 @@ class Batch {
   }
 }
 
-// Compact hand-lettered number shapes, independent of font loading.
-const strokes=[
-  [],
-  [[.056,0,.052,.294],[-.011,.224,.064,.065],[0,-.256,.149,.040]],
-  [[0,.246,.165,.052],[.117,.129,.051,.142],[0,0,.165,.050],[-.117,-.129,.051,.142],[0,-.246,.165,.052]],
-  [[0,.246,.165,.052],[.116,0,.051,.273],[0,0,.156,.049],[0,-.246,.165,.052]],
-  [[-.131,.072,.049,.208],[.110,0,.05,.296],[0,-.082,.188,.049]],
-  [[0,.246,.165,.052],[-.117,.129,.051,.142],[0,0,.165,.050],[.117,-.129,.051,.142],[0,-.246,.165,.052]],
-]
-
-function countdown(batch,pos,number,dist,pulse) {
-  const scale=min(1.86,max(.31,dist*.077))*(1+.12*pulse)
-  const y=pos.y+1.10+scale*.12
-  const alpha=saturate((dist-.69)*2.1)
-  function draw(x,v,w,h,r,g,b,skew=.085) {
-    const u=(x+v*.085)*scale
-    const t=v*scale
-    batch.quad(pos.x+side.x*u+top.x*t,y+side.y*u+top.y*t,pos.z+side.z*u+top.z*t,
-      w*scale,h*scale,r,g,b,alpha,false,skew)
-  }
-  const last=number===1
-  draw(0,0,.29,.39,.013,.007,.01)
-  draw(0,.366,.292,.035,1.21,.039,.004)
-  if(last) draw(0,0,.26,.332,.9,.021,.002)
-  for(const [x,v,w,h] of strokes[number]) draw(x,v,w,h,1.27,1.16,.96)
-  draw(-.091,-.510,.043,.117,1.35,.055,.006,-.68)
-  draw(.091,-.510,.043,.117,1.35,.055,.006,.85)
+// A warning has its own rendering rig, never added to the simulation. Both the
+// clothes and the carried object share a travelling band of heat in world space.
+// Above it a translucent sketch shows where the rest of the figure will appear.
+export function preview(w,tex) {
+  const {root,socket,animate}=createSentinel(w.type)
+  const gait=new Gait(w,w.pos)
+  const item=makeRelic(w.kind)
+  socket.add(item)
+  root.position.copy(w.pos)
+  const phase=uniform(new T.Vector3())
+  const progress=phase.x
+  const h=positionWorld.y.sub(phase.z)
+  const profile=vec2(positionWorld.x.add(positionWorld.z.mul(.79)),h)
+  const smoke=texture(tex,profile.mul(vec2(.8,.4)).sub(vec2(0,progress.mul(.47))))
+  const flecks=texture(tex,profile.mul(1.8))
+  const line=progress.mul(1.96).sub(h)
+    .add(smoke.r.sub(.48).mul(.77)).add(flecks.g.sub(.5).mul(.098))
+  const lit=smoothstep(-.036,.036,line)
+  const rim=smoothstep(.014,.105,line.abs()).oneMinus()
+  const core=smoothstep(.005,.047,line.abs()).oneMinus()
+  const glow=vec3(2.36,.19,.009).mul(rim).add(vec3(2.1,1.44,.43).mul(core))
+  const amber=vec3(.66,.076,.015).mul(smoke.r.add(.52))
+  const opacity=mix(smoke.r.mul(.24).add(.036),1,lit.max(rim)).mul(phase.y)
+  const surfaces=[]
+  // The rig owns its suit, whereas item materials are shared with live actors.
+  item.traverse(mesh=>{ if(mesh.isMesh) mesh.material=mesh.material.clone() })
+  root.traverse(mesh=>{
+    if (!mesh.isMesh) return
+    const mat=mesh.material
+    mat.transparent=mat.forceSinglePass=true
+    mat.colorNode=mix(amber,mat.colorNode,lit).add(glow)
+    mat.opacityNode=opacity
+    mesh.renderOrder=-1
+    surfaces.push(mat)
+  })
+  return {root,dispose(){ for(const mat of surfaces) mat.dispose() },update(time,target,g) {
+    const p=saturate(1-w.left/warningTime)
+    const dim=T.MathUtils.smoothstep(g.pos.distanceTo(w.pos),.82,1.7)
+    phase.value.set(p,dim*T.MathUtils.smoothstep(p,0,.14),w.pos.y)
+    root.visible=dim>0
+    const look=w.facing || g.pos
+    const yaw=Math.atan2(look.x-w.pos.x,look.z-w.pos.z)
+    root.rotation.y=gait.yaw=yaw
+    animate({...w,gait,time})
+  }}
 }
 
 const capacity=32
@@ -182,8 +204,7 @@ export class Arrivals {
     this.floor=new Batch(scene,ground(this.tex),0,capacity)
     this.cloud=new Batch(scene,air(this.tex),1,capacity)
     this.sparks=new Batch(scene,pigment(),2,capacity*sparks)
-    this.numbers=new Batch(scene,pigment(),5,capacity*10)
-    this.batches=[this.floor,this.cloud,this.sparks,this.numbers]
+    this.batches=[this.floor,this.cloud,this.sparks]
     this.active=new Map()
   }
   clear() {
@@ -206,7 +227,7 @@ export class Arrivals {
         this.active.set(w.id,p)
       }
       p.pos.copy(w.pos)
-      p.left=max(0,min(5,w.left))
+      p.left=max(0,min(warningTime,w.left))
       p.present=true
       p.release=0
     }
@@ -224,8 +245,8 @@ export class Arrivals {
   draw(p,distance) {
     const {x,y,z}=p.pos
     const t=p.release
-    const elapsed=p.present ? 5-p.left : 5+t
-    const heat=saturate(elapsed/5)
+    const elapsed=p.present ? warningTime-p.left : warningTime+t
+    const heat=saturate(elapsed/warningTime)
     const pulse=(1-elapsed%1)**7
     const flash=p.present ? 0 : (1-saturate(t/.19))**1.7
     const fade=p.present ? 1 : 1-T.MathUtils.smoothstep(t,.086,.47)
@@ -236,7 +257,6 @@ export class Arrivals {
     const height=.37+heat*heat*1.04+1.24*(1-Math.exp(-46*t))+flash*.63
     const alpha=fade*saturate((distance-.46)*1.8)
     this.cloud.quad(x,y+height*.48,z,width*.72,height*.52,heat,flash,alpha,elapsed+seed)
-    if(p.present) countdown(this.numbers,p.pos,max(1,Math.ceil(p.left-1e-8)),distance,pulse)
 
     // Phase offsets give a populated first frame, even with a frozen world.
     const size=min(2.4,max(1,distance*.14))

@@ -21,6 +21,31 @@ function separate(game,e,stride) {
   }
 }
 
+// Move along an authored approach. Short routes can finish early, and
+// a nearby player in sight interrupts the approach. Bound the time spent
+// on it even if another actor blocks the way or the scenery changes.
+export function followPatrol(game,e,dt,alert) {
+  const p=e.patrol
+  p.left-=dt
+  let target=game.entrances[p.path[p.index]]
+  if (e.pos.distanceTo(target)<.32) {
+    target=game.entrances[p.path[++p.index]]
+    e.path=0
+  }
+  if (!target || alert || p.left<=0) {
+    e.patrol=e.goal=e.travel=null
+    e.path=0
+    e.wait=Math.max(e.wait,.23)
+    return
+  }
+  if (e.path<=0 || e.pos.distanceToSquared(p.goal)<.055) {
+    p.goal=game.space.waypoint(e.pos,target)
+    e.path=.27
+  }
+  e.goal=p.goal
+  e.aim=0
+}
+
 export function steerEnemy(game,e,delta,distance,height,chase,melee,speed,dt) {
   const stride=vec()
   e.strafe=0
@@ -32,7 +57,7 @@ export function steerEnemy(game,e,delta,distance,height,chase,melee,speed,dt) {
   // still a full stride below the attacker.
   const level=Math.abs(e.pos.y-game.pos.y)<.95
   if (melee && !level) chase=true
-  if (!e.seek && (!e.goal || e.path<=0 || e.goal.distanceToSquared(e.pos)<.055)) {
+  if (!e.patrol && !e.seek && (!e.goal || e.path<=0 || e.goal.distanceToSquared(e.pos)<.055)) {
     e.goal=game.space.waypoint(e.pos,game.pos)
     e.path=.27
   }

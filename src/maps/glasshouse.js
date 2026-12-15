@@ -733,7 +733,6 @@ export function build(scene) {
   b.box(-.095,2.76,-.903,6.82,.03,.02,'#cda475')
   b.box(-9.15,3.015,1.415,.23,.17,2.41,slate)
   b.box(11.185,3.015,-10.1,3.93,.17,.23,slate)
-  sign(group,0,2.922,-.897,0,1.92,.253,'EXECUTIVE   /   28',ink,light)
   sideboard(b,writingDesks[0],false,true)
   sideboard(b,writingDesks[1],false,false,'fern')
   satchel(b,-2.04,0,9.48,.48,true)

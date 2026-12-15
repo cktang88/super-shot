@@ -6,7 +6,7 @@ import { Pipeline } from './pipeline.js'
 import { createSentinel } from './sentinels.js'
 import { createHands, makeRelic } from './relics.js'
 import { contactShadow } from './contact.js'
-import { Arrivals } from './arrival.js'
+import { Arrivals, preview } from './arrival.js'
 import { Brass } from './brass.js'
 import { Effects } from './fx.js'
 import { boltSprite, makeBolt, tickBolts } from './bolt.js'
@@ -326,6 +326,7 @@ export class View {
       }
       f.update(game.time,target?.obj,game)
     }
+    for (const w of game.warnings) sync(w,o=>preview(o,this.arrivals.tex))
     for (const e of game.enemies) sync(e,o=>actor(o,this.releases))
     for (const d of game.drops) if (!d.remove) sync(d,makeDrop)
     for (const b of game.bolts) sync(b,makeBolt)

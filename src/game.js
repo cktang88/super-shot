@@ -1,4 +1,4 @@
-import { steerEnemy } from './navigation.js'
+import { steerEnemy, followPatrol } from './navigation.js'
 import { recoverItem } from './rearm.js'
 import { Gait } from './gait.js'
 import { Space, vec, clamp, up, flat } from './space.js'
@@ -132,7 +132,11 @@ export class Game {
     }
     const kind=slot.kind
     const type=kind==='maul' ? 'warden' : kind==='saber' ? 'runner' : 'ranger'
-    slot.warning={id:++this.id,pos:pos.clone(),left:warningTime,kind,type,armored:slot.armored}
+    const spot=this.entrances.indexOf(pos)
+    const flyby=this.wave===1 && this.index===0 && !this.shuffle && slot.j===2 && kind==='pulse'
+    const path=!flyby && this.map.patrols?.[spot]
+    const facing=path ? this.space.waypoint(pos,this.entrances[path[0]]) : undefined
+    slot.warning={path,facing,id:++this.id,pos:pos.clone(),left:warningTime,kind,type,armored:slot.armored}
     this.warnings.push(slot.warning)
   }
 
@@ -175,7 +179,11 @@ export class Game {
         wait:(.45 + (j%4)*.205 + (this.wave>1?.14:0)) / this.threat, charge:0,
         stun:0, dead:false, death:0, path:0, burst:0, aim:0, vy:0,
       }
-      e.gait = new Gait(e,this.pos)
+      if (warning.path) {
+        e.patrol={path:warning.path,index:0,goal:warning.facing,
+          left:(type==='ranger' ? 1.95 : 1.12)/this.threat}
+      }
+      e.gait = new Gait(e,warning.facing || this.pos)
       this.enemies.push(e)
       this.emit('spawn',e)
       if (this.wave===1 && this.index===0 && !this.shuffle && j===2 && kind==='pulse')
@@ -227,6 +235,7 @@ export class Game {
     e.lootAmmo=null
     const loose=this.drop(loot, up(e.pos, 1.36), v)
     e.kind = 'fists'
+    e.patrol=null
     e.pickup=e.seek=e.lock=null
     e.searchAt=this.time+.95
     e.path=0
@@ -293,6 +302,7 @@ export class Game {
     if (e.dead || this.breakArmor(e,dir)) return
     e.reel=e.lock=e.pickup=e.seek=null
     e.burst=0
+    e.patrol=null
     e.life -= strength
     e.charge = 0
     e.attack = 0
@@ -572,7 +582,8 @@ export class Game {
     const melee = !!gear[e.kind].range
     const los = this.space.clear(up(e.pos,1.35),this.eye,.04)
     const range = melee ? gear[e.kind].range * .69 : 23
-    const valid = !e.seek && (e.lock || (los && distance <= range && Math.abs(ray.y) < (melee ? 1.55 : 10)))
+    if (e.patrol) followPatrol(this,e,dt,los && distance<2.65 && Math.abs(ray.y)<1.8)
+    const valid = !e.patrol && !e.seek && (e.lock || (los && distance <= range && Math.abs(ray.y) < (melee ? 1.55 : 10)))
     const ease = this.threat
     const chase = !valid || distance > (melee ? 1.25 : 8)
     let speed = e.type === 'warden' ? 2.34 : melee ? 3.5 : 1.65
@@ -826,7 +837,7 @@ export class Game {
     } else this.air = 1
     for (const e of this.enemies) {
       this.stepEnemy(e,world,dt)
-      const facing=e.pickup?.drop.pos || (e.seek && e.goal) || e.flyby || e.lock || this.pos
+      const facing=e.patrol?.goal || e.pickup?.drop.pos || (e.seek && e.goal) || e.flyby || e.lock || this.pos
       e.gait.update(e,facing,world,this.space)
     }
     for (const b of this.bolts) if (!b.remove) this.stepBolt(b,world)
