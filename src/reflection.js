@@ -9,6 +9,11 @@ const flip=new Matrix4().makeScale(1,-1,1)
 export function reflectCamera(camera,mirror) {
   mirror.matrixWorld.copy(camera.matrixWorld).premultiply(flip).multiply(flip)
   mirror.matrixWorld.decompose(mirror.position,mirror.quaternion,mirror.scale)
+  // A backend may rebuild the projection when it switches coordinate
+  // systems on its first render. Keep the lens parameters in sync too.
+  mirror.fov=camera.fov
+  mirror.zoom=camera.zoom
+  mirror.aspect=camera.aspect
   mirror.coordinateSystem=camera.coordinateSystem
   mirror.projectionMatrix.copy(camera.projectionMatrix)
   mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse)

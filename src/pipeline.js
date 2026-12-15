@@ -241,6 +241,10 @@ export class Pipeline {
     const renderer = this.renderer
     const data = this.data
     data.optics.value = Number(optics)
+    if (camera.coordinateSystem !== renderer.coordinateSystem) {
+      camera.coordinateSystem = renderer.coordinateSystem
+      camera.updateProjectionMatrix()
+    }
     const projection = camera.projectionMatrix.elements
     camera.updateMatrixWorld()
     data.frustum.value.set(1 / projection[0], 1 / projection[5])

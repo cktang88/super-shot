@@ -17,6 +17,7 @@ for (const [backend,coordinates] of [['WebGL2',WebGLCoordinateSystem],['WebGPU',
       eye.updateMatrixWorld()
       const original=eye.matrixWorld.clone()
       reflectCamera(eye,mirror)
+      mirror.updateProjectionMatrix()
       assert.ok(eye.matrixWorld.equals(original))
       assert.equal(mirror.coordinateSystem,coordinates)
       assert.ok(Math.abs(mirror.matrixWorld.determinant()-1)<1e-6)
