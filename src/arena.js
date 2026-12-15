@@ -1,3 +1,4 @@
+import { deckWear, exterior } from './exteriors.js'
 import * as THREE from 'three/webgpu'
 import { materialColor, normalView, positionViewDirection, positionWorld, texture, uv } from 'three/tsl'
 
@@ -593,6 +594,7 @@ function deck(parent, map, pal, index, rand) {
   ctx.fillStyle = wash(ctx,['#36355849','#677c9d02','#fff8e72e','#52568d35'],-X,Z,X,-Z)
   ctx.fillRect(-X,-Z,W,H)
 
+  deckWear(ctx,index,randomGenerator(5543+index))
   const solids = [...map.boxes, [0,-Z,W,.1,1],[-X,0,.12,H,1],[0,Z,W,.1,1],[X,0,.12,H,1]]
   for (const [x,z,w,d,h] of solids) {
     const l=x-w*.5, r=x+w*.5, t=z-d*.5, b=z+d*.5
@@ -1354,6 +1356,9 @@ export function createArena(scene, index = 0) {
   balustrade(b,map,glows,index)
   daylight(b,pal.city,.1)
   b.mesh(parent,patina())
+  b = new Masonry()
+  exterior(parent,b,index,randomGenerator(582+index),animate,decal,Masonry)
+  b.mesh(parent)
   b = new Masonry()
   rooftops(b,pal,index,rand,glows,parent)
   utilityRoom(parent,b,map,index)

@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import { planter, paperTrail, print, supplyTray } from './workday.js'
 import { Masonry, paint, paper, patina, randomGenerator, stroke, brush, wash, haze } from './kit.js'
 
 // Banking hall, customer desks and mezzanine. The upper floor spans three staircases.
@@ -69,6 +70,8 @@ function floor(parent,rand) {
   }
 
 
+  inlay(c)
+  paperTrail(c,true)
   // Long bars of skylight and the soft directional shadows of the mullions.
   for (let i=-4;i<=4;i++) {
     const x = i*4
@@ -237,20 +240,125 @@ function lobby(b,parent,rand) {
   }
 }
 
+// A stone compass rose in the banking hall. The bands end at the base of
+// the staircase. Scuffs and changing sunlight run across all materials.
+function inlay(c) {
+  c.fillStyle='#738a93'
+  c.fillRect(-1.92,-3,3.84,18)
+  for(let side of sides) {
+    for(const d of [1.77,1.66]) stroke(c,'#d3b88d',.037,side*d,-3,side*d,15)
+    for(let i=0;i<60;i++) {
+      const z=-2.74+i*.306
+      stroke(c,'#a7b4b1',.025,side*1.735,z,side*1.693,z+.11,side*1.735,z+.22)
+    }
+  }
+  c.save()
+  c.translate(0,7.18)
+  for (const radius of [1.29,1.22,.83,.26]) {
+    c.strokeStyle='#dbc6a1'
+    c.lineWidth=.027
+    c.beginPath()
+    c.arc(0,0,radius,0,PI*2)
+    c.stroke()
+  }
+  for (let i=0;i<16;i++) {
+    const reach=i%2?.682:i%4?.927:1.14
+    for(const s of sides) {
+      c.fillStyle=s>0?'#536574':'#c9be9a'
+      c.beginPath()
+      c.moveTo(0,reach); c.lineTo(s*.069,.306); c.lineTo(0,.26)
+      c.fill()
+    }
+    c.rotate(PI/8)
+  }
+  c.restore()
+}
+
+function bankingHours(parent,b) {
+  const bronze='#97764e', brass='#cfac74', blue='#35505d'
+  for(const [i,[x,z,w,d,h,y=0]] of [...desks,counter,booth].entries()) {
+    const a=Math.max(w,d), f=Math.min(w,d)
+    b.at(x,y,z,w<d ? -PI*.5*Math.sign(x):0,()=>{
+      for(const s of sides) {
+        const front=s*(f*.5+.011)
+        b.panel(0,.494,front,a-.072,.623,blue,.58)
+        for(const height of [.199,.779]) b.panel(0,height,front+s*.002,a-.083,.027,brass)
+        for(let j=-3;j<=3;j++) {
+          const step=a/7
+          b.panel(j*step,.487,front+s*.002,step-.044,.512,'#59706f',.73)
+          b.panel(j*step,.487,front+s*.003,step-.093,.471,blue,.78)
+        }
+      }
+      const y0=h*.87+.055
+      // Each place has a payment terminal and a slim, green-glass desk lamp.
+      for(const s of sides) {
+        if(i>=8 && s===1) continue
+        const x=s*a*.412
+        b.box(x,y0+.029,.11,.196,.058,.171,bronze,.04)
+        b.box(x,y0+.195,.11,.026,.33,.026,brass)
+        b.box(x,y0+.355,.11,.355,.115,.147,'#38645a',.047,.82)
+        b.box(x,y0+.302,.11,.319,.018,.113,led)
+        b.box(x-.064*s,y0+.257,.11,.008,.097,.008,brass)
+        if(i<8) {
+          const ux=s*a*.25
+          b.box(ux,y0+.13,-.174,.065,.21,.059,slate)
+          b.box(ux,y0+.251,-.174,.435,.265,.043,ink,.009)
+          b.panel(ux,y0+.25,-.151,.401,.236,'#365564')
+          b.panel(ux,y0+.304,-.149,.371,.043,light)
+          for(let j=0;j<4;j++) b.panel(ux-.046,y0+.262-j*.026,-.148,.25-j*.024,.01,silver)
+        }
+      }
+      if(i<8) {
+        supplyTray(b,-.43,y0,.018,-.11)
+        // Paper packets with contrasting sleeves left in a stack.
+        for(let j=0;j<3;j++) b.at(.41,y0+.022+j*.043,.045,.17*j,()=>{
+          b.box(0,0,0,.228,.044,.135,'#9fae98')
+          b.box(0,.001,0,.071,.047,.14,brass)
+        })
+      }
+    })
+  }
+  // Recessed luminous ceiling panels and a double row of hanging pendants.
+  for(let i=-4;i<4;i++) for(let k=-4;k<4;k++)
+    b.box(i*3+1.5,11.51,k*3.6+1.8,2.77,.028,3.36,'#ffeec8')
+  for(const side of sides) {
+    for(let j=0;j<4;j++) {
+      const y=6.79+j*.29, z=6.63-4.7*j
+      b.at(side*4.17,y,z,0,()=>{
+        b.box(0,(11.6-y)/2,0,.027,11.6-y,.027,ink)
+        b.box(0,.51,0,.246,.34,.246,bronze,.088)
+        b.box(0,.32,0,.61,.076,.61,brass,.185)
+        b.box(0,.06,0,.453,.48,.453,led,.141,.98)
+        b.box(0,-.197,0,.504,.058,.504,bronze,.163)
+        for(let i=0;i<6;i++) b.at(0,0,0,i*PI/3,()=>b.panel(0,.06,.245,.024,.49,bronze))
+      })
+    }
+    for(const z of [-8,-3.94,.24]) planter(b,side*8.82,3.49,z,-side*PI/2,6,Math.trunc(z*91)+543)
+    planter(b,side*6,3.46,-9.823,0,8,493+side)
+  }
+  for(let j=0;j<21;j++) {
+    const y=(j+1)*3.6/21,z=-3-(j+.5)/3
+    b.box(0,y+.005,z,3.84,.012,.34,'#526c79')
+    b.box(0,y-.064,z+.173,3.84,.153,.017,'#425867')
+    for(const dx of [-1.77,-1.66,1.66,1.77]) b.box(dx,y+.015,z,.031,.008,.34,brass)
+  }
+  return sides.map(s=>print(parent,b,s*6.72,7.55,2.14,2.03,3.62,-s*.14,11.36,true))
+}
+
 export function build(scene) {
   const parent = new T.Group()
   parent.name='Northbank'
   const {background,fog}=scene
   scene.add(parent)
   scene.background=new T.Color('#e8edf4')
-  scene.fog=new T.Fog('#dcedfa',6,51)
+  scene.fog=new T.Fog('#dcedfa',9,62)
   const rand=randomGenerator(348)
   floor(parent,rand)
   const b=new Masonry()
   fixtures(b)
   lobby(b,parent,rand)
+  const animate=bankingHours(parent,b)
   b.mesh(parent,patina())
-  const animate=[]
   haze(parent,[[13,7,-7],[-13,7,-5],[0,11,-8]],{trim:led},rand,animate)
   return {
     update(time) { for (const tick of animate) tick(time) },

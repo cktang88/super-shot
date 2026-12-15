@@ -58,6 +58,286 @@ const concrete = '#a3afb5', steel = '#7b909a', iron = '#4c616e', dark = '#344754
 const lit = '#f4ffff', silver = '#c0d0d1', caution = '#e4bd58', line = '#517c83'
 const mist = '#dde6e7'
 
+// A thin brass key pattern, glazed tile joints and green cartouches recall
+// the older ceramic work that survives amid the modern platforms.
+function frieze(ctx,width,y) {
+  ctx.save()
+  ctx.translate(0,y)
+  ctx.fillStyle='#375952'
+  ctx.fillRect(0,0,512,width)
+  const n=Math.round(512/width), w=512/n
+  for(let i=0;i<n;i++){
+    ctx.save()
+    ctx.translate(w*i,0)
+    ctx.scale(w/10,width/10)
+    stroke(ctx,'#d9c796',1.24,0,8,8,8,8,2,4,2,4,5.2,6,5.2)
+    stroke(ctx,'#d9c796',1.24,2,8,2,2,-2,2)
+    ctx.restore()
+  }
+  ctx.fillStyle='#22313573'
+  for(let i=0;i<512;i+=5)ctx.fillRect(i,0,1,width)
+  for(let j=0;j<width;j+=5)ctx.fillRect(0,j,512,1)
+  ctx.restore()
+}
+
+// A pasted notice or a folded free paper. All the ink is part of the
+// existing pillar and floor atlases, including contact shadows and creases.
+function newsprint(ctx,rand,x,y,w,a,notice=false) {
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.rotate(a)
+  ctx.scale(w/100,w/100)
+  ctx.fillStyle='#30465b49'
+  ctx.fillRect(-48,-68,101,143)
+  ctx.fillStyle=notice ? '#fff1be' : '#e3e3db'
+  ctx.fillRect(-50,-70,100,140)
+  const ink=notice ? '#995d36' : '#455560'
+  ctx.fillStyle=ink
+  ctx.fillRect(-48,-67,96,24)
+  text(ctx,notice?'SERVICE':'THE PRESS',15,0,-54,'#fbf5e4')
+  text(ctx,notice?'NO EXPRESS':'NIGHT RUN',13,0,-32,dark)
+  ctx.fillStyle=notice ? '#afa88a' : '#6b8085'
+  ctx.fillRect(-44,-21,54,39)
+  for(let i=0;i<8;i++) {
+    ctx.fillStyle='#33485a88'
+    const h=rand()*25
+    ctx.fillRect(-42+6*i,17-h,5,h)
+  }
+  ctx.fillStyle='#324859ad'
+  for(let j=0;j<19;j++)for(let i=0;i<3;i++){
+    if(i<2 && j<9)continue
+    ctx.fillRect(i*30-44,j*4.5-20,20+rand()*7,2)
+  }
+  ctx.fillStyle='#405b6735'
+  ctx.fillRect(-4,-70,3,140)
+  ctx.fillRect(-50,4,100,3)
+  if(notice) {
+    ctx.fillStyle='#c0b68db3'
+    for(const p of [-1,1])ctx.fillRect(-22,p*69-6,44,12)
+  }
+  ctx.restore()
+}
+
+function platformWear(ctx) {
+  const rand=randomGenerator(379)
+  // Worn passenger paths and a painted split for the transfer stairs.
+  for(const s of sides){
+    const x=s*2.83
+    ctx.save()
+    ctx.translate(x,11.7)
+    ctx.rotate(s*.72)
+    ctx.globalAlpha=.76
+    ctx.lineWidth=.043
+    ctx.strokeStyle='#dadcbc'
+    ctx.strokeRect(-.46,-1.31,.92,2.62)
+    stroke(ctx,'#e9e6cc',.11,0,.14,0,-.91)
+    stroke(ctx,'#e9e6cc',.11,-.29,-.62,0,-.94,.29,-.62)
+    ctx.fillStyle='#476264'
+    ctx.beginPath()
+    ctx.arc(0,.7,.39,0,PI*2)
+    ctx.fill()
+    text(ctx,s<0?'N':'Q',.53,0,.73,'#fde3a5')
+    ctx.restore()
+  }
+  for(let i=0;i<660;i++) {
+    ctx.save()
+    ctx.translate(rand()*29-14.5,rand()*35-17.5)
+    ctx.rotate(rand()*PI)
+    stroke(ctx,i%4?'#33465621':'#e7f1f55c',.014+rand()*.035,-.05,0,.08,0,.13,-.029)
+    ctx.restore()
+  }
+  for (const [x,z] of [[-3.05,11.59],[1.91,10.37],[6.4,9.98],[-5.7,10.29],
+    [-3.33,4.41],[9.87,3.46],[-6.21,-4.12],[11.42,-12],[-8.8,-15.1]]) {
+    newsprint(ctx,rand,x,z,.31+rand()*.12,rand()*4)
+    for(let i=0;i<8;i++){
+      ctx.save()
+      ctx.translate(x+rand()*1.35-.7,z+rand()*1.41-.7)
+      ctx.rotate(rand()*PI)
+      ctx.fillStyle=i%3?'#dee0d6':'#d7bd79'
+      ctx.fillRect(0,0,.082,.047)
+      ctx.fillStyle='#385966'
+      ctx.fillRect(0,.011,.082,.01)
+      ctx.restore()
+    }
+  }
+}
+
+// Carry-on luggage and tied press bundles stay inside existing seat bounds.
+// The open halves of the benches still hold the player's pickups.
+function luggage(b,x,y,z,yaw) {
+  b.at(x,y,z,yaw,()=>{
+    b.box(0,.012,0,.51,.021,.35,dark,.04)
+    b.box(0,.276,0,.427,.484,.283,'#815f45',.045,.95)
+    b.box(0,.27,0,.43,.019,.286,'#493f39',.042)
+    for(const side of sides){
+      b.box(side*.135,.276,0,.046,.49,.291,'#473d38',.016)
+      b.box(side*.135,.29,.151,.057,.075,.012,caution)
+      b.box(side*.135,.29,.159,.035,.051,.008,dark)
+      b.box(side*.057,.521,0,.016,.069,.034,dark)
+    }
+    b.box(0,.558,0,.13,.028,.035,dark)
+    b.box(-.068,.406,.15,.07,.111,.009,'#eee0bc')
+  })
+}
+function bundles(b,x,y,z,yaw){
+  b.at(x,y,z,yaw,()=>{
+    for(let i=0;i<7;i++) b.box(.008*sin(i),.018+i*.027,0,.345,.026,.395,i%2?'#bfc4bc':'#9ba6a3',.011)
+    for(const s of sides)b.box(s*.096,.1,0,.013,.201,.401,'#926d4e')
+    b.box(0,.1,0,.352,.2,.016,'#85684f')
+  })
+}
+
+function hardware(b) {
+  luggage(b,-2.77,.47,3.7,.13)
+  bundles(b,4.71,.47,3.72,-.085)
+  bundles(b,-6.7,.47,-9.22,.38)
+  luggage(b,6.63,.47,-7.56,-1.49)
+  luggage(b,-5.63,4.07,-15.25,-.14)
+  bundles(b,5.63,4.07,-15.21,.25)
+  for(const [x,z,w,d,h,y=0] of map.boxes) {
+    if(h<2)continue
+    // Recessed pipes with clamps, enamel instrument boxes, riveted corners.
+    b.at(x,y,z,0,()=>{
+      const edge=Math.sign(x)*(w/2-.13)
+      for(const s of sides){
+        for(const a of sides)b.box(edge+a*.048,h/2,s*d/2,.063,h-.14,.073,steel,.022)
+        for(let j=0;j<4;j++)b.box(edge,.38+j*.7,s*d/2,.194,.051,.097,iron,.008)
+        b.box(edge,1.315,s*d/2,.235,.419,.127,'#496562',.025)
+        b.box(edge,1.322,s*(d/2+.068),.144,.25,.02,iron)
+        b.box(edge,1.352,s*(d/2+.08),.113,.061,.016,caution)
+        for(const t of sides)for(let k=0;k<7;k++)
+          b.box(t*(w/2-.031),.3+k*.34,s*d/2,.025,.028,.02,silver)
+      }
+    })
+  }
+  for(const s of sides) {
+    // Steel service trusses and amber porcelain cable supports under the bridge.
+    b.box(0,3.166,s*2.4-1,18,.071,.124,dark)
+    b.box(0,3.53,s*2.4-1,18,.082,.124,steel)
+    for(let i=-21;i<=21;i++){
+      const x=i*.415
+      b.box(x,3.32,s*2.4-1,.047,.326,.081,iron)
+      b.box(x,3.31,s*2.44-1,.062,.085,.044,'#ac9665')
+    }
+  }
+}
+
+// Small sheets catch the cross-draft when the local pulls away. A single
+// dynamic mesh shares the same material as the solid pieces.
+function litter(group,animate){
+  const rand=randomGenerator(477)
+  const b=new Masonry()
+  for(let i=0;i<23;i++) {
+    const x=rand()*27-13.5,z=rand()*26-10
+    b.at(x,0,z,rand()*PI,()=>{
+      const w=.044+.069*rand()
+      for(const s of sides) b.face([[-w,.027,0],[w,.027,0],[w,.009,s*w*.83],[-w,.009,s*w*.83]],s>0?'#b0aaa0':'#e3e3dc')
+    })
+  }
+  const g=b.mesh(group).geometry
+  const p=g.attributes.position
+  p.setUsage(T.DynamicDrawUsage)
+  animate.push(t=>{
+    for(let i=0;i<p.count;i++) {
+      const j=~~(i/8), a=t*1.84+j*11.52
+      const lift=Math.max(0,cos(t*.8+j))**7
+      const f=b.p[i*3+2]-b.p[j*24+2]
+      p.setXYZ(i,b.p[i*3]+lift*.68*sin(a),b.p[i*3+1]+lift*(.16+.031*cos(a*5)+f*sin(a*4)),
+        b.p[i*3+2]+lift*.24*sin(a*.71))
+    }
+    p.needsUpdate=true
+  })
+}
+
+// Wayfinding, printed route bulletins and illuminated arrival times all
+// share one extra atlas. The board hangs above the lower walking route.
+function boards(group,b) {
+  const c=paper(1024,512)
+  const panels=new Panels()
+  for (const [i,label] of ['ASTORIA','FOREST HILLS','Waiting area','Exit  /  Canal St'].entries()) {
+    c.save()
+    c.translate(i*256,0)
+    const background=i===2?'#dfac50':'#142834'
+    c.fillStyle=background
+    c.fillRect(0,0,256,128)
+    c.save()
+    c.translate(0,64)
+    c.scale(1,i<2?3.8:3.44)
+    c.translate(0,-32)
+    if(i<2) {
+      c.fillStyle='#e9c365'
+      c.beginPath()
+      c.arc(25,32,18,0,PI*2)
+      c.fill()
+      text(c,i?'R':'N',25,25,33,dark)
+      text(c,label,i?16:19,51,33,'#ffce82','left')
+      text(c,i?'6 min':'2 min',17,246,33,'#f4c478','right')
+      c.fillStyle='#15263363'
+      for(let x=2;x<256;x+=2)c.fillRect(x,0,.45,64)
+      for(let y=2;y<64;y+=2)c.fillRect(0,y,256,.6)
+    } else if(i===2){
+      text(c,label,22,12,31,'#253338','left')
+      text(c,'候車區',22,242,31,'#253338','right')
+    } else text(c,label,25,128,32)
+    c.restore()
+    c.restore()
+  }
+  for(const s of sides){
+    for (const end of sides) {
+      const x=4.6*s,z=-1+2.43*end
+      b.box(x,3.15,z,4.33,.608,.137,iron,.023)
+      panels.quad(x,3.15,z+.078*end,4.21,.526,end>0?0:PI,s>0?1:0)
+    }
+    for(const [x,y,z,yaw] of [[12.5*s,6.9,5.16,0],[12.5*s,7.16,-11,0],[5.5*s,7.11,-18,0]]){
+      b.box(x,y,z,3.55,.542,.127,iron,.02)
+      for(const a of sides)b.box(x+a*1.52,(y+9.12)/2,z,.044,9.12-y,.044,dark)
+      panels.quad(x,y,z+.07,3.46,.468,yaw,2)
+      panels.quad(x,y,z-.07,3.46,.468,yaw+PI,3)
+    }
+  }
+  // Local shops advertise on the other side of the tracks.
+  for(let i=0;i<3;i++){
+    c.save()
+    c.translate(i*256,128)
+    c.fillStyle=['#9c684a','#53736f','#36506a'][i]
+    c.fillRect(0,0,256,128)
+    c.fillStyle=['#e6c788','#bbb889','#7595a3'][i]
+    if(i===0){
+      for(let j=0;j<3;j++){
+        c.beginPath()
+        c.ellipse(175+j*18,67,11,46,.34,0,2*PI)
+        c.fill()
+      }
+    } else if(i===1){
+      c.beginPath()
+      c.arc(193,52,46,0,PI)
+      c.fill()
+      for(const x of [174,192,210])
+        stroke(c,'#ece2bb',3,x,44,x+3,34,x,24)
+    } else {
+      for(let j=0;j<9;j++){
+        c.beginPath()
+        c.arc(190,65,50-j*4,0,PI*2)
+        c.fill()
+        c.fillStyle=j%2?'#f3dfa7':'#475868'
+      }
+    }
+    c.fillStyle='#172c4366'
+    c.fillRect(0,0,144,128)
+    text(c,['BAKERY','TEA CO.','VINYL'][i],30,10,51,'#fcf8e0','left')
+    text(c,['Bowery & Canal','Open until 10pm','7  /  Delancey St'][i],14,10,83,'#fcf8e0','left')
+    c.restore()
+  }
+  for (const s of sides) for (let i=0;i<4;i++) {
+    const z=(i-1.5)*8.15
+    for(const y of [1.49,5.8]) {
+      b.box(s*21.05,y,z,.1,2.19,4.31,dark)
+      panels.quad(s*20.99,y,z,4.15,2.05,-s*PI/2,4+(i+(s<0?1:0)+(y>4?1:0))%3)
+    }
+  }
+  panels.mesh(group,paint(c))
+}
+
 // Damp brushed concrete below the crosswalks, with poured slab seams,
 // yellow tactile edging and a noisy linear reflection under the strip lights.
 function ground(parent,rand) {
@@ -128,6 +408,7 @@ function ground(parent,rand) {
       ctx.fillRect(x-w/2-j*.044,z-d/2,w+j*.088,d+j*.009)
     }
   }
+  platformWear(ctx)
   const deck = new T.Mesh(new T.PlaneGeometry(32,38),new T.MeshBasicMaterial({map:paint(ctx)}))
   deck.rotation.x = -PI/2
   parent.add(deck)
@@ -167,6 +448,22 @@ function gallery(parent,rand) {
   for(let i=-5; i<=4; i++) {
     stroke(ctx,'#31445530',.49,-16,6.4*i-5.5,16,6.4*i+5.5)
     stroke(ctx,'#3144552e',.15,-16,6.4*i-6.2,16,6.4*i+4.8)
+  }
+  const scraps=randomGenerator(5132)
+  for (const [x,z] of [[-12,1.34],[11.65,2.21],[10.08,-7],[-11.32,-9],
+      [-1.8,-2.12],[2.5,.38],[.3,-14.27],[8,-15.43],[-7,-14.02]]) {
+    newsprint(ctx,scraps,x,z,.414,scraps()*PI)
+    for(let j=0;j<5;j++) {
+      ctx.fillStyle=j%2?'#38505282':'#efd7a8'
+      ctx.fillRect(x+scraps()-.5,z+scraps()-.5,.113,.076)
+    }
+  }
+  for(const s of sides){
+    ctx.fillStyle='#f3cf74'
+    ctx.fillRect(s>0?15.47:-16,-19,.53,24)
+    ctx.fillStyle='#594f4c78'
+    for(let row=0;row<4;row++)for(let j=0;j<196;j++)
+      ctx.fillRect(s*(15.51+row*.123),-19+j*.122,.045,.048)
   }
   const positions=[],uvs=[],indices=[]
   for (const [x,z,w,d,,base] of map.boxes) {
@@ -316,9 +613,20 @@ function atlas(rand) {
         ctx.fillStyle=art?'#5e8894':'#dce2e0'
         ctx.fillRect(129,201,263,187)
         if (art) {
-          text(ctx,'NIGHT',62,257,253)
-          text(ctx,'SHIFT',62,257,310)
-          text(ctx,'MIDNIGHT JAZZ',18,257,365)
+          ctx.fillStyle='#283f50'
+          ctx.beginPath()
+          ctx.arc(316,285,78,0,2*PI)
+          ctx.fill()
+          for (const [r,tone] of [[61,'#92b3be'],[50,'#527990'],[27,'#d9bc78']]){
+            ctx.strokeStyle=tone
+            ctx.lineWidth=r===27?22:3
+            ctx.beginPath()
+            ctx.arc(316,285,r,0,2*PI)
+            ctx.stroke()
+          }
+          text(ctx,'NIGHT',54,142,248,'#fff','left')
+          text(ctx,'SHIFT',54,142,300,'#fff','left')
+          text(ctx,'MIDNIGHT JAZZ',18,225,361)
         } else {
           text(ctx,'Subway Map',21,228,217,dark)
           stroke(ctx,'#93b5bc',18,218,382,257,373,327,283,322,236)
@@ -358,6 +666,25 @@ function atlas(rand) {
         ctx.fillRect(30,121,451,179)
         ctx.fillStyle='#e1ece8'
         ctx.fillRect(44,132,424,11)
+        // Restrained silhouettes sit behind the pane, poles and reflections.
+        // The moving cars remain outside the playable platforms.
+        if(i!==10) for(const n of i===9?[0,2,3]:i===8?[1,2]:[0]) {
+          const x=87+n*106, y=196+18*cos(n*1.5+i)
+          ctx.fillStyle='#354959a3'
+          ctx.beginPath()
+          ctx.ellipse(x,y,24,30,.18,0,2*PI)
+          ctx.fill()
+          ctx.beginPath()
+          ctx.moveTo(x-45,300)
+          ctx.lineTo(x-42,y+51)
+          ctx.quadraticCurveTo(x-42,y+16,x+8,y+21)
+          ctx.quadraticCurveTo(x+58,y+33,x+46,300)
+          ctx.fill()
+        }
+        ctx.fillStyle='#ccd8cfb3'
+        for(const x of [85,421])ctx.fillRect(x,143,5,154)
+        stroke(ctx,'#dbecec47',28,224,149,113,288)
+        stroke(ctx,'#dbecec1c',47,428,165,339,273)
         ctx.fillStyle='#495a66'
         ctx.fillRect(240,110,10,196)
         ctx.fillRect(31,179,449,8)
@@ -401,6 +728,16 @@ function atlas(rand) {
         }
       }
     }
+    if(i<8) {
+      frieze(ctx,i<4?36:18,i<4?42:22)
+      if(i===2) newsprint(ctx,rand,84,221,86,-.12,true)
+      if(i===3) newsprint(ctx,rand,438,370,68,.08,true)
+      if(i===1||i===2){
+        ctx.fillStyle='#324754'
+        ctx.fillRect(154,418,205,44)
+        text(ctx,'CANAL STREET',24,256,443,'#f6ebd4')
+      }
+    }
     for(let j=0;j<160;j++) {
       brush(ctx,rand()*502,rand()*510,8+rand()*108,1+rand()**2*19,-.37,
         j%2 ? '#354b6113':'#f6ffff1b',rand)
@@ -417,20 +754,20 @@ function atlas(rand) {
 // Broad tiled columns and worn steel kick plates. Keep the signs at eye
 // height when descending the two flights into the lower bay.
 function pillar(b,panels,x,z,w,d,h,y) {
-  b.box(0,.076,0,w,.152,d,iron,.026)
+  b.box(0,.076,0,w,.152,d,'#345951',.026)
   b.box(0,h-.085,0,w,.17,d,steel,.017)
   for (const s of sides) {
-    panels.quad(x,y+h/2,z+s*(d/2-.015),w-.034,h-.26,s>0?0:PI,s>0?(x<0?0:1):2)
-    panels.quad(x+s*(w/2-.015),y+h/2,z,d-.034,h-.26,s*PI/2,s>0?(z>5?2:3):(z>5?3:1))
-    for(const k of sides) b.box(s*(w/2-.029),h/2,k*(d/2-.029),.058,h-.2,.058,iron)
+    panels.quad(x,y+h/2,z+s*(d/2-.015),w-.034,h-.26,s>0?0:PI,s>0?(x<0?0:1):(x<0?1:2))
+    panels.quad(x+s*(w/2-.015),y+h/2,z,d-.034,h-.26,s*PI/2,s>0?(z>5?2:3):(z>5?3:2))
+    for(const k of sides) b.box(s*(w/2-.029),h/2,k*(d/2-.029),.058,h-.2,.058,'#335347')
   }
 }
 
 function bench(b,w,d,h) {
   const front=d*.48, back=front-.57
-  b.box(0,.22,0,w-.19,.42,d*.83,iron,.07)
-  for(let i=0; i<5; i++) b.box(0,.434,front-(i+.5)*.114,w,.072,.103,steel,.014)
-  for(let i=0; i<4; i++) b.box(0,h-.062-i*.13,back-.112+i*.009,w,.117,.15,steel,.03)
+  b.box(0,.22,0,w-.19,.42,d*.83,'#3d5654',.07)
+  for(let i=0; i<5; i++) b.box(0,.434,front-(i+.5)*.114,w,.072,.103,'#9d805f',.014)
+  for(let i=0; i<4; i++) b.box(0,h-.062-i*.13,back-.112+i*.009,w,.117,.15,'#987d60',.03)
   b.box(0,.493,(back-d*.5)/2,w,.145,back+d*.5,iron,.04)
   for (const s of [-1,0,1]) {
     const x=s*(w/2-.071)
@@ -651,7 +988,7 @@ export function build(scene) {
   group.name='Subway'
   scene.add(group)
   const fog=scene.fog, background=scene.background
-  scene.fog=new T.Fog(mist,10,39)
+  scene.fog=new T.Fog(mist,12,49)
   scene.background=new T.Color(mist)
   const key=new T.DirectionalLight('#effaff',2.25)
   key.position.set(6,14,-5)
@@ -663,6 +1000,9 @@ export function build(scene) {
   ground(group,rand)
   gallery(group,rand)
   structure(b,panels)
+  hardware(b)
+  boards(group,b)
+  litter(group,animate)
   tracks(b,panels)
   roof(b)
   lightStrips(group)

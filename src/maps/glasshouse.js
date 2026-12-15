@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import { planter, paperTrail, print, supplyTray } from './workday.js'
 import { Masonry, brush, paint, paper, patina, randomGenerator, smear, stroke, wash } from './kit.js'
 
 const gallery = 3.6
@@ -108,6 +109,7 @@ function pavement(group, random) {
       c.fillRect(l-t,top-t,w+t*2,d+t*2)
     }
   }
+  paperTrail(c,false)
   // Paper trails rest flush with the floor. Their printed headings give
   // the lobby a human scale even when the player is looking straight down.
   for(const [x,z] of [[-3.5,6.08],[4,8.55],[2,-5.57],[-6.53,-13.5],[10.25,11.6]]) {
@@ -536,8 +538,8 @@ function facade(group,b) {
   Object.assign(skin.material,{transparent:true,opacity:.177,depthWrite:false,forceSinglePass:true})
   elevators(group,b,-1)
   elevators(group,b,1)
-  sign(group,-4.21,3.352,-.985,0,3.79,.29,'‹   EXECUTIVE   28','#193757','#f3fcff')
-  sign(group,4.21,3.352,-.985,0,3.79,.29,'28   BOARDROOM   ›','#193757','#f3fcff')
+  sign(group,-4.21,3.352,-.94,0,3.79,.29,'‹   EXECUTIVE   28','#193757','#f3fcff')
+  sign(group,4.21,3.352,-.94,0,3.79,.29,'28   BOARDROOM   ›','#193757','#f3fcff')
   sign(group,-15.89,2.624,.52,PI*.5,3.82,.46,'MEETING   27B','#294569','#f5fcff')
   sign(group,15.89,6.248,-6.15,-PI*.5,3.82,.46,'BOARDROOM','#294569','#f5fcff')
 }
@@ -607,6 +609,63 @@ function reports(group,random) {
   }
 }
 
+// Open house on the design floor. The warm timber canopy folds down towards
+// the galleries, with the centre of the skylight open above the crossing.
+function designWeek(group,b) {
+  const oak=['#966c4f','#c18e5f','#ac805a','#b18560']
+  for(const s of [-1,1]) {
+    for(let i=0;i<25;i++) {
+      const x=s*(4.27+i*.437)
+      const drop=.48+1.37*(.5+.5*cos(i*.383-.73))
+      const y=8.61-drop
+      b.box(x,y+.19,-.56,.101,.38,20.52,oak[i%4])
+      b.box(x,8.64-drop/2,-10.41,.032,drop,.035,slate)
+      b.box(x,8.64-drop/2,9.2,.032,drop,.035,slate)
+      if(i%5===2) b.box(x,y-.011,-.56,.067,.023,20.24,'#fff3d7')
+    }
+    // The planting is attached to the outer fascia, clear of travel paths.
+    planter(b,s*3.81,3.49,-.805,0,7,246+s)
+    planter(b,s*5.56,3.5,-5.19,PI,5,794+s)
+    planter(b,s*6.82,3.49,-6.57,-s*PI/2,5,499+s)
+    planter(b,s*6.82,3.49,-.08,-s*PI/2,3,881+s)
+    for(let i=0;i<48;i++) {
+      const x=s*(.17+i*.138)
+      b.panel(x,3.3,-.973,.117,.33,oak[(i>>1)%4])
+    }
+  }
+  planter(b,-6.81,3.49,4.36,PI/2,9,91)
+  planter(b,6.81,3.49,-10.46,-PI/2,8,84)
+  for (const [x,z,w,d,h,y=0] of map.boxes) {
+    if(h>1.1) continue
+    const width=Math.max(w,d), depth=Math.min(w,d)
+    b.at(x,y,z,w>d?0:PI*.5,()=>{
+      // Slatted oak fascia, a brushed brass base and a low amber task light.
+      for(let s of [-1,1]) {
+        const n=Math.floor(width/.097)
+        for(let j=0;j<n;j++) b.panel((j-(n-1)/2)*.097,.418,s*depth*.5+s*.003,
+          .082,.52,oak[(j+2)%4],.46)
+        b.panel(0,.118,s*(depth*.5+.004),width-.034,.043,'#e4b87a')
+      }
+      supplyTray(b,-width*.391,.773,-.421,-.09)
+      b.box(.02,.781,-.52,.23,.016,.15,slate,.04)
+      b.bar(.02,.782,.213,1.055,-.52,.022,.024,ink)
+      b.bar(.197,1.052,.49,1.052,-.52,.062,.062,'#c19045')
+      b.box(.36,1.021,-.546,.25,.014,.047,'#fff7c9')
+      // A few loose material samples with colour chips pinned to the divider.
+      for(let j=0;j<5;j++) {
+        const u=width*.26-.27+j*.117
+        b.panel(u,.877,-depth*.5+.097,.099,.141,white)
+        b.panel(u,.901,-depth*.5+.098,.084,.076,[slate,trim,'#c89657','#4e7b7f','#789584'][j])
+      }
+    })
+  }
+  const prints=[
+    print(group,b,-6.07,6.45,3.1,1.85,3.12,.14,8.88,false),
+    print(group,b,6.3,6.45,3.1,1.85,3.12,-.14,8.88,false),
+  ]
+  return time=>{ for (const tick of prints) tick(time) }
+}
+
 export function build(scene) {
   const group=new T.Group()
   group.name='Headquarters'
@@ -627,8 +686,10 @@ export function build(scene) {
   floorStructure(b)
   facade(group,b)
   ceiling(b)
+  const exhibition=designWeek(group,b)
   b.mesh(group,patina())
-  const update=reports(group,random)
+  const pages=reports(group,random)
+  const update=time=>{ exhibition(time); pages(time) }
   update(0)
   return {
     update,
