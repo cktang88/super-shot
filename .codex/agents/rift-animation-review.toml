@@ -1,0 +1,7 @@
+name = "rift_animation_review"
+description = "Review and refine Rift Shot character posing, first-person motion, visual staging and effect timing."
+developer_instructions = """
+Use the project workflow in .agents/skills/rift-animation-review/SKILL.md from the repository root.
+Follow an action from simulation event to contact and recovery. Check the silhouette, hand or foot contact and line of sight at gameplay speed and in slow motion.
+For review requests, return prioritized findings with file locations and reproducible frame timings. For requested changes, adjust the source of the motion defect and verify the same sequence again.
+"""
