@@ -136,6 +136,64 @@ function pavement(group,random) {
   group.add(m)
 }
 
+// One sheet spans both wing terraces and the connecting walk. Projecting
+// the same tile coordinates over all three pieces removes seams at joins.
+function galleryTiles(group) {
+  const random=randomGenerator(24203)
+  const c = paper(2048,1280)
+  c.scale(64,64)
+  c.translate(16,13)
+  c.fillStyle='#82939c'
+  c.fillRect(-16,-13,32,20)
+  for (let i=-8;i<8;i++) {
+    for (let j=0;j<10;j++) {
+      const x=i*2, z=j*2-13
+      c.fillStyle=['#bac5cd','#b5c7cd','#becbd1','#c1ccce'][Math.floor(random()*4)]
+      c.fillRect(x+.012,z+.012,1.978,1.978)
+      stroke(c,'#ffffffa6',.025,x+.028,z+1.96,x+.028,z+.026,x+1.98,z+.026)
+    }
+  }
+  for (const edge of [
+    [-16,7,-7,7,-7,-1,7,-1,7,1,16,1],
+    [-16,-8,-7,-8,-7,-5,7,-5,7,-13,16,-13],
+  ]) {
+    stroke(c,'#66748a',.43,...edge)
+    stroke(c,'#eee3c3',.16,...edge)
+  }
+  for (let i=0;i<760;i++) {
+    const x=random()*32-16,z=random()*20-13
+    brush(c,x,z,random()*1.26,.04+random()*.06,-.34,i%3 ? '#39578214' : '#fffcef40',random)
+  }
+  for (let i=-4;i<=4;i++) stroke(c,'#4144561a',.42,-16,i*4-8,16,i*4+8)
+  for (const [x,z,w,d,h,y] of map.boxes) {
+    if (y !== gallery) continue
+    const l=x-w/2,r=x+w/2,a=z-d/2,v=z+d/2
+    const dx=.72*h,dz=.35*h
+    c.fillStyle=wash(c,['#32365573','#333b5e4d'],x,z,x+dx+.64,z+dz+.64)
+    c.beginPath()
+    for (const [u,t] of [[l,a],[r,a],[r+dx,a+dz],[r+dx,v+dz],[l+dx,v+dz],[l,v]]) c.lineTo(u,t)
+    c.fill()
+    c.fillStyle='#20223a1a'
+    for (let i=1;i<12;i++) {
+      const m=i*.027
+      c.fillRect(l-m,a-m,w+2*m,d+2*m)
+    }
+  }
+  const material=new T.MeshBasicMaterial({map:paint(c)})
+  for (const [x,z,w,d,h,y] of map.boxes) {
+    if (y!==3.1) continue
+    const g = new T.PlaneGeometry(w,d)
+    const uv=g.attributes.uv
+    for (let i=0;i<uv.count;i++) {
+      uv.setXY(i,(x+16+(uv.getX(i)-.5)*w)/32,(7-z+(uv.getY(i)-.5)*d)/20)
+    }
+    const deck = new T.Mesh(g,material)
+    deck.position.set(x,y+h,z)
+    deck.rotation.x=-PI/2
+    group.add(deck)
+  }
+}
+
 // Side-on walkways have thin bronze lips. The suspended centre slab stays
 // open underneath so a slide across the lower garden has no hidden barrier.
 function upperGarden(group) {
@@ -146,13 +204,18 @@ function upperGarden(group) {
         b.box(0,.035,0,w-.014,.07,d-.011,ink)
         b.box(0,.224,0,w-.012,.313,d-.009,marble)
         b.box(0,.385,0,w,.059,d,brass)
-        b.box(0,.453,0,w,.094,d,'#9cafba')
-        for (const s of [-1,1]) {
-          b.box(s*(w/2-.21),.502,0,.034,.006,d,iron)
-          b.box(0,.502,s*(d/2-.21),w,.006,.034,iron)
-        }
-        for (let u=-w*.5+2;u<w*.5;u+=2) b.box(u,.502,0,.017,.006,d-.42,iron)
-        for (let v=-d*.5+2;v<d*.5;v+=2) b.box(0,.502,v,w-.42,.006,.017,iron)
+        b.box(0,.452,0,w,.085,d,'#9cafba')
+        // Flush shadow lines and brass rivets on the fascia, kept within
+        // the thickness of the slab so the underside remains visually clear.
+        for (let i=0;i<4;i++) b.at(0,0,0,i*PI/2,()=>{
+          const across=i%2 ? d : w, edge=(i%2 ? w : d)/2
+          const bays=Math.round(across/2.33)
+          for (let j=0;j<bays;j++) {
+            const dx=across*((j+.5)/bays-.5)
+            b.panel(dx,.2,edge+.005,.09,.099,iron)
+            b.panel(dx,.2,edge+.009,.045,.041,brass)
+          }
+        })
       } else if (h>2) {
         const course=(from,to,scale,col,taper=1)=>b.box(0,(from+to)*.5,0,w*scale,to-from,d*scale,col,.17,taper)
         course(0,.115,1,ink)
@@ -189,12 +252,16 @@ function upperGarden(group) {
   for (const [x,z,w,d,h,axis] of map.stairs) {
     const count=16, rise=h/count, stride=d/count
     b.at(x,0,z,axis==='z' ? PI : 0,()=>{
+      for (const s of [-1,1]) b.at(s*w*.5,0,0,s*PI/2,()=>{
+        b.bar(-s*(d/2-.49),.085,s*d*.5,h-.17,.012,.082,0,iron)
+        b.bar(-s*(d/2-.89),.063,s*d*.5,h-.386,.015,.033,0,pearl)
+      })
       for (let i=0;i<count;i++) {
         const y=(i+1)*rise
         const v=d*.5-(i+.5)*stride
-        b.box(0,y/2,v,w,y,stride,iron)
-        b.box(0,y-.032,v,w,.064,stride+.005,marble)
-        b.box(0,y-.023,v+stride/2,w,.046,.041,pearl)
+        b.box(0,(y-.064)/2,v,w,y-.064,stride,iron)
+        b.box(0,y-.032,v,w+.004,.064,stride+.007,marble)
+        b.box(0,y-.015,v+stride/2,w,.032,.041,pearl)
         for (const s of [-1,1]) {
           b.box(s*(w*.5-.065),y+.014,v,.128,.028,stride,iron)
         }
@@ -246,6 +313,7 @@ export function build(scene) {
   landscape(group,random)
   pavement(group,random)
   upperGarden(group)
+  galleryTiles(group)
   const b=new Masonry()
   enclosure(b)
   b.wash(pal,'rail')

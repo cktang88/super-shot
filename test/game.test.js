@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { maps } from '../src/arena.js'
-import { Game, gear, arenas } from '../src/game.js'
+import { maps, arenas } from '../src/levels.js'
+import { Game, gear } from '../src/game.js'
 import { up, vec } from '../src/space.js'
 
 const idle = { x: 0, z: 0 }
@@ -20,15 +20,15 @@ test('all arena starts, spawn locations and pickups are outside solid cover', ()
     const { game } = start(index)
     const check = (p, r) => {
       const where = arenas[index] + ' at ' + p.toArray().join(', ')
-      assert.ok(game.space.clear(p, p, r), where)
+      assert.ok(game.space.clear(up(p,.45), up(p,1.41), r), where)
       assert.ok(Math.abs(p.x) + r <= map.bounds[0] && Math.abs(p.z) + r <= map.bounds[1], where)
     }
     check(game.pos, .33)
     for (const enemy of game.enemies) check(enemy.pos, .365)
-    for (const [x, z] of map.spawns) check(vec(x, 0, z), .365)
+    for (const [x, z, y=0] of map.spawns) check(vec(x, y, z), .365)
     for (const item of game.drops) {
       assert.ok(gear[item.kind])
-      check(item.pos, .19)
+      check(up(item.pos,-.24), .19)
     }
   }
 })
@@ -237,12 +237,12 @@ function playFrame(game, dt) {
   const clear = game.space.clear(eye, target, .03)
   const aligned = Math.abs(wrap(game.yaw - yaw)) < .03
   const approaching = game.bolts.some(b => {
-    if (!b.hostile || b.pos.distanceTo(eye) >= 2.3) return false
+    if (!b.hostile || b.pos.distanceTo(eye) >= (reach || 2.15) + .58) return false
     const direction = b.pos.clone().sub(eye).normalize()
-    return game.dir.dot(direction) > .2 && b.dir.dot(direction) < -.86
+    return !game.scenery.obstructs(eye,b.pos) && game.dir.dot(direction) > .2 && b.dir.dot(direction) < -.86
   })
-  if (approaching && range > 2.5) game.attack(true)
-  else if (!item.ammo) game.toss()
+  if (approaching && range > 1.82) game.attack(!reach)
+  else if (!item.ammo || (item.kind === 'maul' && aligned && clear && range > 4 && range < 9)) game.toss()
   else if (item.kind === 'fists' && game.target()) game.take()
   else if (aligned && clear && (ranged || range < reach - .2)) game.attack()
 
@@ -251,7 +251,7 @@ function playFrame(game, dt) {
   const path = game.space.waypoint(game.pos, enemy.pos)
   const theta = game.yaw - Math.atan2(game.pos.x - path.x, game.pos.z - path.z)
   const input = { x: Math.sin(theta), z: Math.cos(theta) }
-  if (game.pos.distanceTo(path) > 4.2) game.evade(input)
+  if (game.pos.distanceTo(path) > 4.2 && !approaching) game.evade(input)
   game.update(dt, input)
 }
 
@@ -265,7 +265,7 @@ for (const [index, name] of arenas.entries()) {
       assert.equal(game.finished, 'won', 'ended in wave ' + game.wave + ' after ' + game.kills + ' kills')
       assert.ok(game.life > 0)
       assert.equal(game.remaining, 0)
-      assert.equal(game.kills, [11, 14, 18][index])
+      assert.equal(game.kills, maps[index].waves.flat().length)
       assert.equal(events.filter(type => type === 'clear').length, 3)
       assert.ok(game.score > 0)
     })

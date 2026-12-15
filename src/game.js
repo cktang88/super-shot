@@ -1,6 +1,7 @@
 import { Space, vec, clamp, up, flat } from './space.js'
 
-export const arenas = ['Clocktower', 'Skyrail', 'The Foundry']
+import { Scenery } from './scenery.js'
+import { loadouts } from './levels.js'
 export const gear = {
   pulse:   { name: 'Pulse', ammo: 5, delay: .29, speed: 32 },
   scatter: { name: 'Scatter', ammo: 3, delay: .54, speed: 26 },
@@ -18,24 +19,22 @@ const horizontal = v => Math.hypot(v.x, v.z)
 const dec = (n, dt) => Math.max(0, n - dt)
 const forward = (y, p = 0) => vec(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p))
 const armed = kind => ({ kind, ammo: gear[kind].ammo ?? Infinity })
-const roster = [
-  [['pulse','saber','pulse'], ['scatter','pulse','saber','stream'], ['maul','stream','saber','pulse']],
-  [['stream','saber','scatter','pulse'], ['lance','maul','saber','stream','saber'], ['scatter','maul','pulse','saber','lance']],
-  [['scatter','stream','maul','saber','pulse'], ['saber','lance','maul','stream','saber','pulse'], ['maul','stream','saber','scatter','maul','lance','saber']],
-]
-
 export class Game {
-  constructor(map, index, difficulty, endless, emit = () => {}) {
+  constructor(map, index, difficulty, endless, emit = () => {}, shuffle = false, random = Math.random) {
     this.space = new Space(map)
     this.map = map
+    this.scenery = new Scenery(this)
     this.index = index
+    this.shuffle = shuffle
+    this.random = random
     this.emit = emit
     this.endless = endless
     this.difficulty = difficulty
     this.maxLife = this.life = [4, 2, 1][difficulty]
-    this.pos = vec(0, 0, map.bounds[1] - 3.2)
+    const [px,pz,py] = map.start || [0,map.bounds[1]-3.2,0]
+    this.pos = vec(px,py,pz)
     this.yaw = this.pitch = this.vy = this.slide = this.air = 0
-    this.item = armed(['pulse', 'stream', 'scatter'][index])
+    this.item = armed(loadouts[index])
     this.real = this.time = this.beat = this.stop = this.focus = 0
     this.cool = this.invuln = this.dash = this.dashWait = this.turn = 0
     this.scale = .018
@@ -49,15 +48,15 @@ export class Game {
     this.finished = ''
     this.started = false
     this.id = 0
-    for (const [x,z,kind] of map.items) {
-      const obj = this.drop(armed(kind), vec(x,.24,z), vec())
+    for (const [x,z,kind,y=0] of map.items) {
+      const obj = this.drop(armed(kind), vec(x,y+.24,z), vec())
       obj.ground = true
       obj.grace = 0
     }
     this.spawnWave()
     // Enter the Clocktower mid-encounter. Its first bolt will cross in front
     // of a stationary player, teaching the time mechanic without a free hit.
-    if (index === 0) {
+    if (index === 0 && !shuffle) {
       const source = up(this.enemies[2].pos, 1.36)
       const dir = this.eye.add(vec(-1.37,.64,0)).sub(source).normalize()
       const shot = this.bolt(source.clone().addScaledVector(dir,5.36),dir,8.8,'pulse',true)
@@ -69,37 +68,52 @@ export class Game {
   get eye() { return up(this.pos, 1.62 - .75 * this.slide) }
   get dir() { return forward(this.yaw, this.pitch) }
   get remaining() { return this.enemies.filter(e => !e.dead).length }
-  get threat() { return 1 + this.index * .09 + (this.difficulty - 1) * .16 + Math.min(.7, .065 * (this.wave - 1)) }
+  get threat() { return 1 + Math.min(this.index,3) * .078 + (this.difficulty - 1) * .16 + Math.min(.7, .065 * (this.wave - 1)) }
 
   spawnWave() {
     const i = this.wave++
-    const choices = i < 3 ? roster[this.index][i] :
-      Array.from({length: Math.min(8, 4 + i)}, (_, j) => roster[2][2][(i * 3 + j) % 7])
-    const spots = this.map.spawns.map(([x,z]) => vec(x,0,z))
-    const special = [up(this.pos,0).add(vec(0,0,-4.65)),vec(-3.52,0,2.83),vec(3.46,0,2.46)]
-    if (this.index === 1) special[1].x = -4.35
-    if (this.index === 2) { special[1].set(-6,0,.8); special[2].set(6,0,.8) }
-    for (const [j,kind] of choices.entries()) {
-      const rank = a => {
-        const dist = a.distanceTo(this.pos)
-        const spread = Math.min(7, ...this.enemies.map(e => e.pos.distanceTo(a)))
-        const facing = flat(a.clone().sub(this.pos)).normalize().dot(this.dir)
-        return spread * 1.2 + facing * 3 - Math.abs(dist - 11) - (dist < 5.5 ? 20 : 0)
+    const layout = this.map.waves[Math.min(i,2)]
+    const spawns = this.map.spawns.map(([x,z,y=0])=>vec(x,y,z))
+    this.entrances = spawns
+    this.waveStart = this.time
+    const slots = i < 3 ? layout : Array.from({length:Math.min(12,5+i)},(_,n) =>
+      [n,layout[n%layout.length][1],Math.max(0,n-2)*.92])
+    // Shuffle without replacement. Keep the authored pacing, introduce a
+    // small timing variance and choose a fresh mix of enemy roles each wave.
+    const available = spawns.map((_,j)=>j)
+    const pool = ['pulse','scatter','stream','lance','saber','maul']
+    this.pending = slots.map(([spot,kind,at],j) => {
+      if (this.shuffle || i >= 3) {
+        spot = available.splice(Math.floor(this.random()*available.length),1)[0]
+        kind = pool[Math.floor(this.random()*pool.length)]
+        if (at) at *= .83 + this.random() * .34
       }
-      spots.sort((a,b) => rank(b) - rank(a))
-      const pos = i === 0 && special[j] ? special[j] : spots.shift()
+      return { spot, kind, at, j }
+    }).sort((a,b)=>a.at-b.at)
+    this.next = null
+    this.reinforce()
+    if (i) this.emit('wave')
+  }
+
+  reinforce() {
+    const waveTime = this.time - this.waveStart
+    while (this.pending.length && this.pending[0].at <= waveTime) {
+      const {spot,kind,at,j} = this.pending.shift()
+      const safe = p => p.distanceTo(this.pos)>3.3 &&
+        this.enemies.every(e => e.dead || e.pos.distanceTo(p)>1.2)
+      let point = this.entrances[spot]
+      if (!safe(point)) point = this.entrances.find(safe) || point
+      const pos = point.clone()
       const type = kind === 'maul' ? 'warden' : kind === 'saber' ? 'runner' : 'ranger'
       const e = {
-        pos, type, kind, id: ++this.id, life: type === 'warden' ? 2 : 1,
-        phase: j * 1.55, speed: 0, strafe: 0, side: j % 2 ? -1 : 1, attack: 0,
-        wait: (.45 + j * .205 + (i ? .14 : 0)) / this.threat, charge: 0,
-        stun: 0, dead: false, death: 0, path: 0, burst: 0, aim: 0,
+        pos, type, kind, id: ++this.id, life:type==='warden'?2:1,
+        phase:j*1.55, speed:0, strafe:0, side:j%2?-1:1, attack:0,
+        wait:(.45 + (j%4)*.205 + (this.wave>1?.14:0)) / this.threat, charge:0,
+        stun:0, dead:false, death:0, path:0, burst:0, aim:0, vy:0,
       }
       this.enemies.push(e)
-      if (i) this.emit('spawn', e)
+      if (at || this.wave > 1) this.emit('spawn',e)
     }
-    this.next = null
-    if (i) this.emit('wave')
   }
 
   look(x, y) {
@@ -176,14 +190,14 @@ export class Game {
       const ray = d.pos.clone().sub(eye), dist = ray.length()
       if (dist > (d.ground ? 3.6 : 5.4)) continue
       const dot = ray.normalize().dot(dir)
-      if (dot < (dist < 1.95 ? -.55 : d.ground ? .57 : .45) || !this.space.clear(eye,d.pos)) continue
+      if (dot < (dist < 1.95 ? -.55 : d.ground ? .57 : .45) || !this.space.clear(eye,d.pos) || this.scenery.obstructs(eye,d.pos)) continue
       const rank = 2.3 * dot - .56 * dist + (d.ground ? 0 : 3.25)
       if (rank > value) { best = { action: d.ground ? 'Take' : 'Catch', obj:d }; value = rank }
     }
     for (const e of this.enemies) {
       if (e.dead || e.kind === 'fists') continue
       const p = up(e.pos,1.36), ray = p.clone().sub(eye), dist = ray.length()
-      if (dist > 2.85 || !this.space.clear(eye,p)) continue
+      if (dist > 2.85 || !this.space.clear(eye,p) || this.scenery.obstructs(eye,p)) continue
       const dot = ray.normalize().dot(dir), rank = 2 * dot - dist * .45 + 1
       if (dot > .55 && rank > value) { best = { action:'Disarm', obj:e }; value = rank }
     }
@@ -242,7 +256,7 @@ export class Game {
     for (const b of this.bolts) {
       const delta = b.pos.clone().sub(this.eye)
       if (!b.hostile || delta.length() > range || dir.dot(delta.normalize()) < .12 ||
-        !this.space.clear(this.eye,b.pos)) continue
+        !this.space.clear(this.eye,b.pos) || this.scenery.obstructs(this.eye,b.pos)) continue
       b.hostile = false
       b.dir = b.source.clone().sub(b.pos).normalize()
       b.speed = 34
@@ -274,11 +288,17 @@ export class Game {
       if (this.parry(g.range + .65)) return
       const punch = kind === 'fists'
       this.emit(punch ? 'punch' : 'swing', { kind })
+      const sweep = dir.clone().multiplyScalar(g.range)
+      const prop = this.scenery.first(eye,sweep,.14,Math.min(1,this.space.trace(eye,sweep,.1)))
+      if (prop) {
+        this.scenery.break(prop.prop,prop.point,dir)
+        if (punch) return
+      }
       for (const e of this.enemies.filter(e => !e.dead).sort((a,b) =>
         a.pos.distanceToSquared(eye) - b.pos.distanceToSquared(eye))) {
         const p = up(e.pos,1.2), d = p.clone().sub(eye)
         if (d.length() > g.range || d.normalize().dot(dir) < (punch ? .52 : .2) ||
-          !this.space.clear(eye,p)) continue
+          !this.space.clear(eye,p) || this.scenery.obstructs(eye,p)) continue
         if (punch && e.kind !== 'fists') {
           this.dislodge(e,true)
           e.stun = 1
@@ -345,12 +365,16 @@ export class Game {
       const diff = e.pos.clone().sub(other.pos)
       if (diff.lengthSq() < 1.44) stride.addScaledVector(diff.normalize(), .91)
     }
-    if (distance < 1) stride.addScaledVector(delta,-1.6)
+    if (distance < 1 && Math.abs(ray.y)<2.1) stride.addScaledVector(delta,-1.6)
     let speed = e.type === 'warden' ? 2.34 : melee ? 3.5 : 1.65
     speed *= (1 - .85 * e.charge) * (1 - .62 * e.attack) * ease
     e.speed = clamp(stride.length() * speed / 3.1)
     e.phase += e.speed * dt * 10.2
-    this.space.move(e.pos, stride.clampLength(0,1).multiplyScalar(speed * dt), .365)
+    const floor = this.space.move(e.pos,stride.clampLength(0,1).multiplyScalar(speed*dt),.365)
+    this.scenery.resolve(e.pos,.365,1.84,null,true)
+    e.vy -= 22*dt
+    e.pos.y = e.pos.y-floor < .2 ? floor : Math.max(floor,e.pos.y + e.vy*dt)
+    if (e.pos.y===floor) e.vy=0
     e.wait = dec(e.wait,dt)
     if (!valid) { e.charge = dec(e.charge, dt * 2); e.burst = 0; return }
     if (e.wait) return
@@ -362,7 +386,9 @@ export class Game {
     e.wait = (melee ? .62 : .96 + (e.id % 3) * .19) / ease
     if (melee) {
       this.emit('enemySwing',e)
-      this.hurt(e.pos)
+      const swing = this.scenery.first(up(e.pos,1.35),ray,.16)
+      if (swing) this.scenery.break(swing.prop,swing.point,ray.normalize())
+      else this.hurt(e.pos)
       return
     }
     const start = up(e.pos,1.35).addScaledVector(delta,.38)
@@ -386,6 +412,12 @@ export class Game {
   stepBolt(b, dt) {
     const dx = b.dir.clone().multiplyScalar(dt * b.speed)
     const wall = this.space.trace(b.pos,dx,.028)
+    const hit = this.scenery.first(b.pos,dx,.04,Math.min(1,wall))
+    if (hit) {
+      this.scenery.break(hit.prop,hit.point,b.dir)
+      if (hit.prop.kind!=='glass' && b.kind!=='lance') { b.remove=true; return }
+      b.speed *= .86
+    }
     b.age += dt
     b.pos.addScaledVector(dx, Math.min(1,wall))
     if (wall <= 1) { this.emit('wall',b); b.remove = true; return }
@@ -439,13 +471,16 @@ export class Game {
     } else d.vel.y -= dt * (d.thrown ? 3.7 : 10.5)
     const delta = d.vel.clone().multiplyScalar(dt)
     const t = this.space.trace(d.pos,delta,.19)
+    if (d.thrown) {
+      const hit = this.scenery.first(d.pos,delta,.15,Math.min(1,t))
+      if (hit) this.scenery.break(hit.prop,hit.point,delta.clone().normalize())
+    }
     d.pos.addScaledVector(delta,clamp(t - .01))
     if (t <= 1) {
       if (d.thrown && d.kind === 'disc' && d.age < .46) { d.age = .46; return }
       if (d.thrown) this.emit('wall',{ pos:d.pos, dir:d.vel.clone().normalize() })
       if (!d.ammo || d.kind === 'shard') { d.remove = true; return }
-      const floor = Math.max(0,...this.map.boxes.map(([x,z,w,l,h]) =>
-        Math.abs(x-d.pos.x) <= w/2 + .19 && Math.abs(z-d.pos.z) <= l/2 + .19 && d.pos.y >= h ? h : 0))
+      const floor = this.space.floor(d.pos,.19)
       if (d.pos.y < floor + .24 && d.vel.y <= 0) {
         d.pos.y = floor + .24
         d.ground = true
@@ -458,7 +493,7 @@ export class Game {
     }
     if (!d.thrown) return
     for (const e of this.enemies) {
-      if (e.dead || d.hit.has(e.id) || horizontal(e.pos.clone().sub(d.pos)) > .58 || d.pos.y > 2.16) continue
+      if (e.dead || d.hit.has(e.id) || horizontal(e.pos.clone().sub(d.pos)) > .58 || d.pos.y > e.pos.y + 2.16 || d.pos.y < e.pos.y) continue
       const dir = d.vel.clone().normalize()
       d.hit.add(e.id)
       if (d.kind === 'shard') {
@@ -530,10 +565,14 @@ export class Game {
     if (this.focus) rate *= .36
     if (this.dash) rate = .16
     if (this.stop) rate = .012
-    if (!this.started) rate = .001
+    if (!this.started) rate = 0
     this.scale += (rate - this.scale) * (1 - Math.exp(-dt * (rate > this.scale ? 28 : 37)))
     const world = this.scale * dt
     this.time += world
+    if (this.pending.length) {
+      if (!this.remaining) this.waveStart -= dt - world
+      this.reinforce()
+    }
     this.turn = dec(this.turn,dt * 2)
     this.stop = dec(this.stop,dt)
     this.focus = dec(this.focus,dt)
@@ -545,9 +584,14 @@ export class Game {
     const displacement = this.dash ? this.dashDir.clone().multiplyScalar(21 * dt) :
       move.multiplyScalar((5.32 - 2.15 * this.slide) * dt)
     this.dash = dec(this.dash,dt)
-    const floor = this.space.move(this.pos,displacement,.33)
+    const height = 1.82-.75*this.slide
+    const floor = this.space.move(this.pos,displacement,.33,height)
+    this.scenery.resolve(this.pos,.33,height,this.dash ? this.dashDir : null)
+    if (!this.air && floor>=this.pos.y-.20) this.pos.y = floor
+    const cap = this.space.ceiling(this.pos,.33) - height
     this.vy -= 22 * dt
     this.pos.y += this.vy * dt
+    if (this.pos.y > cap && this.vy>0) { this.pos.y=cap; this.vy=0 }
     if (this.pos.y <= floor) {
       if (this.vy < -3.8) this.emit('land')
       this.pos.y = floor
@@ -556,7 +600,7 @@ export class Game {
     for (const e of this.enemies) this.stepEnemy(e,world,dt)
     for (const b of this.bolts) if (!b.remove) this.stepBolt(b,world)
     for (const d of this.drops) this.stepDrop(d,world,dt)
-    if (this.next === null && !this.remaining && !this.finished) {
+    if (this.next === null && !this.pending.length && !this.remaining && !this.finished) {
       this.next = 1.32
       this.bolts.forEach(b => { b.remove = true })
       this.beat = .47

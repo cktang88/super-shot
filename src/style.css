@@ -175,3 +175,14 @@ body[data-panel=loading] #panel{background:none;box-shadow:none;border:none;text
   #notice{font-size:2em;white-space:nowrap}
 }
 
+#stages{display:grid;grid-template-columns:repeat(3,1fr)}
+#stages img{aspect-ratio:2.32}
+#stages button{font-size:.91em}
+#stages button>small{line-height:1.45}
+#stages button[data-level="3"] img,#stages button[data-level="4"] img,#stages button[data-level="5"] img{object-position:center}
+@media(max-width:660px){
+  #stages{grid-template-columns:1fr;gap:8px}
+  #stages button{display:grid;grid-template-columns:28% auto;padding:0}
+  #stages img{aspect-ratio:1.75}
+  .row button{padding:.58em .73em}
+}

@@ -22,8 +22,8 @@ for (let i=0;i<52;i++) {
 }
 
 import { Soundscape } from './audio.js'
-import { Game, arenas, gear, dashCooldown } from './game.js'
-import { maps } from './arena.js'
+import { Game, gear, dashCooldown } from './game.js'
+import { maps, arenas, loadouts } from './levels.js'
 import { View } from './view.js'
 import { clamp } from './space.js'
 
@@ -47,7 +47,7 @@ const save = () => {
   $('#mute').setAttribute('aria-label',$('#mute').title)
 }
 save()
-let mode = 'menu', screen = '', level = 0, endless = false
+let mode = 'menu', screen = '', level = 0, endless = false, shuffle = false
 let game,view,ready,last = 0, focus = -1, locked = false
 let messageEnd = 0, noticeEnd = 0, damage = 0, hit = 0
 const keys = new Set()
@@ -59,7 +59,7 @@ const resetInput = () => {
   input.fire = input.crouch = false
   $('#stick div').style.translate = '0 0'
 }
-const rankKey = (id,loop,diff) => [id,+loop,diff].join('.')
+const rankKey = (id,loop,diff) => [id,shuffle ? 2 : +loop,diff].join('.')
 const primary = (id,text) => `<button class="action primary" data-act="${id}">${icon('play')}${text}${icon('go')}</button>`
 const action = (id,text) => `<button class="action" data-act="${id}">${text}</button>`
 const heading = title => `<button class="back" data-act="back">${icon('back')} Back</button><h2>${title}</h2>`
@@ -88,16 +88,17 @@ function show(name) {
     case 'arenas':
       html = heading('Arena select')+`<div id="stages">${arenas.map((a,i)=>{
         const best = settings.scores[rankKey(i,endless,settings.difficulty)]
-        return `<button data-act="level" data-level="${i}"><img src="/arena-${i}.webp" alt=""><span><small>0${i+1}</small>${a}</span><small>${best?'Best  '+fmt(best):['Pulse','Stream','Scatter'][i]+'  /  Start'}</small></button>`
-      }).join('')}</div><div class="row"><button data-act="waves" aria-pressed="${!endless}">Three waves</button>
-        <button data-act="endless" aria-pressed="${endless}">Endless</button></div><p>${endless?'Survive escalating waves. Recover one life every three waves.':'Select an arena to begin. Clear all three waves to advance.'}</p>`
+        return `<button data-act="level" data-level="${i}"><img src="/arena-${i}.webp" alt=""><span><small>0${i+1}</small>${a}</span><small>${best?'Best  '+fmt(best):loadouts[i]+'  /  Start'}</small></button>`
+      }).join('')}</div><div class="row"><button data-act="waves" aria-pressed="${!endless && !shuffle}">Scripted</button>
+        <button data-act="shuffle" aria-pressed="${shuffle}">Shuffle</button>
+        <button data-act="endless" aria-pressed="${endless}">Endless</button></div><p>${shuffle?'Choose an arena for three randomized waves. Enemy roles, entrances and timing change on every run.':endless?'Survive escalating waves. Recover one life every three waves.':'Select an arena to begin. Clear all three waves to advance.'}</p>`
       break
     case 'controls': {
       const binds = touch ? [['Left stick','Move'],['Swipe','Look'],['Fire','Cast or strike'],['Toss','Throw relic'],['Grab','Take or disarm'],['Parry','Punch or reflect'],['Dash','Dodge'],['Jump','Vault cover']] :
         [['W A S D','Move'],['Mouse','Look'],['Left click','Cast or strike'],['Right click','Throw relic'],['E','Take or disarm'],['F','Punch or reflect'],['Shift','Dash'],['Space','Jump'],['C','Crouch'],['R','Retry'],['Esc','Pause'],['↑ ↓ ← →','Keyboard aim']]
       html = heading('How to play')+`<p>Clear the sentinels. Stand still to slow time. Moving and attacking speed it up again.</p>
         <div id="binds">${binds.map(([k,v])=>`<div><kbd>${k}</kbd>${v}</div>`).join('')}</div>
-        <p>Disarm up close, then grab again to catch the relic in flight. Throw empty casters to knock gear loose. Parry a nearby red bolt to send it back.</p>
+        <p>Disarm up close, then grab again to catch the relic in flight. Throw empty casters to knock gear loose. Parry a red bolt to send it back. Dash through glass or break a glowing cell to blast nearby sentinels.</p>
         ${action('gear','View relics  →')}`
       break
     }
@@ -127,7 +128,7 @@ function show(name) {
         <h2>${won?'Arena clear':'Time fractured'}</h2><div class="total">${fmt(game.score)} <small>PTS &nbsp; / &nbsp; Best ${fmt(best)}</small></div>
         <div id="stats"><div>${game.kills}<small>Shattered</small></div><div>×${game.bestCombo}<small>Best chain</small></div>
         <div>${game.catches}<small>Catches</small></div><div>${game.parries}<small>Parries</small></div></div>`+
-        (won?primary('next',level===2?'Endless':'Next arena')+action('retry','Replay arena'):primary('retry','Try again'))+
+        (won?primary('next',level===arenas.length-1?'Endless':'Next arena')+action('retry','Replay arena'):primary('retry','Try again'))+
         action('home','Main menu')
       break
     }
@@ -176,19 +177,20 @@ function act(id,el) {
     case 'home':
       mode = 'menu'
       level = 0
-      endless = false
+      endless = shuffle = false
       release()
       show('')
       break
-    case 'endless': case 'waves':
+    case 'endless': case 'waves': case 'shuffle':
+      shuffle = id === 'shuffle'
       endless = id === 'endless'
       show('arenas')
       break
     case 'level': level = +el.dataset.level; start(); break
-    case 'play': level=0; endless=false; start(); break
+    case 'play': level=0; endless=shuffle=false; start(); break
     case 'retry': start(); break
     case 'next':
-      if (level === 2) endless=true
+      if (level === arenas.length-1) { endless=true; shuffle=false }
       else level++
       start()
       break
@@ -237,6 +239,7 @@ function event(name,data) {
   const pan = pos ? clamp(((pos.x-game.pos.x)*Math.cos(game.yaw)-(pos.z-game.pos.z)*Math.sin(game.yaw))/8,-1,1) : 0
   audio.play(name==='cancel'?'parry':name==='enemySwing'?'swing':name,data?.kind,pan)
   switch(name) {
+    case 'break': audio.play(data.kind==='core'?'kill':'hit',null,pan); break
     case 'hurt': damage = 1; break
     case 'hit': hit = .18; toast('Armor cracked'); break
     case 'kill': hit=.25; if(data.style) toast(data.style); break
@@ -265,7 +268,7 @@ function start() {
         ready = view.init()
       }
       await ready
-      game = new Game(maps[level],level,settings.difficulty,endless,event)
+      game = new Game(maps[level],level,settings.difficulty,endless,event,shuffle)
       view.start(game,settings)
       view.render(game,.47,0,input,settings)
       $('#place').textContent = arenas[level]
@@ -311,7 +314,7 @@ function updateHud(dt,target) {
   $('#reticle').style.setProperty('--space',Math.min(g.cool*15,6)+'px')
   $('#notice').style.opacity=clamp((noticeEnd-g.real)*4)
   $('#toast').style.opacity=clamp((messageEnd-g.real)*5)
-  change($('#wave'),'Wave '+g.wave+(endless?'  ∞':' / 3')+'   ·   '+g.remaining+' left')
+  change($('#wave'),'Wave '+g.wave+(endless?'  ∞':' / 3')+'   ·   '+(g.remaining+g.pending.length)+' left')
   change($('#score'),String(g.score).padStart(6,'0'))
   change($('#combo'),g.combo>1?'×'+g.combo+' Chain':'')
   bars($('#health'), g.life,g.maxLife)
@@ -323,6 +326,12 @@ function updateHud(dt,target) {
   bars($('#relic div'),ammo,relic.ammo || 0)
   const prompt = $('#prompt')
   if (target) {
+    const el = target.obj.pos.clone()
+    el.y += target.action==='Disarm' ? .81 : target.action==='Take' ? .87 : .43
+    el.project(view.camera)
+    const visible = el.z<1 && el.z>-1
+    prompt.style.left = (visible ? clamp(el.x*.5+.5,.15,.85)*100 : 50)+'%'
+    prompt.style.top = (visible ? clamp(.5-el.y*.5,.18,.83)*100 : 67)+'%'
     const label = target.action+'  '+gear[target.obj.kind].name
     const node = `<kbd>${touch?'Grab':'E'}</kbd> ${label}`
     if (prompt.innerHTML!==node) prompt.innerHTML=node

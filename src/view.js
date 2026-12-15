@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import { uv, length, positionView, smoothstep } from 'three/tsl'
-import { createArena } from './arena.js'
+import { buildArena } from './levels.js'
+import { Breakables } from './breakables.js'
 import { Pipeline } from './pipeline.js'
 import { createSentinel } from './sentinels.js'
 import { createHands, makeRelic } from './relics.js'
@@ -158,6 +159,7 @@ export class View {
     this.burst = boltSprite(false)
     this.hands.tip.add(this.burst)
     this.effects = new Effects(this.scene)
+    this.props = new Breakables(this.scene,this.effects)
     this.figures = new Map()
     this.stage = -1
     this.kick = this.lean = this.flash = this.shake = this.elapsed = 0
@@ -177,12 +179,13 @@ export class View {
 
   start(game,settings) {
     this.effects.clear()
+    this.props.reset(game.map.props)
     for (const f of this.figures.values()) { this.scene.remove(f.root); f.dispose?.() }
     this.figures.clear()
     if (this.stage !== game.index) {
       this.arena?.dispose()
       this.stage = game.index
-      this.arena = createArena(this.scene,game.index)
+      this.arena = buildArena(this.scene,game.index)
     }
     this.elapsed = this.kick = this.lean = this.flash = this.shake = this.bob = 0
     this.hands.equip(game.item.kind)
@@ -212,6 +215,7 @@ export class View {
         this.kick = data.kind === 'stream' ? .013 : data.kind === 'scatter' ? .059 : .031
         this.shake = this.kick * .25
         break
+      case 'break': this.props.break(data.index,data.pos,data.dir); break
       case 'dash': fx.dash(data.pos,data.dir); this.lean += .052; break
       case 'parry': fx.flash(data.pos,mint,1.45); this.kick = .048; break
       case 'disarm': fx.impact(up(data.pos,1.3),game.dir.clone().negate(),mint); break
@@ -274,6 +278,7 @@ export class View {
     this.shake *= Math.exp(-dt * 21)
     this.flash = Math.max(0,this.flash - dt)
     const breaking = game.enemies.some(e => e.dead)
+    this.props.update(world)
     this.effects.update(breaking && !game.stop ? Math.max(world,dt * .47) : world,camera)
     this.pipeline.render(this.scene,camera,this.quality,this.front,this.lens)
   }

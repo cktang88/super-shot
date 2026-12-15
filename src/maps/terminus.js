@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { Masonry, brush, haze, paint, panorama, paper, patina, randomGenerator, stroke, wash } from "./kit.js"
+import { Masonry, brush, haze, paint, panorama, paper, patina, randomGenerator, stroke, wash } from './kit.js'
 
 // From the concourse, both outer stairs climb to the galleries. The
 // transverse footbridge crosses a second, lower route to the departure gate.
@@ -162,16 +162,25 @@ function pavement(parent, rand) {
 function slab(b,w,d) {
   b.box(0,3.31,0,w,.32,d,lead)
   b.box(0,3.48,0,w,.11,d,bright)
-  b.box(0,3.565,0,w,.07,d,marble)
+  b.box(0,3.565,0,w,.07,d,steel)
   b.box(0,3.27,0,w+.025,.048,d+.025,brass)
   for (const s of sides) {
-    b.box(s*(w/2-.085),3.602,0,.075,.004,d,brass)
-    b.box(0,3.602,s*(d/2-.085),w,.004,.075,brass)
-    b.box(0,3.145,s*(d/2-.135),w,.016,.075,ivory)
+    b.box(s*(w/2-.085),3.604,0,.075,.009,d,brass)
+    b.box(0,3.604,s*(d/2-.085),w,.009,.075,brass)
+    b.box(0,3.133,s*(d/2-.135),w,.034,.075,ivory)
   }
   const rows = Math.round(d/2), cols = Math.round(w/2)
-  for(let i=1;i<rows;i++) b.box(0,3.601,d*(i/rows-.5),w,.003,.022,steel)
-  for(let i=1;i<cols;i++) b.box(w*(i/cols-.5),3.601,0,.022,.003,d,steel)
+  for(let i=1;i<rows;i++) b.box(0,3.602,d*(i/rows-.5),w-.3,.006,.026,lead)
+  for(let i=1;i<cols;i++) b.box(w*(i/cols-.5),3.602,0,.026,.006,d-.3,lead)
+  // Long strips of recessed lighting guide players through the underpass.
+  for (const s of sides) {
+    const x=s*(w/2-.66)
+    b.box(x,3.108,0,.33,.083,d,steel)
+    b.box(x,3.066,0,.097,.054,d,brass)
+    for(let j=0;j<rows;j++) {
+      b.box(x,3.042,d*((j+.5)/rows-.5),.183,.076,.07,lead)
+    }
+  }
 }
 
 function pillar(b,w,d,h) {
@@ -201,10 +210,9 @@ function bench(b,w,d,h) {
 
 function concourse(b) {
   for (const [x,z,w,d,h,y=0] of map.boxes) {
-    b.at(x,y,z,0,() => {
-      if (y === 3.15) {
-        b.at(0,-y,0,0,()=>slab(b,w,d))
-      } else if (h > 2) pillar(b,w,d,h)
+    b.at(x,y===3.15?0:y,z,0,() => {
+      if (y === 3.15) slab(b,w,d)
+      else if (h > 2) pillar(b,w,d,h)
       else if (w>d) bench(b,w,d,h)
       else b.at(0,0,0,-Math.sign(x)*PI/2,()=>bench(b,d,w,h))
     })
@@ -380,9 +388,12 @@ function boundary(b) {
   b.box(0,2.46,-22.37,120,.18,6.05,marble)
   b.box(0,3.33,-22.37,120,.24,6,steel)
   b.box(0,3.3,-19.32,120,.068,.045,brass)
-  b.box(0,-1.2,22.77,111,.62,5.58,steel)
+  b.box(0,2.9,22.77,111,.96,5.58,steel)
+  b.box(0,3.2,19.92,111,.082,.13,brass)
+  b.box(0,2.54,19.88,111,.22,.22,lead)
   for(const s of sides) for(let j=0;j<7;j++) {
     b.box(s*(j*8+4),-2,-22.13,1.1,10,1.56,steel)
+    b.box(s*(j*8+4),-2,22.88,1.1,10,1.56,steel)
   }
   b.wash(palette,'rail')
 }
@@ -414,13 +425,15 @@ function streamliner(parent, animate) {
     for (let i=0;i<6;i++) {
       const x=-.32-i*15.14
       if(i) {
-        b.box(x-7.16,1.62,0,14.67,2.63,3.29,marble,.19)
-        b.box(x-7.16,2.982,0,14.4,.24,3.13,bright,.148,.93)
+        if(s>0) {
+          b.box(x-7.16,1.62,0,14.67,2.63,3.29,marble,.19)
+          b.box(x-7.16,2.982,0,14.4,.24,3.13,bright,.148,.93)
+          b.box(x+.334,1.648,0,.57,2.46,3.08,lead)
+        }
         b.box(x-7.16,2.114,s*1.655,14.53,1.23,.06,windowTint)
         b.box(x-7.16,.78,s*1.657,14.48,.145,.06,brass)
         b.box(x-7.16,1.489,s*1.657,14.48,.084,.06,steel)
         b.box(x-7.16,2.748,s*1.657,14.48,.056,.06,brass)
-        b.box(x+.334,1.648,0,.57,2.46,3.08,lead)
       }
       for(let j=0;j<8;j++) {
         const xx=x-j*1.754-.508
@@ -438,7 +451,7 @@ function streamliner(parent, animate) {
         }
       }
       for(const d of [1.83,12.14]) {
-        b.box(x-d,.215,0,2.72,.416,2.77,lead)
+        if (s>0) b.box(x-d,.215,0,2.72,.416,2.77,lead)
         b.box(x-d,.33,1.4*s,2.41,.18,.067,steel)
       }
     }
@@ -454,7 +467,7 @@ function streamliner(parent, animate) {
   local.rotation.y=-PI/2
   arrival.position.set(18.7,-.72,-7.5)
   arrival.rotation.y=PI/2
-  last.position.set(-7,-.72,22.57)
+  last.position.set(-7,3.39,22.57)
   last.rotation.y=PI
   animate.push(t=>{
     express.position.x = ((t*6.62+55)%208)-53
