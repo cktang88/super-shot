@@ -1,8 +1,11 @@
+import { portrait } from './portrait.js'
+import { suiting } from './suiting.js'
+import { paintSwatches, suitColor } from './fabric.js'
 import * as THREE from 'three/webgpu'
 import {
   Fn, attribute, uniformArray, uniform, uint, vec3, vec4, mix, smoothstep,
   positionGeometry, normalGeometry, modelWorldMatrix, modelViewMatrix, varying,
-  negateOnBackSide, cameraPosition, positionWorld, sRGBTransferEOTF,
+  negateOnBackSide,
 } from 'three/tsl'
 
 // Each rigid part is authored around its pivot in mm. One shared geometry per
@@ -19,7 +22,7 @@ const cache = new Map()
 function sculpt(kind) {
   const heavy = kind === 'warden', fast = kind === 'runner'
   const neighbours = new Map()
-  const pos = [], joint = [], flow = [], chips = [], tint = []
+  const pos = [], joint = [], flow = [], chips = [], tint = [], codes = []
   let pivot = HIP
   function tri(a,b,c,value=1) {
     if (a===b || b===c || a===c) return
@@ -33,7 +36,8 @@ function sculpt(kind) {
       joint.push(pivot)
       pos.push(x/1000,y/1000,z/1000)
       flow.push(t)
-      tint.push(value*(.968+.058*seed))
+      codes.push(value)
+      tint.push((value<1.5 ? value : 1)*(.965+.067*seed))
     }
   }
   const span = (u,v) => (u[0]-v[0])**2+(u[1]-v[1])**2+(u[2]-v[2])**2
@@ -91,100 +95,11 @@ function sculpt(kind) {
     [581,width-5,90,-12],[595,width-37,83,-16],[610,neck+32,76,-15],
     [626,neck+5,70,-3]],20,1,.32)
   cut([[575,neck+29,78,-9],[611,neck+12,74,4],[641,neck-2,68,16],
-    [681,neck-7,62,27],[712,neck-4,61,39],[747,neck+1,62,47]],18,.83,.16)
-  if (!heavy && !fast) {
-    for(const side of [-1,1]) {
-      // A folded shirt collar wraps under the neck. Keep its V in relief
-      // under the lapel so the suit still reads entirely in one pigment.
-      const top=[], bottom=[], edge=[]
-      for (let j=0;j<=12;j++) {
-        const a=j*PI/12, k=Math.exp(-a*a*2)
-        top.push([side*72*sin(a),650-59*k,14+83*cos(a)])
-        bottom.push([side*96*sin(a),587-34*k,5+(84+23*k)*cos(a)])
-        edge.push([side*76*sin(a),642-59*k,15+85*cos(a)])
-      }
-      bottom[1]=[side*45,512,135]
-      bottom[0]=[side*3,561,116]
-      ribbon(top,edge,1.06,false)
-      ribbon(edge,bottom,.86,false)
-      // Turned notched lapel follows the chest up to the nape.
-      const section = (x,y,z) => [side*x,y,z]
-      const seam = [section(3,229,120),section(18,348,132),section(37,433,147),
-        section(48,486,145),section(57,539,124),section(65,578,82),section(68,612,46)]
-      const fold = [seam[0],section(69,344,121),section(111,427,122),
-        section(138,490,109),section(92,508,132),section(124,538,101),section(92,600,51)]
-      const ridge = [seam[0],section(26,345,139),section(52,434,154),
-        section(62,486,151),section(70,534,133),section(76,577,91),section(72,613,50)]
-      ribbon(seam,ridge,.94,false)
-      ribbon(ridge,fold,1.02,false)
-      let prev
-      for (let i=0; i<=4; i++) {
-        const t=i/4, band=[]
-        for(let j=0;j<=11;j++) {
-          const u = j/11
-          const a = .013+(PI-.013)*u+.31*t*t*(1-u)-.04*sin(t*PI)*sin(PI*u)
-          const x = side*sin(a)*(164+46*t)
-          const y = 232-349*t+38*t*t*cos(2*a)
-          const z = cos(a)*(122+44*t)+sin(7*a)*t*6
-          band.push([x,y,z,t*t])
-        }
-        if (prev) ribbon(band,prev,.94,false)
-        prev=band
-      }
-    }
-  } else if (fast) {
-    cut([[481,92,62,-62],[538,132,88,-59],[576,146,101,-54],
-      [623,134,104,-52],[652,140,96,-49],[687,105,81,-57],[696,84,70,-62]],16,.91)
-  } else {
-    cut([[527,123,113],[578,121,105],[628,106,94,-8],[660,98,87,-22],[672,92,84,-23]],15,.92)
-  }
+    [681,neck-7,62,27],[712,neck-4,61,39],[747,neck+1,62,47]],18,2,.16)
+  suiting({kind,cut,tri,ribbon,waist,width,bulk,neck})
 
-  // Continuous mask. Spine down the centre, short planes at the brow,
-  // zygomatic arch and chin, then a longer curve behind the temple.
   pivot = FACE
-  const scale = heavy ? 1.045 : fast ? .975 : 1
-  const skull = [
-    // y, front, bridge, inner cheek, cheekbone, temple, ear, back, jaw rise
-    [-119, 77, 74, 69, 65, 60, 27,  43,  9],
-    [-113, 91, 89, 80, 66, 46, 44,   5, 13],
-    [-102, 96, 94, 83, 65, 36, 57, -22, 20],
-    [ -84, 96, 95, 87, 67, 26, 65, -44, 19],
-    [ -65,100, 98, 88, 68, 26, 65, -68, 14],
-    [ -48,101, 98, 87, 68, 31, 66, -83,  9],
-    [ -32,109,100, 90, 74, 39, 70, -93,  6],
-    [ -17,108, 99, 94, 80, 47, 74,-100,  2],
-    [   0,104, 99, 93, 80, 47, 75,-104,  0],
-    [  15,105,103, 97, 82, 50, 76,-105,  0],
-    [  27,104,103, 98, 83, 52, 78,-103,  0],
-    [  47,100, 99, 95, 81, 51, 79,-100,  0],
-    [  65, 94, 93, 87, 76, 46, 78, -94,  0],
-    [  82, 84, 83, 77, 66, 42, 74, -87,  0],
-    [ 100, 68, 67, 62, 53, 33, 65, -75,  0],
-    [ 116, 46, 45, 42, 33, 20, 48, -56,  0],
-    [ 125, 26, 25, 23, 16, 10, 29, -36,  0],
-    [ 129,  8,  8,  7,  5,  2, 12, -18,  0],
-  ]
-  let prev
-  for (const [y,front,bridge,cheek,arch,temple,r,back,rise] of skull) {
-    const mid = y < -90 ? (temple+back)*.54 : -4
-    const half = [[0,front],[.18,bridge],[.42,cheek],[.71,arch],[.92,temple],
-      [1,mid],[.965,mid+(back-mid)*.36],[.81,mid+(back-mid)*.65],
-      [.61,mid+(back-mid)*.83],[.33,mid+(back-mid)*.956],[0,back]]
-    const band = [...half,...half.slice(1,-1).reverse().map(([u,z])=>[-u,z])].map(([u,z])=>
-      [u*r*scale,(y+rise*Math.abs(u)**2)*scale,z*scale])
-    if(prev) ribbon(prev,band)
-    if(!prev || y===129) {
-      const cap=prev ? band : band.slice().reverse()
-      const centre=(prev ? [0,130,-6] : [0,-120,59]).map(v=>v*scale)
-      for(let j=0;j<cap.length;j++) tri(cap[j],cap[(j+1)%cap.length],centre)
-    }
-    prev=band
-  }
-  for(const s of [-1,1]) {
-    // Low relief at the ear, leaving the broad front surface uninterrupted.
-    cut([[-43,4,6,-3,69*s*scale],[-34,8,11,-5,72*s*scale],[-6,9,16,-8,75*s*scale],
-      [12,8,14,-10,76*s*scale],[18,4,9,-11,74*s*scale]],10,.95,.3)
-  }
+  portrait({kind,cut,ribbon,tri})
 
   for(const s of [-1,1]) {
     const j=s===-1?0:SIDE
@@ -201,14 +116,20 @@ function sculpt(kind) {
     pivot = WRIST+j
     sleeve([[-318,34,33],[-299,36,37],[-295,40,40],[-264,41,43],[-234,40,42],
       [-188,46,50],[-121,55,57],[-77,61,62],[-42,60,59],[-30,55,53],[-17,57,55],[21,48,49],[39,32,35]])
+    // Overlapping cuff and ivory shirt stay visible during elbow flexion.
+    cut([[-321,34,34],[-308,39,39],[-293,41,41]],16,fast?3:4,.1)
+    cut([[-299,42,42],[-294,43,43],[-274,44,45]],16,heavy?5:6,.1)
+    for (const y of [-287,-272,-257]) {
+      cut([[y-4,4,5,0,42*s],[y,6,6,0,42*s],[y+4,4,4,0,42*s]],8,7,.01)
+    }
     pivot = HAND+j
-    cut([[-45,27,29],[-34,40,41],[8,47,46],[35,46,45],[47,31,39]],12,.95,.27)
+    cut([[-45,27,29],[-34,40,41],[8,47,46],[35,46,45],[47,31,39]],12,3,.27)
     for(let i=0;i<4;i++) {
       const y=i*21-43, r=37+i*1.8, d=i===0?36:40
-      cut([[y,r-7,10,d],[y+4,r,15,d],[y+10,r+2,18,d],[y+17,r,17,d],[y+22,r-6,12,d]],10,.98,.24)
+      cut([[y,r-7,10,d],[y+4,r,15,d],[y+10,r+2,18,d],[y+17,r,17,d],[y+22,r-6,12,d]],10,5,.24)
     }
     cut([[-16,11,15,20,-39*s],[5,18,23,25,-38*s],[28,19,23,26,-35*s],
-      [40,15,26,15,-29*s],[47,9,19,4,-25*s]],10,.98,.26)
+      [40,15,26,15,-29*s],[47,9,19,4,-25*s]],10,3,.26)
     const leg = rows=>cut(rows.map(([y,x,z,a=0,b=0])=>[y,x*(heavy?1.15:1),z*(heavy?1.13:1),a,b*s]),15,.973,.44)
     pivot = THIGH+j
     leg([[-496,34,40],[-476,49,60,4],[-451,58,67,5],[-423,59,65,3],[-397,64,64],
@@ -218,10 +139,12 @@ function sculpt(kind) {
     leg([[-415,53,59],[-398,57,65],[-374,52,60],[-344,49,57,-5],[-259,51,62,-9],
       [-199,57,68,-13],[-145,64,72,-14],[-106,64,72,-12],[-61,58,63,-7],[-39,61,69,1],
       [-14,57,68,6],[22,52,59,5],[43,42,49,2]])
+    cut([[-403,56,64],[-397,60,67],[-380,58,64]],16,6,.18)
     pivot = BOOT+j
     cut([[-99,58,144,64],[-94,62,147,65],[-82,62,147,65],[-78,59,144,64],
       [-62,60,142,64],[-47,58,133,56],[-37,56,110,37],[-16,53,85,20],
-      [10,48,69,9],[37,45,57],[63,38,47]],16,.88,.21)
+      [10,48,69,9],[37,45,57],[63,38,47]],18,3,.12)
+    cut([[-99,59,145,64],[-93,64,150,65],[-82,63,149,65]],18,5,.06)
   }
 
   const geometry = new THREE.BufferGeometry()
@@ -230,6 +153,7 @@ function sculpt(kind) {
   geometry.setAttribute('sway', new THREE.Float32BufferAttribute(flow,1))
   geometry.setAttribute('cutValue', new THREE.Float32BufferAttribute(tint,1))
   geometry.setAttribute('chip', new THREE.Float32BufferAttribute(chips,4))
+  paintSwatches(geometry,THREE,codes)
   geometry.computeVertexNormals()
   // A partially polished facet still has its own plane. Average the normals
   // across neighbouring cuts but stop at a sharp lip or a fold in the cloth.
@@ -282,39 +206,7 @@ function tailoring(joints, motion, impact) {
     return local.add(drift.mul(split))
   })()
 
-  material.colorNode = Fn(() => {
-    const n = negateOnBackSide(worldNormal.normalize())
-    const eye = cameraPosition.sub(positionWorld).normalize()
-    const sun = vec3(-.66,.72,.28).normalize()
-    const key = n.dot(sun)
-    const face = n.dot(eye).abs()
-    const glint = n.dot(eye.add(sun).normalize())
-    const dark = vec3(.275,.003,.055)
-    const mid = vec3(.853,.011,.034)
-    const high = vec3(1.028,.155,.066)
-    const c = mix(dark,mid,smoothstep(-.67,.177,key)).toVar()
-    c.assign(mix(c,high,smoothstep(.097,.746,key)))
-    c.mulAssign(attribute('cutValue','float'))
-    // Faint grain in each sculpted piece. Keep it in local space while the
-    // figure moves and fade it at a distance to avoid sparkling in motion.
-    const p = varying(positionGeometry)
-    const grain = p.dot(vec3(107,1747,238)).sin().mul(p.dot(vec3(685,-84,73)).sin())
-    const detail = smoothstep(1.1,3.2,cameraPosition.sub(positionWorld).length()).oneMinus()
-    c.mulAssign(grain.mul(.027).mul(detail).add(1))
-    // Broad warm bounce under a tight white gloss. The second, colder rim
-    // picks out the jaw, collar and knuckles on the shadowed side.
-    const reflected = n.mul(n.dot(eye).mul(2)).sub(eye)
-    c.addAssign(vec3(.19,.19,.16).mul(smoothstep(.887,.994,glint)))
-    const pane = smoothstep(.27,.44,reflected.y).mul(smoothstep(.62,.71,reflected.y).oneMinus())
-    c.addAssign(vec3(.49,.456,.389).mul(smoothstep(.952,.991,glint)).mul(pane))
-    const edge = smoothstep(.04,.419,face).oneMinus()
-    const sky = smoothstep(-.13,.37,reflected.y)
-    c.addAssign(vec3(.48,.21,.203).mul(edge).mul(sky.add(.23)))
-    const strip = smoothstep(.84,.993,reflected.dot(vec3(.72,.45,-.53).normalize()))
-    c.addAssign(vec3(.36,.28,.29).mul(strip))
-    c.addAssign(vec3(.31,.071,.028).mul(motion.w).mul(edge))
-    return sRGBTransferEOTF(mix(c, vec3(1,.76,.58), impact.x))
-  })()
+  material.colorNode = suitColor(worldNormal,motion,impact)
   return material
 }
 

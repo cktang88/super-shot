@@ -1,0 +1,85 @@
+import {
+  Fn, attribute, varying, positionGeometry, cameraPosition, positionWorld,
+  negateOnBackSide, vec3, mix, smoothstep, sRGBTransferEOTF,
+} from 'three/tsl'
+
+// Display-space inks. Each surface has its own shadow, half tone and light.
+// A cool key on the face and warm reflected light on the suit separate
+// the silhouette from both the sunlit sky and dim interiors.
+const inks = [
+  [0x660c26,0xd41528,0xff4230], // jacket
+  [0x301c2e,0x986070,0xf59e91],
+  [0x332735,0x8c8790,0xe6e1da], // porcelain gray
+  [0x080811,0x181726,0x363545], // ink
+  [0x675570,0xceced6,0xfff7e5], // linen
+  [0x110f21,0x353144,0x5b6174], // satin
+  [0x390b23,0x89122c,0xe02b34], // oxblood
+  [0x693332,0xeaa752,0xffefb9], // brass
+  [0x770923,0xfe2027,0xff6746], // piping
+]
+const rgb = c=>[(c>>16)/255,(c>>8&255)/255,(c&255)/255]
+const palette = inks.map(row=>row.map(rgb))
+
+export function paintSwatches(geometry, THREE, values) {
+  const colors = [[],[],[]]
+  const ids = []
+  for (const value of values) {
+    const id = value<1.5 ? 0 : Math.round(value)
+    const row = palette[id]
+    for (let i=0;i<3;i++) colors[i].push(...row[i])
+    ids.push(id)
+  }
+  for (const [i,key] of ['shade','baseInk','lightInk'].entries()) {
+    geometry.setAttribute(key,new THREE.Uint8BufferAttribute(colors[i].map(c=>Math.round(c*255)),3,true))
+  }
+  geometry.setAttribute('swatch',new THREE.Float32BufferAttribute(ids,1))
+}
+
+export function suitColor(worldNormal,motion,impact) {
+  return Fn(()=>{
+    const n = negateOnBackSide(worldNormal.normalize()).toVar()
+    const sight = cameraPosition.sub(positionWorld)
+    const eye = sight.normalize()
+    const sun = vec3(-.56,.73,.405).normalize()
+    const key = n.dot(sun)
+    const id = attribute('swatch','float')
+    const cloth = id.lessThan(.5).or(id.equal(6))
+    const silk = id.equal(5).or(id.equal(3))
+    const skin = id.equal(2)
+    const metal = id.equal(7)
+    const p = varying(positionGeometry)
+    // Place brushwork in each panel's local space. Broad diagonal strokes
+    // survive at medium range. Fine threads die out before aliasing.
+    const near = smoothstep(1.05,3.5,sight.length()).oneMinus()
+    const middle = smoothstep(3.2,7.5,sight.length()).oneMinus()
+    const chalk = p.dot(vec3(84,45,64)).sin().mul(p.dot(vec3(-35,139,23)).sin())
+    const thread = p.dot(vec3(1217,1541,-796)).sin().mul(p.dot(vec3(-772,887,617)).sin())
+    const stroke = p.dot(vec3(167,286,49)).add(chalk.mul(1.55)).sin()
+    const hatch = smoothstep(.51,.93,stroke).mul(middle)
+    const panel = p.x.add(p.z.mul(.53)).mul(306).add(p.y.mul(8))
+    const stripe = smoothstep(.86,.99,panel.sin()).mul(near)
+    const tone = key.add(chalk.mul(.052)).add(hatch.mul(.043))
+    const fill = smoothstep(-.64,.51,tone).mul(.52).add(smoothstep(-.33,-.23,tone).mul(.48))
+    const light = smoothstep(.15,.89,tone).mul(.72).add(smoothstep(.49,.55,tone).mul(.28))
+    const color = mix(mix(attribute('shade','vec3'),attribute('baseInk','vec3'),fill),
+      attribute('lightInk','vec3'),light).toVar()
+    color.mulAssign(attribute('cutValue','float'))
+    const crosshatch = hatch.mul(smoothstep(-.65,.52,tone).oneMinus())
+    color.mulAssign(thread.mul(near).mul(.061).add(1).sub(crosshatch.mul(.17)))
+    color.addAssign(vec3(.114,.064,.057).mul(stripe).mul(cloth.select(1,0)))
+    const face = n.dot(eye).abs()
+    const edge = smoothstep(.07,.39,face).oneMinus()
+    const reflected = n.mul(n.dot(eye).mul(2)).sub(eye)
+    const glint = n.dot(eye.add(sun).normalize())
+    const gleam = smoothstep(.89,.98,glint).mul(.2).add(smoothstep(.982,.994,glint))
+    const sheen = metal.select(.77,silk.select(.245,skin.select(.11,.062)))
+    color.addAssign(vec3(1,.89,.75).mul(sheen.mul(gleam)))
+    const windowLight = smoothstep(.28,.35,reflected.y).mul(smoothstep(.5,.58,reflected.y).oneMinus())
+    color.addAssign(vec3(.16,.2,.23).mul(windowLight).mul(silk.select(.53,.09)))
+    const bounce = smoothstep(-.18,.66,n.y)
+    color.addAssign(vec3(.33,.28,.32).mul(edge.mul(bounce)))
+    color.addAssign(vec3(.32,.072,.04).mul(edge).mul(motion.w))
+    color.mulAssign(smoothstep(.008,.13,face).mul(.42).add(.58))
+    return sRGBTransferEOTF(mix(color,vec3(1,.76,.58),impact.x))
+  })()
+}
