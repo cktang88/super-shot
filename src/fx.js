@@ -11,7 +11,7 @@ const tau = PI * 2
 const up = new V(0, 1, 0)
 const front = new V(0, 0, 1)
 const spin = new THREE.Quaternion()
-const white = 0xfff7dc, sparkColor = 0xff9c45, fire = 0xff4219, silver = 0xbbd2dc, ink = 0x161721
+const white = 0xfff7dc, sparkColor = 0xff3a19, fire = 0xff1d07, silver = 0xbbd2dc, ink = 0x161721
 const range = (a, b) => a + random() * (b - a)
 const pick = a => a[Math.floor(random() * a.length)]
 const randomUnit = () => new V().randomDirection()
@@ -83,10 +83,10 @@ const glass = Fn(() => {
   const cel = step(.10, lighting).mul(.60).add(.32).add(step(.68, lighting).mul(.46))
   const base = tint.rgb.mul(facet).mul(cel).toVar()
   base.addAssign(vec3(.037,.012,.064).mul(lighting.mul(.81).oneMinus()))
-  base.assign(mix(base, vec3(1, .25, .16), edge.mul(smoothstep(.12,.62,lighting))))
+  base.assign(mix(base, vec3(1, .058, .015), edge.mul(smoothstep(.12,.62,lighting))))
   base.addAssign(vec3(1.5, 1.2, .80).mul(glint).mul(edge.add(.52)))
-  base.addAssign(vec3(.28, .45, .58).mul(step(.63, r.y)).mul(dot(v, out).oneMinus().max(0)))
-  base.addAssign(vec3(.95,.30,.21).mul(center.w).mul(edge.add(.2)))
+  base.addAssign(vec3(.48, .48, .48).mul(step(.63, r.y)).mul(dot(v, out).oneMinus().max(0)))
+  base.addAssign(vec3(1.3,.14,.02).mul(center.w).mul(edge.add(.2)))
   return place(inView(world), vec4(base, 1))
 })
 

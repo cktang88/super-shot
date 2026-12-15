@@ -21,7 +21,7 @@ const inks = [
   [0x080808,0x0b0b0b,0x111111], // pen strokes
 ]
 export function paintSwatches(geometry, ids, markings) {
-  // Pack the lapel and armband masks alongside the swatches. Four channels
+  // Pack lapel, armband and crease masks alongside the swatches. Four channels
   // per attribute also avoid vertex padding on WebGPU.
   for (const [k,name] of ['shade','baseInk','lightInk'].entries()) {
     const bytes = new Uint8Array(ids.length*4)
@@ -71,6 +71,9 @@ export function suitColor(worldNormal,impact) {
     color.assign(mix(color,black,impact.w.mul(cloth.select(1,0))))
     color.assign(mix(color,mix(vec3(.45),vec3(.99),fill),lapel))
     color.assign(mix(color,mix(vec3(.57,.036,.01),vec3(1,.105,.035),fill),band))
+    // A few long, tapered strokes catch the key along the outer leg.
+    // The same creases go dark again when the armor breaks.
+    color.assign(mix(color,vec3(.94),lit.a.mul(impact.w)))
     color.mulAssign(costume.z)
     const hatch = smoothstep(.37,.74,grain).mul(close)
     const penumbra = smoothstep(.01,.31,tone.sub(terminator).abs()).oneMinus()
@@ -86,8 +89,10 @@ export function suitColor(worldNormal,impact) {
     // A strip of paper just inside the inked silhouette suggests bounced
     // light along the shoulder, top of the head and crests of the sleeves.
     const rim = costume.x.equal(2).and(satin).select(.45,.31)
-    const edge = smoothstep(rim.sub(.07),rim,facing).oneMinus().mul(smoothstep(.18,.29,key))
-    color.assign(mix(color,vec3(.98),edge.mul(.93)))
+    const edge = smoothstep(rim.sub(.07),rim,facing).oneMinus()
+    const backlight = cloth.select(impact.w.mul(.78),0)
+    const highlight = smoothstep(.18,.29,key).max(backlight)
+    color.assign(mix(color,vec3(.98),edge.mul(highlight).mul(.93)))
     color.mulAssign(smoothstep(.085,.155,facing).mul(.94).add(.06))
     return sRGBTransferEOTF(mix(color,vec3(1,.96,.9),impact.x))
   })()

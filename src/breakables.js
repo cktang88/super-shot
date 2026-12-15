@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {
   attribute, normalFlat, cameraViewMatrix, positionView, smoothstep, step, mix,
-  uv, vec3,
+  uv, vec2, vec3, screenUV, viewportSharedTexture,
 } from 'three/tsl'
 import { Effects, advanceDebris } from './fx.js'
 
@@ -32,9 +32,15 @@ function materials() {
 
   const translucent = {side:T.DoubleSide, transparent:true, depthWrite:false, forceSinglePass:true}
   const fragment = new T.MeshBasicNodeMaterial(translucent)
-  const flash = step(.78,reflection).mul(.47).add(rim.mul(.39))
-  fragment.colorNode = color.add(vec3(.95,1,1).mul(flash))
-  fragment.opacityNode = paint.a.add(flash).mul(smoothstep(.1,.72,positionView.z.negate())).min(1)
+  // Sample the opaque drawing once a pane has fractured. Each rotating
+  // facet shears a different piece of the live image under its silver edge.
+  const glimmer=step(.81,reflection).mul(.87).add(rim.mul(.36))
+  const facet=screenUV.add(normalFlat.xy.mul(vec2(-.16,.19)))
+  const image=viewportSharedTexture(facet.clamp(.002,.998)).rgb
+  const foil=step(.88,paint.a)
+  const stain=mix(image.mul(.74),vec3(.002),step(reflection,.19))
+  fragment.colorNode=mix(stain.add(glimmer),color,foil)
+  fragment.opacityNode=paint.a.add(glimmer).add(.25).mul(smoothstep(.1,.72,positionView.z.negate())).min(1)
 
   // Frosted office privacy stripe and interrupted decal under a steel edge.
   const pane = new T.MeshBasicNodeMaterial(translucent)
@@ -46,15 +52,15 @@ function materials() {
   const dash = step(.28,u.mul(27).fract()).mul(line(v.add(.297),.003))
   const etching = line(v.add(.269),.011).max(line(v.add(.248),.0015)).max(dash)
   const slant = u.sub(v.mul(.51)).add(positionView.normalize().x.mul(.13))
-  const glint = line(slant.add(.29),.003).mul(.58)
-    .max(line(slant.add(.311),.012).mul(.38))
+  const glint = line(slant.add(.29),.003).mul(.98)
+    .max(line(slant.add(.311),.012).mul(.65))
     .max(line(slant.sub(.24),.026).mul(.29))
-    .max(line(slant.sub(.29),.004).mul(.38))
+    .max(line(slant.sub(.29),.004).mul(.83))
   const stroke = line(edge.sub(.497),.0034).max(steel)
   const ice = mix(vec3(.13,.35,.54), vec3(.56,.85,1), v.add(.5))
-  pane.colorNode = mix(mix(ice, vec3(1,1.16,1.24), etching.max(glint.mul(1.8)).min(1)), vec3(.038,.085,.116), stroke)
+  pane.colorNode = mix(mix(ice, vec3(1,1.16,1.24), etching.max(glint.mul(1.8)).min(1)), vec3(.003,.003,.003), stroke)
   pane.opacityNode = v.negate().add(.5).mul(.18).add(.105).add(rim.mul(.42))
-    .add(glint.mul(.76)).add(etching.mul(.26)).add(stroke.mul(.60)).min(.96)
+    .add(glint.mul(.97)).add(etching.mul(.26)).add(stroke.mul(.86)).min(.96)
 
   const shade = new T.MeshBasicNodeMaterial({...translucent, color:0x282039})
   shade.opacityNode = smoothstep(.13,.5,uv().sub(.5).length()).oneMinus().mul(.4)
@@ -281,7 +287,7 @@ function crack(w,h,hit) {
     body.face(random()<.5 ? 0xb1daed : 0x6996b2, inside, range(.32,.71))
     for (let i=0; i<n; ++i) {
       const j=(i+1)%n
-      body.face(i%2 ? 0x527088 : 0xf4fcff,[inside[i],inside[j],outer[j],outer[i]],.90)
+      body.face(i%2 ? 0x0b0b0b : 0xf4fcff,[inside[i],inside[j],outer[j],outer[i]],.90)
     }
     body.split()
   }

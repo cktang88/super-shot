@@ -600,8 +600,11 @@ function deck(parent, map, pal, index, rand) {
   const solids = [...map.boxes, [0,-Z,W,.1,1],[-X,0,.12,H,1],[0,Z,W,.1,1],[X,0,.12,H,1]]
   for (const [x,z,w,d,h] of solids) {
     const l=x-w*.5, r=x+w*.5, t=z-d*.5, b=z+d*.5
-    const dx=.76*h, dz=.59*h
-    ctx.fillStyle = wash(ctx,['#100e0be8','#181411de'],x,z,x+dx+.6,z+dz+.6)
+    // Light from the open platform breaks up the otherwise continuous
+    // black silhouette below the ticket canopy.
+    const dx=(index===1 ? .31 : .76)*h, dz=.59*h
+    const stops=index===1 ? ['#282524ab','#43403892'] : ['#100e0be8','#181411de']
+    ctx.fillStyle = wash(ctx,stops,x,z,x+dx+.6,z+dz+.6)
     ctx.beginPath()
     for (const [a,c] of [[l,t],[r,t],[r+dx,t+dz],[r+dx,b+dz],[l+dx,b+dz],[l,b]]) ctx.lineTo(a,c)
     ctx.fill()
@@ -829,7 +832,7 @@ function cover(b,map,pal,index,parent) {
       const tall=h>1.5
       if (index===0 || (index===1 && !tall)) {
         cooler(b,w,d,h,tall,index===0 && tall && w>3)
-        if (tall && parent) label(parent,b,'0'+(++id),w*.21,1.68,d*.5+.001,.67,.347)
+        if (tall && parent && w<3) label(parent,b,'0'+(++id),w*.21,1.68,d*.5+.001,.67,.347)
       } else if (index===1) {
         // Box-section steel support with bolted flange plates.
         b.box(0,.285,0,w,.57,d,steel,.035)
@@ -873,7 +876,7 @@ function cover(b,map,pal,index,parent) {
             for (let j=-2;j<3;j++) b.bar(j*.203-.061,.653,j*.203+.039,.764,edge+.01,.071,0,ink)
           }
         })
-        if (tall && parent) label(parent,b,'B'+(++id),-w*.185,1.746,d*.5+.015,.75,.32)
+        if (tall && parent && w<3) label(parent,b,'B'+(++id),-w*.185,1.746,d*.5+.015,.75,.32)
       }
     })
   }

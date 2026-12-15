@@ -37,7 +37,7 @@ function sculpt(kind) {
     const trim = (upper && mid[1] < -.105 && mid[1] > -.207 && value<1.5) ||
       (cuff && mid[1] < -.274 && value === (heavy ? 5 : 6))
     for (const point of [a,b,c]) {
-      markings.push(lapel ? 1 : trim ? 2 : 0)
+      markings.push(lapel ? 1 : trim ? 2 : value===12 ? 3 : 0)
       const [x,y,z,t=0] = point
       if (!neighbours.has(point)) neighbours.set(point,[])
       neighbours.get(point).push(joint.length)
@@ -45,7 +45,7 @@ function sculpt(kind) {
       joint.push(pivot)
       pos.push(x/1000,y/1000,z/1000)
       flow.push(finger ? -finger : t)
-      const code=value<1.5 ? 0 : Math.round(value)
+      const code=value<1.5 ? 0 : value===12 ? 11 : Math.round(value)
       // The player wears charcoal with a pale silk lining.
       codes.push(kind==='player' ? ({0:9,6:3,8:10}[code] ?? code) : code)
       // Broad contact shadows at the armholes and inside the cuffs keep

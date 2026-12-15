@@ -21,7 +21,7 @@ import { vec, up, clamp } from './space.js'
 // Use one vertical FOV for both passes. Wider canvases reveal more of the
 // level horizontally, without zooming either pass during a dash or recoil.
 export const verticalFov = 60
-const mint = 0xffcd91, fire = 0xff4c1c
+const ivory = 0xfff3ea, fire = 0xff2010
 const ink = new T.MeshBasicNodeMaterial({ color:0x0b0920, transparent:true, depthWrite:false })
 ink.opacityNode = smoothstep(.07,.5,length(uv().sub(.5))).oneMinus().mul(.74)
 const plane = new T.PlaneGeometry()
@@ -33,12 +33,12 @@ const shadow = () => {
   return m
 }
 const marker = new T.SpriteNodeMaterial({ transparent:true, depthWrite:false, fog:false })
-// A mint enamel kite with a dark surround stays legible against silver architecture.
+// An ivory lozenge with an ink border marks loose pickups.
 const kite = uv().sub(.5).abs()
 const radius = kite.x.add(kite.y)
 marker.opacityNode = smoothstep(.46,.495,radius).oneMinus()
 marker.colorNode = radius.lessThan(.31).and(radius.greaterThan(.13))
-  .select(new T.Color(0x47ffe0),new T.Color(0x051e2a))
+  .select(new T.Color(0xffffff),new T.Color(0x090808))
 const unit=vec(1,1,1), identity=new T.Quaternion()
 const unitDrop = vec(1.2,1.2,1.2)
 const maxDpr = { low:1, medium:1.38, high:2 }
@@ -291,14 +291,14 @@ export class View {
       case 'dash': fx.dash(data.pos,data.dir); this.lean += .052; break
       case 'kick': this.lean-=.045; break
       case 'kickHit':
-        fx.impact(data.pos,data.dir.clone().negate(),mint,1.22)
+        fx.impact(data.pos,data.dir.clone().negate(),ivory,1.22)
         this.impulse=.045
         this.shake=.015
         break
       case 'objectHit':
-        fx.impact(data.pos,data.dir.clone().negate(),data.kind==='mug'?0xffffff:mint,.87)
+        fx.impact(data.pos,data.dir.clone().negate(),data.kind==='mug'?0xffffff:ivory,.87)
         break
-      case 'parry': fx.flash(data.pos,mint,1.45); this.kick = .048; break
+      case 'parry': fx.flash(data.pos,ivory,1.45); this.kick = .048; break
       case 'disarm': {
         // Preserve the held transform right through the first tumbling frame.
         const held=this.figures.get(data.enemy)?.item
@@ -308,14 +308,14 @@ export class View {
           this.releases.set(data.loose,release)
         }
         const dir=data.dir || game.dir
-        fx.impact(up(data.pos,1.3),dir.clone().negate(),mint)
+        fx.impact(up(data.pos,1.3),dir.clone().negate(),ivory)
         if (data.thrown) this.shake=.009
         break
       }
       case 'enemyFire': fx.flash(data.pos,fire,.83); break
-      case 'wall': fx.impact(data.pos.clone().addScaledVector(data.dir,-.046),data.dir.clone().negate(),data.hostile ? fire : mint,.6); break
-      case 'cancel': fx.impact(data.pos,data.dir,mint,1.25); break
-      case 'hit': fx.impact(data.pos,data.dir.clone().negate(),0xffac38,1.4); this.shake = .011; break
+      case 'wall': fx.impact(data.pos.clone().addScaledVector(data.dir,-.046),data.dir.clone().negate(),data.hostile ? fire : ivory,.6); break
+      case 'cancel': fx.impact(data.pos,data.dir,ivory,1.25); break
+      case 'hit': fx.impact(data.pos,data.dir.clone().negate(),0xf51c0a,1.4); this.shake = .011; break
       case 'kill':
         this.shake = .012
         fx.shatter(data.pos,data.dir,data.enemy.type === 'warden')

@@ -17,11 +17,12 @@ export function reflectCamera(camera,mirror) {
   mirror.updateMatrixWorld()
 }
 
-export function floorMirror(scene,quality,keep) {
+export function floorMirror(scene,quality,keep,format) {
   const camera=new PerspectiveCamera()
-  const view=keep(pass(scene,camera,{samples:0}))
+  const view=keep(pass(scene,camera,format))
   view.setResolutionScale({high:.62,medium:.42,low:.28}[quality])
   const reflected=view.getTextureNode()
+  const mirroredDepth=view.getTextureNode('depth')
   return {camera,combine:(shade,depth,data)=>Fn(()=>{
     const p=getViewPosition(uv(),depth.r,data.inverse)
     const elevation=dot(p,data.up).add(data.height)
@@ -39,7 +40,12 @@ export function floorMirror(scene,quality,keep) {
     const mirror=reflected.sample(coord).rgb.toVar()
     const red=smoothstep(.06,.35,mirror.r.sub(max(mirror.g,mirror.b).mul(2)))
     const fleck=smoothstep(.15,.32,scratch).mul(.41).add(.59)
-    const amount=mix(.255,.92,red).mul(light).mul(fleck)
+    // A dark sole or the foot of a wall touches its reflected image. As
+    // those surfaces recede underneath the floor, expose more paper.
+    const z=mix(data.planes.x,data.planes.y,mirroredDepth.sample(coord).r).reciprocal()
+    const gap=abs(z.add(p.z))
+    const contact=smoothstep(.025,1.42,gap).oneMinus().mul(.69)
+    const amount=max(mix(.28,.93,red),contact.add(.26)).mul(light).mul(fleck)
     const polish=mix(shade,shade.mul(1.23),light)
     const wash=mix(polish,min(mirror,1),amount)
     return wash

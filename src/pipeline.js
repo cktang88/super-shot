@@ -169,7 +169,8 @@ export class Pipeline {
 
     // Keep scene depth sampleable on both backends, then antialias the
     // composite. This also avoids two full-size multisample colour buffers.
-    const world = keep(pass(scene, camera, { samples: 0 }))
+    const format = { samples: 0, type: this.supported ? HalfFloatType : UnsignedByteType }
+    const world = keep(pass(scene, camera,format))
     const color = world.getTextureNode()
     const depth = world.getTextureNode('depth')
     const data = this.data = {
@@ -181,7 +182,6 @@ export class Pipeline {
       up: uniform(new Vector3()),
       height: uniform(0),
       optics: uniform(1),
-
     }
 
     let surface = color.rgb
@@ -203,7 +203,6 @@ export class Pipeline {
         this.ao = ao
         const coverage = ao.createDepthAwareAoFromBuffers(denoise.getTextureNode(), depth, normals, uv())
         visibility = mix(.33, 1, coverage)
-
       }
       surface = Fn(() => {
         const light = interpolate(indirect, depth, data.planes).toVar()
@@ -214,9 +213,9 @@ export class Pipeline {
 
     let distance=logDistance(depth.r,camera.near,camera.far)
     if (handsScene && handsCamera) {
-      this.mirror=floorMirror(scene,quality,keep)
+      this.mirror=floorMirror(scene,quality,keep,format)
       surface=this.mirror.combine(surface,depth,data)
-      const front = keep(pass(handsScene, handsCamera, { samples: 0 }))
+      const front = keep(pass(handsScene, handsCamera,format))
       const hands = front.getTextureNode()
       // Use the opaque geometry's depth for coverage. The additive flash
       // writes light without depth and must never occlude the scene behind it.

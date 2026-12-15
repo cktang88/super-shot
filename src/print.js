@@ -1,6 +1,6 @@
 // Process the complete spread in display space, including the separately
 // projected hands. The fourth channel carries log distance in both passes.
-import { Fn, abs, dot, float, interleavedGradientNoise, max, min, mix,
+import { Fn, dot, float, interleavedGradientNoise, max, min, mix,
   screenCoordinate, sin, smoothstep, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 
@@ -48,8 +48,8 @@ export function print(display,high,data) {
     const tone=wash.add(cut.mul(wash.oneMinus())).mul(edge.oneMinus()).toVar()
     const strength=c.r.sub(max(c.g,c.b).mul(1.53))
     const plate=smoothstep(.032,.26,strength).mul(smoothstep(.2,.43,c.r)).toVar()
-    const vermilion=mix(ink,vec3(.73,.047,.008),smoothstep(.21,.68,c.r))
-      .add(vec3(.266,.131,.057).mul(smoothstep(.69,1,c.r)))
+    const vermilion=mix(ink,vec3(.655,.041,.008),smoothstep(.21,.68,c.r))
+      .add(vec3(.302,.119,.046).mul(smoothstep(.69,1,c.r)))
     const red=mix(vermilion,ink,edge.mul(.94))
     const print=mix(mix(ink,stock,tone),red,plate).toVar()
 

@@ -56,8 +56,8 @@ function material(color) {
   return nodes
 }
 
-const hostileLight = material(0xff3b12)
-const friendlyLight = material(0xffbc62)
+const hostileLight = material(0xff1505)
+const friendlyLight = material(0xffede4)
 
 export function boltSprite(hostile) {
   const sprite = new Sprite(hostile ? hostileLight : friendlyLight)
@@ -90,18 +90,18 @@ const stripe = positionGeometry.y.add(1.37).abs().lessThan(.13)
 const rim = smoothstep(.05,.27,normalFlat.dot(positionView.normalize()).abs()).oneMinus()
 
 function boltPaint(hostile) {
-  const accent = hostile ? vec3(1.44,.008,.003) : vec3(1.6,.48,.015)
+  const accent = hostile ? vec3(1.32,.003,.001) : vec3(.002)
   const options = { transparent:true, depthWrite:false, fog:false }
   const body = new MeshBasicNodeMaterial(options)
   body.colorNode = stripe.select(accent, copper.add(glint).add(accent.mul(rim.mul(.41))))
   body.opacityNode = fade
   const trail = new MeshBasicNodeMaterial(options)
   const intensity = positionGeometry.y.add(1).saturate()
-  trail.colorNode = accent.add(vec3(.84,.30,.075).mul(intensity.pow(12)))
+  trail.colorNode = accent.add(vec3(.86,.76,.64).mul(intensity.pow(12)))
   trail.opacityNode = fade.mul(smoothstep(0,.22,intensity))
   const halo = new MeshBasicNodeMaterial(options)
-  halo.colorNode = accent
-  halo.opacityNode = fade.mul(intensity).mul(.17)
+  halo.colorNode = hostile ? vec3(.006) : vec3(1)
+  halo.opacityNode = fade.mul(intensity).mul(.69)
   return {body,trail,halo,light:hostile ? hostileLight : friendlyLight}
 }
 
@@ -127,7 +127,7 @@ export function makeBolt(b) {
     }
     root.position.copy(b.pos)
     root.quaternion.setFromUnitVectors(along,b.dir)
-    const r = b.hostile ? (b.kind==='lance' ? .046 : .038) : .013
+    const r = b.hostile ? (b.kind==='lance' ? .046 : .038) : .016
     const len = Math.max(.0001, Math.min(b.hostile ? 3.4 : 2.25,b.pos.distanceTo(b.source)) - r*1.85)
     head.scale.setScalar(r)
     light.scale.setScalar(r * 5.6)
