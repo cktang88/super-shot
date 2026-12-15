@@ -26,7 +26,7 @@ test('music cycles through three distinct local masters with scheduled crossfade
   assert.equal(calls.length,0)
   for (let i=0;i<4;i++) {
     await Promise.all([score.update(true),score.update(true)])
-    ctx.currentTime+=67
+    ctx.currentTime=score.end-6
   }
   assert.equal(new Set(playlist.map(c=>c.file)).size,3)
   assert.deepEqual(calls,['blacktop','deadline','first-light','blacktop'])
