@@ -29,7 +29,8 @@ export const gear = {
 }
 export const dashCooldown = 1.65
 // Even before the first input, the world creeps forward while play is active.
-const idleRate = .10
+export const idleRate = .07
+export const movingRate = .74
 export const warningTime = 5
 const Y = vec(0, 1, 0)
 const horizontal = v => Math.hypot(v.x, v.z)
@@ -92,6 +93,7 @@ export class Game {
     const spawns = this.map.spawns.map(([x,z,y=0])=>vec(x,y,z))
     this.entrances = spawns
     this.waveStart = null
+    this.waveKills = this.kills
     this.warnings = []
     const slots = i < 3 ? layout : Array.from({length:Math.min(12,5+i)},(_,n) =>
       [n,layout[n%layout.length][1],Math.max(0,n-2)*.92])
@@ -99,13 +101,14 @@ export class Game {
     // small timing variance and choose a fresh mix of enemy roles each wave.
     const available = spawns.map((_,j)=>j)
     const pool = ['pulse','scatter','stream','lance','saber','maul']
-    this.pending = slots.map(([spot,kind,at],j) => {
+    this.pending = slots.map(([spot,kind,at,armored=false,down=0],j) => {
       if (this.shuffle || i >= 3) {
         spot = available.splice(Math.floor(this.random()*available.length),1)[0]
         kind = pool[Math.floor(this.random()*pool.length)]
         if (at) at *= .83 + this.random() * .34
       }
-      return { spot, kind, at, j }
+      if (i>=3) armored = j>0 && j%5===1
+      return { spot, kind, at, j, armored, down }
     }).sort((a,b)=>a.at-b.at)
     this.next = null
     this.reinforce()
@@ -129,7 +132,7 @@ export class Game {
     }
     const kind=slot.kind
     const type=kind==='maul' ? 'warden' : kind==='saber' ? 'runner' : 'ranger'
-    slot.warning={id:++this.id,pos:pos.clone(),left:warningTime,kind,type}
+    slot.warning={id:++this.id,pos:pos.clone(),left:warningTime,kind,type,armored:slot.armored}
     this.warnings.push(slot.warning)
   }
 
@@ -140,6 +143,7 @@ export class Game {
     for (let i=0; i<this.pending.length; i++) {
       const slot=this.pending[i]
       if (slot.at>elapsed+1e-9) break
+      if (slot.down>this.kills-this.waveKills) continue
       const warning=slot.warning
       if (!warning) {
         this.warn(slot)
@@ -149,7 +153,7 @@ export class Game {
       if (warning.left>1e-9) continue
       warning.left=0
       this.warnings.splice(this.warnings.indexOf(warning),1)
-      const {id,pos,kind,type}=warning
+      const {id,pos,kind,type,armored}=warning
       // Never move a marker during its countdown. If someone steps into the
       // arrival point, replace the warning and restart its full countdown.
       if (this.pos.distanceTo(pos)<1.6 ||
@@ -166,7 +170,7 @@ export class Game {
       }
       const j=slot.j
       const e = {
-        pos:pos.clone(), type, kind, id, life:type==='warden'?2:1,
+        pos:pos.clone(), type, kind, id, armored, life:armored || type==='warden' ? 2 : 1,
         phase:j*1.55, speed:0, strafe:0, side:j%2?-1:1, attack:0,
         wait:(.45 + (j%4)*.205 + (this.wave>1?.14:0)) / this.threat, charge:0,
         stun:0, dead:false, death:0, path:0, burst:0, aim:0, vy:0,
@@ -231,6 +235,7 @@ export class Game {
   }
 
   thrownHit(e,d,dir) {
+    if (this.breakArmor(e,dir)) return
     if (e.kind==='fists') {
       this.hit(e,dir,2,d.kind==='shard' ? 'Burst' : 'Trick shot')
       return
@@ -274,8 +279,18 @@ export class Game {
     if (!this.life) this.finished = 'lost'
   }
 
+  // A gold suit absorbs one impact without interrupting the actor's
+  // current action. Once it breaks, every ordinary interaction is available.
+  breakArmor(e,dir) {
+    if (!e.armored) return false
+    e.armored=false
+    e.life=1
+    this.emit('hit',{pos:up(e.pos,1.23),dir,enemy:e,armor:true})
+    return true
+  }
+
   hit(e, dir, strength = 1, style = '') {
-    if (e.dead) return
+    if (e.dead || this.breakArmor(e,dir)) return
     e.reel=e.lock=e.pickup=e.seek=null
     e.burst=0
     e.life -= strength
@@ -322,7 +337,7 @@ export class Game {
       if (rank > value) { best = { action: d.ground ? 'Take' : 'Catch', obj:d }; value = rank }
     }
     for (const e of this.enemies) {
-      if (e.dead || e.kind === 'fists') continue
+      if (e.dead || e.armored || e.kind === 'fists') continue
       const p = up(e.pos,1.36), ray = p.clone().sub(eye), dist = ray.length()
       if (dist > 2.85 || !this.space.clear(eye,p) || this.scenery.obstructs(eye,p)) continue
       const dot = ray.normalize().dot(dir), rank = 2 * dot - dist * .45 + 1
@@ -419,6 +434,7 @@ export class Game {
     if (!target && !barrier) return
     this.stop=.057
     if (target) {
+      if (this.breakArmor(target,dir)) return
       const finishing=target.kind==='fists' || target.stun>.1
       if (!finishing) {
         this.dislodge(target,true)
@@ -489,7 +505,7 @@ export class Game {
         const p = up(e.pos,1.2), d = p.clone().sub(eye)
         if (d.length() > g.range || d.normalize().dot(dir) < (punch ? .52 : .2) ||
           !this.space.clear(eye,p) || this.scenery.obstructs(eye,p)) continue
-        if (punch && e.kind !== 'fists') {
+        if (punch && !e.armored && e.kind !== 'fists') {
           this.dislodge(e,true)
           e.stun = 1
           e.charge = 0
@@ -510,10 +526,12 @@ export class Game {
     const {source,axis,depth,scale} = playerShot(this,kind)
     const shot = this.bolt(source,axis,kind)
     if (kind === 'scatter') {
+      // Count the entire spread as one attack against a gold suit.
+      shot.armorHits=new Set()
       for (let i = 0; i < 8; i++) {
         const spread=forward(this.yaw + Math.sin(i * Math.PI / 4) * .137,
           this.pitch + Math.cos(i * Math.PI / 4) * .077)
-        this.bolt(shot.source.clone(),spread.sub(dir).add(axis),kind)
+        this.bolt(shot.source.clone(),spread.sub(dir).add(axis),kind).armorHits=shot.armorHits
       }
     }
     this.emit('fire',{ kind,shot,depth,scale })
@@ -638,6 +656,8 @@ export class Game {
       const offset = b.pos.clone().sub(e.pos)
       if (offset.y < .02 || offset.y > 2.1 || horizontal(offset) > (e.type === 'warden' ? .53 : .435)) continue
       b.hit.add(e.id)
+      if (b.armorHits?.has(e.id)) { b.remove=true; return }
+      if (e.armored) b.armorHits?.add(e.id)
       const piercing = b.kind === 'lance'
       this.hit(e,b.dir,piercing || b.reflected ? 2 : 1,b.reflected ? 'Reversal' : piercing ? 'Pierce' : '')
       if (!piercing) { b.remove = true; return }
@@ -771,10 +791,11 @@ export class Game {
     }
     const targetSlide = this.dash ? .68 : input.crouch ? 1 : 0
     this.slide += (targetSlide - this.slide) * (1 - Math.exp(-18 * dt))
-    let rate = walking || this.air ? 1 : Math.max(this.turn,idleRate,Math.abs(targetSlide - this.slide))
-    if (this.beat) rate = Math.max(rate, .92)
+    let rate = walking || this.air ? movingRate :
+      Math.max(idleRate,movingRate*Math.max(this.turn,Math.abs(targetSlide - this.slide)))
+    if (this.beat) rate = Math.max(rate, movingRate*.92)
     if (this.focus) rate *= .36
-    if (this.dash) rate = .16
+    if (this.dash) rate = .12
     if (this.stop) rate = .012
     this.scale += (rate - this.scale) * (1 - Math.exp(-dt * (rate > this.scale ? 28 : 37)))
     const world = this.scale * dt

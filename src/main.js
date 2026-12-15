@@ -20,7 +20,7 @@ import { Soundscape } from './audio.js'
 import { Take } from './replay.js'
 import { objectProfiles } from './objects.js'
 import { gear, dashCooldown } from './game.js'
-import { arenas, loadouts } from './levels.js'
+import { arenas, loadouts, campaign } from './levels.js'
 import { View } from './view.js'
 import { clamp } from './space.js'
 
@@ -35,7 +35,7 @@ const load = () => {
   catch { return {} }
 }
 const settings = { quality:'auto', optics:true, master:84, music:58, sensitivity:50, shake:true, difficulty:1,
-  muted:false, scores:{}, ...load() }
+  muted:false, scores:{}, clears:{}, ...load() }
 const save = () => {
   try { localStorage.setItem('last-shot',JSON.stringify(settings)) } catch {}
   audio.volume(settings.muted ? 0 : settings.master/100,settings.music/100)
@@ -45,7 +45,7 @@ const save = () => {
   $('#mute').setAttribute('aria-label',$('#mute').title)
 }
 save()
-let mode = 'menu', screen = '', level = 0, endless = false, shuffle = false
+let mode = 'menu', screen = '', level = 0, stage = 0, endless = false, shuffle = false
 let tape, playback, endHold=0
 let game,title,last = 0, focus = -1, locked = false
 let messageEnd = 0, noticeEnd = 0, damage = 0, hit = 0
@@ -58,7 +58,11 @@ const resetInput = () => {
   input.fire = input.crouch = false
   $('#stick div').style.translate = '0 0'
 }
-const rankKey = (id,loop,diff) => [id,shuffle ? 2 : +loop,diff].join('.')
+// Preserve existing level-one scores. Shuffle and Endless have their own boards.
+const rankKey = (id,loop,diff) => [id,shuffle ? 2 : +loop,diff].join('.') +
+  (!loop && stage ? '.'+stage : '')
+const stageLabel = () => endless ? 'Endless' : 'Level '+(stage+1)
+const hasNextStage = () => stage+1 < campaign[level].length
 const primary = (id,text) => `<button class="action primary" data-act="${id}">${icon('play')}${text}${icon('go')}</button>`
 const action = (id,text) => `<button class="action" data-act="${id}">${text}</button>`
 const heading = title => `<button class="back" data-act="back">${icon('back')} Back</button><h2>${title}</h2>`
@@ -85,20 +89,27 @@ function show(name) {
     case 'error':
       html = `<h2>Renderer unavailable</h2><p>This game needs WebGPU or WebGL2. Check graphics acceleration in your browser settings.</p>${action('home','Main menu')}`
       break
-    case 'arenas':
-      html = heading('Locations')+`<div id="stages">${arenas.map((a,i)=>{
-        const best = settings.scores[rankKey(i,endless,settings.difficulty)]
-        return `<button data-act="level" data-level="${i}"><img src="${posters[i]}" alt=""><span><small>0${i+1}</small>${a}</span><small>${best?'Best  '+fmt(best):gear[loadouts[i]].name+'  /  Start'}</small></button>`
-      }).join('')}</div><div class="row"><button data-act="waves" aria-pressed="${!endless && !shuffle}">Scripted</button>
+    case 'arenas': {
+      const modes = `<div class="row" aria-label="Mode"><button data-act="waves" aria-pressed="${!endless && !shuffle}">Scripted</button>
         <button data-act="shuffle" aria-pressed="${shuffle}">Shuffle</button>
-        <button data-act="endless" aria-pressed="${endless}">Endless</button></div><p>${shuffle?'Choose a location for three randomized waves. Enemy roles, entrances and timing change on every run.':endless?'Survive escalating waves. Recover one life every three waves.':'Pick a location to begin. Clear all three waves to advance.'}</p>`
+        <button data-act="endless" aria-pressed="${endless}">Endless</button></div>`
+      const levels = endless ? '' : '<div class="row levels" aria-label="Level">'+campaign[0].map((_,i)=>
+        `<button data-act="stage" data-stage="${i}" aria-pressed="${stage===i}">Level ${i+1}</button>`).join('')+'</div>'
+      html = heading('Locations')+`<div class="options">${modes}${levels}</div><div id="stages">${arenas.map((a,i)=>{
+        const key = rankKey(i,endless,settings.difficulty)
+        const best = settings.scores[key]
+        const count = campaign[i][endless?0:stage].waves.flat().length
+        const caption = endless ? gear[loadouts[i]].name : count+' enemies'
+        return `<button data-act="level" data-level="${i}"><img src="${posters[i]}" alt=""><span><small>0${i+1}</small>${a}${settings.clears[key]?'<b aria-label="Cleared">✓</b>':''}</span><small>${caption}${best?'  /  Best '+fmt(best):endless?'  /  Start':'  /  '+gear[loadouts[i]].name}</small></button>`
+      }).join('')}</div><p>${endless?'Survive escalating waves. Recover one life every three waves.':(shuffle?'Random entrances, roles and timing. ':'Three waves per level. ')+(stage?'Gold suits resist disarms. Break the armor with one hit, then finish the fight.':'Clear each level to advance or jump straight to a harder one.')}</p>`
       break
+    }
     case 'controls': {
       const binds = touch ? [['Left stick','Move'],['Swipe','Look'],['Fire','Fire or strike'],['Toss','Throw item'],['Grab','Take or disarm'],['Parry','Punch or reflect'],['Kick','Kick or break glass'],['Dash','Dodge'],['Jump','Vault cover']] :
         [['W A S D','Move'],['Mouse','Look'],['Left click','Fire or strike'],['Q / RMB','Throw item'],['V','Kick or break glass'],['E','Take or disarm'],['F','Punch or reflect'],['Shift','Dash'],['Space','Jump'],['C','Crouch'],['R','Retry'],['Esc','Pause'],['↑ ↓ ← →','Keyboard aim']]
       html = heading('How to play')+`<p>Take out each crew. Stand still to slow time. Moving and attacking speed it up again.</p>
         <div id="binds">${binds.map(([k,v])=>`<div><kbd>${k}</kbd>${v}</div>`).join('')}</div>
-        <p>Hot spots count down five seconds before each arrival. Amber arrows mark off-screen entrances. All shots travel at the same speed. Lead moving targets and parry red shots. No reloads. Disarm, catch an item midair or kick again to finish.</p>
+        <p>Enemies form over five seconds. Amber arrows mark hidden entrances. Gold suits resist disarms until the first hit. All shots travel at the same speed. Lead moving targets and parry red shots. No reloads. Move close to catch an item in midair.</p>
         ${action('gear','Loadout guide  →')}`
       break
     }
@@ -117,7 +128,7 @@ function show(name) {
         <p>Medium and High add lens distortion and chromatic aberration when enabled. High adds ambient occlusion and light shafts.</p>`
       break
     case 'pause':
-      html = `<small>${arenaName} &nbsp; / &nbsp; Wave 0${game.wave}</small><h2>Paused</h2>`+
+      html = `<small>${arenaName} · ${stageLabel()} &nbsp; / &nbsp; Wave 0${game.wave}</small><h2>Paused</h2>`+
         primary('resume','Resume')+action('retry','Restart')+action('controls','How to play')+
         action('settings','Settings')+action('home','Main menu')
       break
@@ -125,11 +136,11 @@ function show(name) {
     case 'lost': {
       const won = name==='won'
       const best = settings.scores[rankKey(level,endless,game.difficulty)]
-      html = `<small>${arenaName} &nbsp; / &nbsp; Wave ${game.wave}</small>
-        <h2>${won?'Area clear':'Run over'}</h2><div class="total">${fmt(game.score)} <small>PTS &nbsp; / &nbsp; Best ${fmt(best)}</small></div>
+      html = `<small>${arenaName} · ${stageLabel()} &nbsp; / &nbsp; Wave ${game.wave}</small>
+        <h2>${won?(hasNextStage()?'Level clear':'Area clear'):'Run over'}</h2><div class="total">${fmt(game.score)} <small>PTS &nbsp; / &nbsp; Best ${fmt(best)}</small></div>
         <div id="stats"><div>${game.kills}<small>Eliminations</small></div><div>×${game.bestCombo}<small>Best chain</small></div>
         <div>${game.catches}<small>Catches</small></div><div>${game.parries}<small>Parries</small></div></div>`+
-        (won?primary('next',level===arenas.length-1?'Endless':'Next location')+action('retry','Play again'):primary('retry','Try again'))+
+        (won?primary('next',hasNextStage()?'Next level':level===arenas.length-1?'Endless':'Next location')+action('retry','Play again'):primary('retry','Try again'))+
         (tape.frames?.length?action('replay','Watch replay'):'')+action('home','Main menu')
       break
     }
@@ -178,7 +189,7 @@ function act(id,el) {
     case 'back': back(); break
     case 'home':
       mode = 'menu'
-      level = 0
+      level = stage = 0
       endless = shuffle = false
       title?.resize()
       release()
@@ -189,12 +200,20 @@ function act(id,el) {
       endless = id === 'endless'
       show('arenas')
       break
+    case 'stage':
+      stage=+el.dataset.stage
+      show('arenas')
+      break
     case 'level': level = +el.dataset.level; start(); break
-    case 'play': level=0; endless=shuffle=false; start(); break
+    case 'play': level=stage=0; endless=shuffle=false; start(); break
     case 'retry': start(); break
     case 'next':
-      if (level === arenas.length-1) { endless=true; shuffle=false }
-      else level++
+      if (hasNextStage()) stage++
+      else {
+        stage=0
+        if (level === arenas.length-1) { endless=true; shuffle=false }
+        else level++
+      }
       start()
       break
     case 'replay':
@@ -255,7 +274,7 @@ function event(name,data) {
   audio.play(name==='cancel'?'parry':name==='enemySwing'?'swing':name,data?.kind,pan)
   switch(name) {
     case 'hurt': damage = 1; break
-    case 'hit': hit = .18; toast('Armor cracked'); break
+    case 'hit': hit = .18; toast(data.armor?'Armor broken':'Armor cracked'); break
     case 'kill': hit=.25; if(data.style) toast(data.style); break
     case 'catch': if(!data.ground) toast('Air catch'); break
     case 'kickHit':
@@ -294,7 +313,7 @@ function start() {
   requestAnimationFrame(()=>requestAnimationFrame(async()=>{
     try {
       await ready
-      tape = new Take(level,settings.difficulty,endless,shuffle)
+      tape = new Take(level,settings.difficulty,endless,shuffle,stage)
       game = tape.create(event)
       view.start(game,settings)
       tape.apply(game,'viewport',view.camera.aspect)
@@ -303,7 +322,7 @@ function start() {
       // pipelines. Keep the loading screen up until the next paint so none
       // of that time is charged to the opening entrance countdown.
       await new Promise(requestAnimationFrame)
-      $('#place').textContent = arenas[level]
+      $('#place').textContent = arenas[level]+'  /  '+stageLabel()
       mode = 'play'
       updateHud(0)
       show('')
@@ -326,6 +345,7 @@ function returnToResults() {
 function finish() {
   mode=game.finished
   const key = rankKey(level,endless,game.difficulty)
+  if (mode==='won') settings.clears[key]=true
   settings.scores[key] = Math.max(settings.scores[key]||0,game.score)
   save()
   release()
@@ -396,6 +416,7 @@ function updateHud(dt,target) {
   let tip = ''
   if (!ammo) tip=touch?'Toss empty weapon':'Right click   /   Throw empty weapon'
   else if (throwable && !touch) tip='Click or Q  ·  Throw'
+  else if (g.real<9 && (g.warnings.some(w=>w.armored) || g.enemies.some(e=>e.armored))) tip='Gold suit  ·  Hit once to break armor'
   else if (g.wave===1 && g.real>=3.1 && g.real<7.6 && !g.kills) tip='Shots travel slowly  ·  Lead moving targets'
   else if (g.real < 5 && !g.kills && !touch) tip = 'WASD Move  ·  Click Attack  ·  E Grab  ·  V Kick'
   else if (g.real < 14 && g.kills===1 && !touch) tip = 'Stand still to slow time  ·  F Parry'
@@ -417,7 +438,7 @@ function updateHud(dt,target) {
     count++
   }
   // Use amber for entrances behind the player, leaving red to indicate
-  // immediate danger. Project the count independently of the world clock.
+  // immediate danger. Brighten as each silhouette finishes forming.
   for (const warning of g.warnings) {
     const bearing = Math.atan2(warning.pos.x-g.pos.x,g.pos.z-warning.pos.z)+g.yaw
     const center=warning.pos.clone()
@@ -428,9 +449,8 @@ function updateHud(dt,target) {
     const marker = danger.children[count] || danger.appendChild(document.createElement('i'))
     marker.className='incoming'
     marker.style.setProperty('--bearing',bearing+'rad')
-    marker.dataset.count=Math.max(1,Math.ceil(warning.left-1e-8))
     marker.style.transform='rotate(var(--bearing)) translateY(-26vmin)'
-    marker.style.opacity=.61+.39*(warning.left%1)**3
+    marker.style.opacity=1-.09*warning.left
     count++
   }
   while (danger.children.length>count) danger.lastChild.remove()
