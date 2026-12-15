@@ -560,9 +560,7 @@ export function createHands() {
     if (action === 'punch') punchSide = kind === 'fists' ? -punchSide : -1
     if (action === 'fire') {
       kickSide *= -1
-      // A new release takes priority over drawing or reaching for an item.
       raised = 1
-      actions.dash = actions.catch = 10
     }
     if (action === 'throw' || action === 'catch') raised = 1
   }
@@ -582,15 +580,20 @@ export function createHands() {
     const a = actions
     const lift = 1 - ease(raised/.29)
     const land = beat(raised, .27, .46)
-    const sprint = beat(a.dash,.092,.346)
-    const bank = beat(a.dash,.138,.395)
-    const recover = beat(a.dash-.244,.112,.215)
+    // Preserve the outgoing silhouette on an interruption. Let the
+    // existing motion unwind into the new one over the next few frames.
+    const tail = 1-ease(a.fire/.084)
+    const dashWeight = a.fire<a.dash ? tail : 1
+    const catchWeight = a.fire<a.catch ? tail : 1
+    const sprint = beat(a.dash,.092,.346)*dashWeight
+    const bank = beat(a.dash,.138,.395)*dashWeight
+    const recover = beat(a.dash-.244,.112,.215)*dashWeight
     const guard = beat(a.parry, .076, .405)
     const grab = 1-ease((a.throw-.036)/.31)
     const kick = beat(a.kick,.157,.486)
     leg.update(a.kick,root.parent?.aspect)
-    const reach = 1 - ease((a.catch-.065)/.174)
-    const gather = beat(a.catch-.084,.094,.245)
+    const reach = (1 - ease((a.catch-.065)/.174))*catchWeight
+    const gather = beat(a.catch-.084,.094,.245)*catchWeight
     // The initial compression, upward arc, and settling roll peak on
     // different frames. Shorten the whole arc for uninterrupted repeats.
     const fast = kind === 'stream'
@@ -753,10 +756,19 @@ export function createHands() {
     root.scale.setScalar(1)
     if (pose.launch && kind===pose.launch.kind) {
       const {source,dir,scale=1}=pose.launch
-      root.scale.setScalar(scale)
       const inv=pose.camera.matrixWorldInverse
-      r.quaternion.setFromUnitVectors(axis, aim.copy(dir).transformDirection(inv))
-      r.position.copy(source).applyMatrix4(inv).divideScalar(scale).sub(aim.fromArray(tips[kind]).applyQuaternion(r.quaternion))
+      atRelease.setFromUnitVectors(axis,aim.copy(dir).transformDirection(inv))
+      handoff.copy(source).applyMatrix4(inv).divideScalar(scale)
+        .sub(aim.fromArray(tips[kind]).applyQuaternion(atRelease))
+      // A dash or a flick may have put the previous event behind the
+      // viewer. Ease out that old transform instead of taking the wrists
+      // across the near plane. The world event stays at its original pose.
+      const shift = aim.fromArray(tips[kind]).applyQuaternion(r.quaternion).add(r.position)
+        .distanceTo(launchPoint.copy(source).applyMatrix4(inv).divideScalar(scale))
+      const blend = 1-THREE.MathUtils.smoothstep(shift,.054,.138)
+      root.scale.setScalar(1 + (scale-1)*blend)
+      r.position.lerp(handoff,blend)
+      r.quaternion.slerp(atRelease,blend)
     }
     if (both) {
       const compact = kind==='pulse'
@@ -797,6 +809,7 @@ export function createHands() {
   const clasp = new THREE.Euler(.40,-.25,-.19,'YXZ')
   const carry = new THREE.Euler(1.21,-.19,.36,'YXZ')
   const relative = new THREE.Quaternion()
+  const atRelease = new THREE.Quaternion(), handoff = new V(), launchPoint = new V()
   const castEnd = new V(.10,-.05,-.648)
   const leftTarget = new V(), axis = new V(0,0,-1), aim = new V()
   equip('fists')

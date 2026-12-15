@@ -161,3 +161,62 @@ test('close cover and actors shorten the launch without pushing the grip through
     else assert.equal(launch.remove,true)
   }
 })
+
+test('turn inertia is independent of input sampling frequency and resets on restart', () => {
+  const track = hz => {
+    const hands=createHands()
+    hands.equip('pulse')
+    hands.update(.6,{})
+    const palm=hands.root.getObjectByName('right palm')
+    const positions=[]
+    for (const swayX of [1,-1,0]) {
+      for (let i=0;i<hz/5;i++) hands.update(1/hz,{swayX})
+      positions.push(palm.position.clone())
+    }
+    hands.equip('pulse')
+    hands.update(.6,{})
+    positions.push(palm.position.clone())
+    return positions
+  }
+  const reference=track(60)
+  assert.ok(reference[0].x<reference[3].x && reference[1].x>reference[3].x)
+  for (const hz of [30,120,240]) {
+    track(hz).forEach((p,i)=>close(reference[i].distanceTo(p),0))
+  }
+})
+
+for (const [dashTime,dt,yaw] of [[.072,.034,0],[.128,.065,0],[0,.024,.53]]) {
+  test('hands remain in frame after '+(dashTime ? 'a '+dashTime+' s dash' : 'an abrupt camera turn'), () => {
+    const hands=createHands()
+    const camera=new PerspectiveCamera(verticalFov,16/9,.045,180)
+    const lens=new PerspectiveCamera(verticalFov,16/9,.01,6)
+    lens.add(hands.root)
+    let launch
+    const game = new Game(maps[0],0,1,false,(name,data)=>{
+      if (name==='fire') launch={...data.shot,scale:data.scale}
+      hands.play(name)
+    })
+    hands.equip('pulse')
+    hands.update(1,{})
+    const idle={x:0,z:0}
+    if (dashTime) {
+      game.evade({x:0,z:1})
+      game.update(dashTime,idle)
+      hands.update(dashTime,{slide:game.slide})
+    }
+    game.attack()
+    game.look(yaw,0)
+    game.update(dt,idle)
+    camera.position.copy(game.eye)
+    camera.rotation.set(game.pitch,game.yaw,0,'YXZ')
+    camera.updateMatrixWorld()
+    const source=launch.source.clone()
+    for (let i=0;i<8;i++) {
+      hands.update(i ? 1/60 : dt,{camera,slide:game.slide,launch:i ? undefined : launch})
+      const pixel=hands.tip.getWorldPosition(vec()).project(lens)
+      assert.ok(Math.abs(pixel.x)<1 && Math.abs(pixel.y)<1 && Math.abs(pixel.z)<1,
+        'frame '+i+' out of bounds '+pixel.toArray())
+    }
+    close(launch.source.distanceTo(source),0)
+  })
+}

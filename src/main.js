@@ -361,11 +361,13 @@ function updateHud(dt,target) {
   const prompt = $('#prompt')
   if (target) {
     const el = target.obj.pos.clone()
-    el.y += target.obj.stock ? (target.obj.surfaceOffset ?? 0)+.19 : target.action==='Disarm' ? .81 : target.action==='Take' ? .54 : .43
+    el.y += target.obj.stock ? (target.obj.surfaceOffset ?? 0)+.19 : target.action==='Disarm' ? .81 : target.action==='Take' ? .54 : 0
     el.project(view.camera)
     const visible = el.z<1 && el.z>-1 && Math.abs(el.x)<1 && Math.abs(el.y)<1
     const margin = touch ? 44 : 86
-    const y = clamp(.5-el.y*.5,.18,.83)*innerHeight
+    // Small displays reserve a second line below the arena and score.
+    const top = touch || innerWidth<=800 ? 116 : 78
+    const y = clamp((.5-el.y*.5)*innerHeight,Math.min(top,.36*innerHeight),.83*innerHeight)
     const inControls = touch && y > innerHeight*.76-180 && y < innerHeight*.77+18
     const right = (inControls ? innerWidth*.96-190 : innerWidth)-margin
     let x = (el.x*.5+.5)*innerWidth
@@ -393,7 +395,7 @@ function updateHud(dt,target) {
   else if (g.real < 5 && !g.kills && !touch) tip = 'WASD Move  ·  Click Attack  ·  E Grab  ·  V Kick'
   else if (g.real < 9 && g.kills===1 && !touch) tip = 'Stand still to slow time  ·  F Parry'
   else if (kind==='fists' && !target) tip=touch?'Strike to disarm':'Click Punch  ·  V Kick  ·  E Disarm'
-  change($('#tip'),tip)
+  change($('#tip'),target?.action==='Catch' ? '' : tip)
   // Directional cues only mark imminent off-screen attacks.
   const danger = $('#danger')
   // The projection's x scale is the reciprocal of tan(horizontal FOV / 2).
