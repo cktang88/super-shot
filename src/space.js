@@ -171,7 +171,11 @@ export class Space {
   waypoint(a, b) {
     // Project a jumping player's destination onto its support level.
     if (this.layered) b = vec(b.x,this.floor(b,.33),b.z)
-    if (this.walkable(a, b, .37)) return b
+    return this.route(a,b).next
+  }
+
+  route(a,b) {
+    if (this.walkable(a, b, .37)) return {next:b,distance:a.distanceTo(b)}
     // Straight-line lengths are lower bounds. Only check an endpoint's
     // visibility when its route could actually improve on the best so far.
     const tail = this.nodes.map(n => n.distanceTo(b))
@@ -192,7 +196,7 @@ export class Space {
         }
       }
     }
-    return goal
+    return {next:goal,distance:min}
   }
 
   trace(a, offset, r = 0) {

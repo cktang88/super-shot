@@ -1,3 +1,4 @@
+import { graspTime, standTime } from './rearm.js'
 import { portrait } from './portrait.js'
 import { suiting } from './suiting.js'
 import { paintSwatches, suitColor } from './fabric.js'
@@ -286,7 +287,7 @@ export function createSentinel(kind = 'ranger') {
   function animate({
     id = 0, time = 0, phase = 0, speed = 0, charge = 0, attack = 0,
     stun = 0, armed = true, aim = 0, death = 0, strafe = 0, melee = fast || heavy, pose,
-    kind: item = 'pulse', gait, reel, dead = death>0, firingPose,
+    kind: item = 'pulse', gait, reel, pickup, pos, dead = death>0, firingPose,
   } = {}) {
     if (gait) {
       speed=gait.speed
@@ -315,7 +316,13 @@ export function createSentinel(kind = 'ranger') {
     }
     const move = speed * (1 - stun) * (1 - death)
     const close = melee || !armed
-    const maul = heavy && armed && melee
+    const maul = item==='maul' && armed
+    // Lower the hips before reaching, keep both hands continuous through
+    // the grip change, then bring the item up ahead of the shoulders.
+    const dip=pickup ? ramp(pickup.time/(graspTime-.04))*
+      (1-ramp((pickup.time-graspTime)/(standTime-graspTime))) : 0
+    const scoop=pickup ? ramp((pickup.time-.045)/.26)*
+      (1-ramp((pickup.time-graspTime)/.28)) : 0
     const leading = id%2 ? 1 : -1
     // Charge ends in exactly the pose attack starts in. Keep the stance
     // through consecutive flashes while the wrists kick and settle.
@@ -351,9 +358,9 @@ export function createSentinel(kind = 'ranger') {
     const crouch = .144*plant + .046*brace + (close ? .09 : .026) * focus + .046 * lunge + .16 * stagger + .12 * fall
     const base = gait?.hip
     const rest = .915 - .023*move - (fast ? .061 : 0) - move*.025*cos(phase*2)
-    const h = (base?.y ?? rest) - crouch + breath*.004
+    const h = (base?.y ?? rest) - crouch + breath*.004 - (fast?.372:.431)*dip
     hip.position.set((base?.x ?? .026*sway) + .011*balance + .06*stagger + .04*swayHit,
-      h, (base?.z ?? 0) + .115*lunge - .24*fall - .037*back)
+      h, (base?.z ?? 0) + .115*lunge - .24*fall - .037*back - .089*dip)
     hip.rotation.set(.065, (base?.yaw ?? .22*sway-.13) + .025*balance + .26*twist,
       (base?.roll ?? .06*sway) - .14*fall)
     torso.position.copy(hip.position)
@@ -364,12 +371,18 @@ export function createSentinel(kind = 'ranger') {
       .074*kick - (reel ? .47*back-.38*brace : .6*stun) + .35*stagger - 1.05*fall,
       -.152*sway + .71*twist + wind + look*.48 + turn*.068 + .042*balance + .5*stagger + .78*fall,
       roll,'YXZ')
+    if (pickup) {
+      torso.rotation.x+=(.99-torso.rotation.x)*dip
+      torso.rotation.y+=(.24-torso.rotation.y)*dip
+      torso.rotation.z+=(-.1-torso.rotation.z)*dip
+    }
     head.position.set(.006*balance, .767+.003*breath, .062).applyQuaternion(torso.quaternion).add(torso.position)
     const whiplash=reel ? ramp((progress-.025)/.14)*(1-ramp((progress-.17)/.27)) : 0
     head.rotation.set(.093 - .88*aim + .02*breath + .019*sway - (reel ? .63*reel.back*whiplash-.52*brace : .23*stun) + .47*stagger - 1.6*fall,
       look + .77*twist + .092*glance - .115*focus*Number(close) + .7*fall,
       roll*.39 - .061*focus - .095*kick + .032*turn,'YXZ')
 
+    if(pickup) head.rotation.x+=(.92-head.rotation.x)*dip
     react(HIP)
     react(CHEST)
     react(FACE)
@@ -494,6 +507,19 @@ export function createSentinel(kind = 'ranger') {
         rollPose.set(.34-.72*stun,-.49*side,side*(.25+.69*stun),'YXZ')
         hand.quaternion.slerp(grip.setFromEuler(rollPose),loose)
       }
+      if (pickup) {
+        if(i===0) {
+          const dx=pickup.drop.pos.x-pos.x, dz=pickup.drop.pos.z-pos.z
+          const c=cos(gait.yaw), s=sin(gait.yaw)
+          offset.set(c*dx-s*dz,pickup.drop.pos.y-pos.y+.082,s*dx+c*dz)
+          rollPose.set(.16,.94,-1.28,'YXZ')
+        } else {
+          offset.set(.424,h+.207,.159)
+          rollPose.set(.43,-.71,.36,'YXZ')
+        }
+        hand.position.lerp(offset,scoop)
+        hand.quaternion.slerp(grip.setFromEuler(rollPose),scoop)
+      }
       react(HAND+j)
       pose?.({hand, i})
       // Drive the recovery elbow back past the ribcage rather than
@@ -512,7 +538,7 @@ export function createSentinel(kind = 'ranger') {
     for (const j of joints) j.updateMatrix()
     motion.value.set(time + id * .36, move, strafe, focus)
     if(reaction) motion.value.lerp(reaction.motion,1-blend)
-    impact.value.set(max(stun ** 12 * .62, death ? .31 + .52 * death : 0), death, blend*(dead ? 1 : ramp(stun*1.86)))
+    impact.value.set(max(stun ** 12 * .62, death ? .31 + .52 * death : 0), death, pickup && !pickup.held ? .6*scoop : blend*(dead ? 1 : ramp(stun*1.86)))
   }
   animate()
   const pair = index => [joints[index],joints[index+SIDE]]

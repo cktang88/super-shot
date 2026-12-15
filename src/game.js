@@ -1,3 +1,4 @@
+import { recoverItem } from './rearm.js'
 import { Gait } from './gait.js'
 import { Space, vec, clamp, up, flat } from './space.js'
 
@@ -212,9 +213,14 @@ export class Game {
     const speed = toward ? Math.min(5, d.length() * 1.9) : 2.1
     const v = d.normalize().multiplyScalar(speed)
     v.y = toward ? 3.35 : 2.95
-    const loose=this.drop(armed(e.kind), up(e.pos, 1.36), v)
+    const loot=armed(e.kind)
+    if(e.lootAmmo!=null) loot.ammo=e.lootAmmo
+    e.lootAmmo=null
+    const loose=this.drop(loot, up(e.pos, 1.36), v)
     e.kind = 'fists'
-    e.lock = null
+    e.pickup=e.seek=e.lock=null
+    e.searchAt=this.time+.95
+    e.path=0
     e.burst = e.attack = e.charge = 0
     return loose
   }
@@ -265,7 +271,7 @@ export class Game {
 
   hit(e, dir, strength = 1, style = '') {
     if (e.dead) return
-    e.reel=e.lock=null
+    e.reel=e.lock=e.pickup=e.seek=null
     e.burst=0
     e.life -= strength
     e.charge = 0
@@ -529,19 +535,20 @@ export class Game {
       if (e.push.lengthSq()<.01 && e.pos.y===floor) e.push=null
     }
     if (e.reel || e.stun > .15) { e.speed = 0; return }
+    if ((e.kind==='fists' || e.pickup) && recoverItem(this,e,dt)) return
     // Commit to the point signalled by the glint. A burst shares one
     // world-space target, even when the player crosses the room mid-volley.
     const ray = (e.lock?.clone() || this.eye).sub(up(e.pos,1.35))
     const delta = flat(ray), distance = delta.length()
-    e.aim = Math.atan2(ray.y, distance)
+    e.aim = e.seek ? -.14 : Math.atan2(ray.y, distance)
     delta.normalize()
     const melee = !!gear[e.kind].range
     const los = this.space.clear(up(e.pos,1.35),this.eye,.04)
     const range = melee ? gear[e.kind].range * .69 : 23
-    const valid = e.lock || (los && distance <= range && Math.abs(ray.y) < (melee ? 1.55 : 10))
+    const valid = !e.seek && (e.lock || (los && distance <= range && Math.abs(ray.y) < (melee ? 1.55 : 10)))
     const ease = this.threat
     const chase = !valid || distance > (melee ? 1.25 : 8)
-    if (e.path <= 0) {
+    if (!e.seek && e.path <= 0) {
       e.goal = this.space.waypoint(e.pos,this.pos)
       e.path = .27
     }
@@ -559,7 +566,7 @@ export class Game {
       const diff = e.pos.clone().sub(other.pos)
       if (diff.lengthSq() < 1.44) stride.addScaledVector(diff.normalize(), .91)
     }
-    if (distance < 1 && Math.abs(ray.y)<2.1) stride.addScaledVector(delta,-1.6)
+    if (!e.seek && distance < 1 && Math.abs(ray.y)<2.1) stride.addScaledVector(delta,-1.6)
     let speed = e.type === 'warden' ? 2.34 : melee ? 3.5 : 1.65
     speed *= (1 - .85 * e.charge) * (1 - .62 * e.attack) * ease
     if (e.lock) { stride.set(0,0,0); e.strafe=0 }
@@ -795,7 +802,8 @@ export class Game {
     } else this.air = 1
     for (const e of this.enemies) {
       this.stepEnemy(e,world,dt)
-      e.gait.update(e,e.flyby || e.lock || this.pos,world,this.space)
+      const facing=e.pickup?.drop.pos || (e.seek && e.goal) || e.flyby || e.lock || this.pos
+      e.gait.update(e,facing,world,this.space)
     }
     for (const b of this.bolts) if (!b.remove) this.stepBolt(b,world)
     for (const d of this.drops) this.stepDrop(d,world,dt)

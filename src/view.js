@@ -12,6 +12,7 @@ import { Effects } from './fx.js'
 import { boltSprite, makeBolt, tickBolts } from './bolt.js'
 import { objectProfiles } from './objects.js'
 import { Follow, throwTime } from './motion.js'
+import { graspTime } from './rearm.js'
 import { gear } from './game.js'
 import { focusDistance, enemyPose, tips } from './shot.js'
 import { vec, up, clamp } from './space.js'
@@ -37,6 +38,7 @@ const radius = kite.x.add(kite.y)
 marker.opacityNode = smoothstep(.46,.495,radius).oneMinus()
 marker.colorNode = radius.lessThan(.31).and(radius.greaterThan(.13))
   .select(new T.Color(0x47ffe0),new T.Color(0x051e2a))
+const unit=vec(1,1,1), identity=new T.Quaternion()
 const unitDrop = vec(1.2,1.2,1.2)
 const maxDpr = { low:1, medium:1.38, high:2 }
 
@@ -120,23 +122,45 @@ function makeDrop(d,release) {
   } }
 }
 
-function actor(e) {
+function actor(e,releases) {
   const sentinel = createSentinel(e.type)
   const group = sentinel.root
-  const item = makeRelic(e.kind)
+  let item = makeRelic(e.kind)
   sentinel.socket.add(item)
   const shade = contactShadow(sentinel), light = boltSprite(true)
   const prints = sentinel.feet.map(shadow)
   group.add(shade.mesh,...prints)
   sentinel.socket.add(light)
-  return {root:group, item, dispose(){ group.children[0].material.dispose(); shade.mesh.material.dispose() }, update(time, target, g) {
+  return {root:group, get item(){ return item }, dispose(){ group.children[0].material.dispose(); shade.mesh.material.dispose() }, update(time, target, g) {
     group.position.copy(e.pos)
     group.rotation.y = e.gait.yaw
     const armed = e.kind !== 'fists'
+    if (armed && item.name!==e.kind) {
+      item.removeFromParent()
+      item=makeRelic(e.kind)
+      sentinel.socket.add(item)
+    }
     item.visible = armed
     const melee = !!gear[e.kind].range
     const firingPose = melee ? null : enemyPose(e.kind, ((e.flyby || e.lock)?.clone() || up(g.eye,-.39)).sub(e.pos))
     sentinel.animate({ ...e, time, armed, melee, firingPose })
+    // Preserve the actual orientation of the ground model at contact.
+    // Re-evaluate it relative to the moving socket as the actor rises.
+    const ground=e.pickup?.held && releases.get(e.pickup)
+    if (ground) {
+      const t=T.MathUtils.smoothstep(e.pickup.time,graspTime,graspTime+.13)
+      sentinel.socket.updateWorldMatrix(true,false)
+      const local=sentinel.socket.matrixWorld.clone().invert().multiply(ground)
+      local.decompose(item.position,item.quaternion,item.scale)
+      item.position.multiplyScalar(1-t)
+      item.quaternion.slerp(identity,t)
+      item.scale.lerp(unit,t)
+      if(t===1) releases.delete(e.pickup)
+    } else {
+      item.position.set(0,0,0)
+      item.quaternion.identity()
+      item.scale.setScalar(1)
+    }
     const focus = Math.max(e.charge, e.attack * .87) * (1 - e.stun)
     light.visible = focus > .16 && !e.dead && !gear[e.kind].range
     if (light.visible) light.position.fromArray(tips[e.kind])
@@ -237,6 +261,14 @@ export class View {
     }
     if (name!=='disarm' || !(data.thrown || data.punched)) this.hands.play(name === 'disarm' ? 'punch' : name)
     switch (name) {
+      case 'rearm': {
+        const model=this.figures.get(data.drop)?.model
+        if(model) {
+          model.updateWorldMatrix(true,false)
+          this.releases.set(data.enemy.pickup,model.matrixWorld.clone())
+        }
+        break
+      }
       case 'fire':
         this.launch = { ...data.shot, depth:data.depth, scale:data.scale }
         this.burst.position.copy(data.shot.source)
@@ -299,7 +331,7 @@ export class View {
       }
       f.update(game.time,target?.obj,game)
     }
-    for (const e of game.enemies) sync(e,actor)
+    for (const e of game.enemies) sync(e,o=>actor(o,this.releases))
     for (const d of game.drops) if (!d.remove) sync(d,makeDrop)
     for (const b of game.bolts) sync(b,makeBolt)
     for (const [o,f] of this.figures) if (!seen.has(o)) {

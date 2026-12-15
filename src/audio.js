@@ -350,6 +350,11 @@ export class Soundscape {
         }
         break
       }
+      case 'rearm':
+        rush(1180,310,.16,.16)
+        tone(371,205,.087,.094,.033,'triangle')
+        tone(732,518,.095,.067,.106,'triangle')
+        break
       case 'enemyFire':
         tone(330, 115, .34, .19, 0, 'triangle')
         rush(3100, 730, .106, .26)
