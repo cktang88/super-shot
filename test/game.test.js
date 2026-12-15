@@ -291,7 +291,11 @@ function playFrame(game, dt) {
     if (Math.hypot(off.x,off.z)>.47 || Math.abs(off.y)>1) continue
     const side=off.x*b.dir.z-off.z*b.dir.x<0 ? -1 : 1
     const theta=game.yaw-Math.atan2(b.dir.x,b.dir.z)
-    return game.update(dt,{x:side*Math.cos(theta),z:-side*Math.sin(theta)})
+    const dodge={x:side*Math.cos(theta),z:-side*Math.sin(theta)}
+    // A closing volley can pin the player against a railing. Use the
+    // available dash when a sidestep no longer has enough time.
+    if (depth<1.8 && !game.dashWait) game.evade(dodge)
+    return game.update(dt,dodge)
   }
   const keepDistance = ranged ? 6 : item.kind === 'fists' ? 1.6 : reach - .45
   if (clear && range <= keepDistance) return game.update(dt, idle)
