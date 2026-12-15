@@ -42,11 +42,11 @@ test('a live bolt almost freezes at rest, then resumes when the player moves', (
   const position = bolt.pos.clone()
   const slowTime = game.update(.4, idle)
   const slowDistance = bolt.pos.distanceTo(position)
-  assert.ok(slowDistance > 0 && slowTime < .025)
+  assert.ok(slowDistance > 0 && Math.abs(slowTime - .04) < .001)
   position.copy(bolt.pos)
   const movingTime = game.update(.12, right)
   assert.ok(movingTime > .07)
-  assert.ok(bolt.pos.distanceTo(position) > slowDistance * 5)
+  assert.ok(bolt.pos.distanceTo(position) > slowDistance * 2)
 })
 
 test('a crate blocks walking, but supports a landing after a jump', () => {
@@ -249,7 +249,7 @@ function playFrame(game, dt) {
   if (aligned && barrier?.prop.kind==='glass' && eye.distanceTo(barrier.point)<reach) game.attack()
   else if (approaching && range > 1.82) game.attack(!reach)
   else if (!item.ammo || (item.kind === 'maul' && aligned && clear && range > 4 && range < 9)) game.toss()
-  else if (item.kind === 'fists' && game.target()) game.take()
+  else if (item.kind === 'fists' && game.target() && !game.bolts.some(b => b.hostile && b.pos.distanceTo(eye) < 4)) game.take()
   else if (aligned && clear && (ranged || range < reach - .2)) game.attack()
 
   const keepDistance = ranged ? 6 : item.kind === 'fists' ? 1.6 : reach - .45

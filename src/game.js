@@ -16,7 +16,7 @@ export const gear = {
 }
 export const dashCooldown = 1.65
 // Even before the first input, the world creeps forward while play is active.
-const idleRate = .018
+const idleRate = .10
 const Y = vec(0, 1, 0)
 const horizontal = v => Math.hypot(v.x, v.z)
 const dec = (n, dt) => Math.max(0, n - dt)

@@ -37,9 +37,9 @@ test('the opening keeps moving before any input and replays the same idle interv
     const start = shot.pos.clone(), feet = runner.pos.clone()
     for (let frame=0; frame<2*hz; frame++) tape.record(game, 1/hz, idle)
 
-    assert.ok(Math.abs(game.time - .036) < 1e-8)
+    assert.ok(Math.abs(game.time - .2) < 1e-8)
     assert.ok(Math.abs(start.distanceTo(shot.pos) - shot.speed * game.time) < 1e-8)
-    assert.ok(Math.abs(feet.distanceTo(runner.pos) - .126) < 1e-8)
+    assert.ok(Math.abs(feet.distanceTo(runner.pos) - .70) < 1e-8)
     const replay = tape.playback()
     let done = false
     for (let i=0; i<2*hz && !done; i++) done = replay.advance(1/60).complete
