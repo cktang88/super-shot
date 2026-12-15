@@ -144,12 +144,15 @@ body[data-panel=loading] #panel{background:none;box-shadow:none;border:none;text
 #reticle:before{rotate:90deg}
 #hitmark:before,#hitmark:after{width:9px;height:3px;background:transparent;box-shadow:16px 0 #fff,-16px 0 #fff;rotate:45deg}
 #hitmark:after{rotate:-45deg}
-#danger i{position:absolute;background:var(--fire);clip-path:polygon(0 75%,50% 0,100% 75%,50% 49%);width:1.6em}
+#danger i{position:absolute;background:var(--fire);clip-path:polygon(0 75%,50% 0,100% 75%,50% 49%);width:1.6em;height:1em}
+#danger i.incoming{color:#ffae45;background:none;width:1.12em;clip-path:none}
+#danger i.incoming:before{content:"";position:absolute;inset:0;background:currentColor;clip-path:polygon(50% 0,100% 60%,76% 60%,50% 33%,24% 60%,0 60%)}
+#danger i.incoming:after{content:attr(data-count);position:absolute;top:70%;left:50%;translate:-50% 0;rotate:calc(-1 * var(--bearing));color:white;background:#101820ed;min-width:1.25em;text-align:center;font:700 .76em var(--mono)}
 #prompt,#tip,#toast{font:500 clamp(11px,.89vw,17px) var(--mono);text-align:center;letter-spacing:.08em;white-space:pre}
 #prompt{top:61%;background:#051827ed;color:var(--mint);padding:.62em 1em}
 #prompt:empty,#tip:empty{display:none}
 #prompt kbd{margin-right:.5em}
-#toast{top:41%;font-weight:bold;text-shadow:0 1px 5px #05121c,0 0 12px #05121c}
+#toast{top:35%;font-weight:bold;text-shadow:0 1px 5px #05121c,0 0 12px #05121c}
 #tip{top:var(--edge);translate:-50% 0;background:#051827bd;padding:.61em 1em}
 #notice{top:24%;font-size:2.65em;transform:skewX(-8deg);letter-spacing:.03em}
 @media(max-width:800px),(pointer:coarse){

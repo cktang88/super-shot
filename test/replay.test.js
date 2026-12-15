@@ -4,9 +4,12 @@ import { Take } from '../src/replay.js'
 
 for (const shuffle of [false,true]) test('replaying a '+(shuffle?'shuffled':'scripted')+' run preserves events and scores',()=>{
   const tape=new Take(0,1,false,shuffle)
+  tape.seed=58204
   const live=[],replayed=[]
   const game=tape.create(event=>live.push(event))
   const input={ x:0,z:0,fire:false,crouch:false }
+  for (let i=0;i<300;i++) tape.record(game,1/60,input)
+  assert.ok(game.enemies.length)
   tape.apply(game,'attack')
   for (let i=0;i<1800 && !game.finished;i++) {
     input.z=i<32?0:1
@@ -32,20 +35,42 @@ test('the opening keeps moving before any input and replays the same idle interv
   for (const hz of [30, 60, 120]) {
     const tape = new Take(0, 1, false, false)
     const game = tape.create()
+    const warnings=game.warnings.map(w=>w.pos.clone())
+    assert.equal(game.enemies.length,0)
+    assert.equal(game.bolts.length,0)
+    for (let frame=0;frame<5*hz-1;frame++) tape.record(game,1/hz,idle)
+    assert.equal(game.enemies.length,0)
+    assert.equal(game.bolts.length,0)
+    tape.record(game,1/hz,idle)
+    assert.deepEqual(game.enemies.map(e=>e.pos),warnings)
+    assert.equal(game.warnings.length,0)
     const shot = game.bolts[0]
     const runner = game.enemies.find(e => e.type==='runner')
     const start = shot.pos.clone(), feet = runner.pos.clone()
     for (let frame=0; frame<2*hz; frame++) tape.record(game, 1/hz, idle)
 
-    assert.ok(Math.abs(game.time - .2) < 1e-8)
-    assert.ok(Math.abs(start.distanceTo(shot.pos) - shot.speed * game.time) < 1e-8)
+    assert.ok(Math.abs(game.time - .7) < 1e-8)
+    assert.ok(Math.abs(start.distanceTo(shot.pos) - shot.speed * (game.time-game.waveStart)) < 1e-8)
     assert.ok(Math.abs(feet.distanceTo(runner.pos) - .70) < 1e-8)
     const replay = tape.playback()
     let done = false
-    for (let i=0; i<2*hz && !done; i++) done = replay.advance(1/60).complete
+    for (let i=0; i<7*hz && !done; i++) done = replay.advance(1/60).complete
     assert.ok(done)
     assert.equal(replay.game.time, game.time)
     assert.deepEqual(replay.game.bolts[0].pos, shot.pos)
     assert.deepEqual(replay.game.enemies.map(e=>e.pos), game.enemies.map(e=>e.pos))
   }
+})
+
+test('entrance countdown uses active seconds even when long frames cap the physics clock', () => {
+  const tape=new Take(0,1,false,false)
+  const game=tape.create()
+  for (let i=0; i<24; i++) tape.record(game,.085,{x:0,z:0,activeSeconds:.2})
+  assert.equal(game.enemies.length,0)
+  assert.ok(Math.abs(game.warnings[0].left-.2)<1e-8)
+  tape.record(game,.085,{x:0,z:0,activeSeconds:.2})
+  assert.equal(game.enemies.length,3)
+  const replay=tape.playback()
+  while (!replay.advance(1/30).complete) {}
+  assert.deepEqual(replay.game.enemies.map(e=>e.pos),game.enemies.map(e=>e.pos))
 })

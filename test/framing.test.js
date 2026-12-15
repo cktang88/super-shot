@@ -1,3 +1,4 @@
+import { skipOpening } from '../tools/fixture.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector2 } from 'three/webgpu'
@@ -138,6 +139,7 @@ test('close cover and actors shorten the launch without pushing the grip through
     const game=new Game(maps[0],0,1,false,(name,data)=>{
       if (name==='fire') launch={...data.shot,scale:data.scale}
     })
+    skipOpening(game)
     const p=game.pos.clone().addScaledVector(game.dir,.72)
     if (actor) game.enemies[0].pos.copy(p)
     else game.space.solids=[...game.space.solids,[p.x,p.z,3,.12,3]]
@@ -156,7 +158,7 @@ test('close cover and actors shorten the launch without pushing the grip through
     close(pixel.y,rest.y)
     close(tip.applyMatrix4(camera.matrixWorld).distanceTo(launch.source),0)
     assert.ok(launch.source.distanceTo(game.eye)<.66)
-    game.stepBolt(launch,1/144)
+    for (let i=0;i<6 && !launch.remove;i++) game.stepBolt(launch,1/144)
     if (actor) assert.ok(launch.hit.has(game.enemies[0].id))
     else assert.equal(launch.remove,true)
   }
@@ -220,3 +222,17 @@ for (const [dashTime,dt,yaw] of [[.072,.034,0],[.128,.065,0],[0,.024,.53]]) {
     close(launch.source.distanceTo(source),0)
   })
 }
+
+test('the opening near miss starts on the posed character and travels its entire route', () => {
+  const g=new Game(maps[0],0,1,false)
+  g.update(5,{x:0,z:0})
+  const [shot]=g.bolts, e=g.enemies.find(e=>e.flyby)
+  const actor=createSentinel(e.type)
+  actor.root.position.copy(e.pos)
+  actor.root.rotation.y=e.gait.yaw
+  actor.animate({...e,armed:true,melee:false,firingPose:enemyPose(e.kind,e.flyby.clone().sub(e.pos))})
+  const tip=actor.socket.localToWorld(vec(...tips[e.kind]))
+  close(shot.age,0)
+  close(shot.pos.distanceTo(tip),0)
+  close(vec(0,0,-1).transformDirection(actor.socket.matrixWorld).dot(shot.dir),1)
+})

@@ -1,3 +1,4 @@
+import { skipOpening } from '../tools/fixture.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maps, arenas } from '../src/levels.js'
@@ -12,6 +13,7 @@ const right = { x: 1, z: 0 }
 function start(index = 0, difficulty = 1, endless = false) {
   const events = []
   const game = new Game(maps[index], index, difficulty, endless, type => events.push(type))
+  skipOpening(game)
   return { game, events }
 }
 
@@ -159,15 +161,23 @@ test('the bottle bursts on impact and is consumed', () => {
   assert.ok(!game.drops.some(d => d.kind === 'shard'))
 })
 
-test('the High Line rifle passes through a target and stays in flight', () => {
-  const { game } = start(1)
-  game.take()
-  game.update(.15, idle)
-  assert.equal(game.item.kind, 'lance')
-  game.attack()
-  game.update(.25, idle)
-  assert.equal(game.kills, 1)
-  assert.ok(game.bolts.some(b => b.kind === 'lance' && b.hit.size === 1))
+test('a moving target can leave the line of flight before a shot arrives', () => {
+  const run = angle => {
+    const { game } = start(1)
+    game.take()
+    game.update(.15, idle)
+    assert.equal(game.item.kind, 'lance')
+    game.look(angle,0)
+    game.attack()
+    game.update(.25,forward)
+    assert.equal(game.kills,0)
+    game.update(.32,forward)
+    return game
+  }
+  assert.equal(run(0).kills,0)
+  const led = run(.095)
+  assert.equal(led.kills,1)
+  assert.ok(led.bolts.some(b=>b.kind==='lance' && b.hit.size===1))
 })
 
 test('the returning disc catches itself while the player moves sideways', () => {
@@ -230,7 +240,11 @@ function playFrame(game, dt) {
   const enemy = active.find(e => game.space.clear(eye, up(e.pos, 1.3))) ?? active[0]
   const target = up(enemy.pos, 1.32)
   const range = distance(enemy)
-  const yaw = Math.atan2(eye.x - target.x, eye.z - target.z)
+  // Estimate screen motion for the test player. Slow bolts give a
+  // sidestepping character time to leave the original line of sight.
+  const speed = gear[game.item.kind].speed
+  const lead = speed ? Math.min(.6, Math.max(0,range-.9)/speed) : 0
+  const yaw = Math.atan2(eye.x - target.x - enemy.gait.vx*lead, eye.z - target.z - enemy.gait.vz*lead)
   const pitch = Math.atan2(target.y - eye.y, range)
   const turn = angle => Math.max(-dt * 9, Math.min(dt * 9, angle))
   game.look(turn(wrap(game.yaw - yaw)), turn(game.pitch - pitch))
@@ -267,9 +281,10 @@ for (const [index, name] of arenas.entries()) {
   for (const difficulty of [0, 1, 2]) {
     const lives = [4, 2, 1][difficulty]
     test(name + ' can be cleared using player inputs at ' + lives + ' HP', () => {
-      const { game, events } = start(index, difficulty)
+      const events = []
+      const game = new Game(maps[index], index, difficulty, false, type => events.push(type))
       assert.equal(game.maxLife, lives)
-      for (let i = 0; i < 45 * 60 && !game.finished; i++) playFrame(game, 1/45)
+      for (let i = 0; i < 45 * 105 && !game.finished; i++) playFrame(game, 1/45)
       assert.equal(game.finished, 'won', 'ended in wave ' + game.wave + ' after ' + game.kills + ' kills')
       assert.ok(game.life > 0)
       assert.equal(game.remaining, 0)
@@ -281,8 +296,8 @@ for (const [index, name] of arenas.entries()) {
 }
 
 test('endless mode continues into a new wave after clearing the third', () => {
-  const { game } = start(0, 1, true)
-  for (let i = 0; i < 45 * 60 && game.wave < 4 && !game.finished; i++) playFrame(game, 1/45)
+  const game = new Game(maps[0], 0, 1, true)
+  for (let i = 0; i < 45 * 105 && (game.wave < 4 || !game.remaining) && !game.finished; i++) playFrame(game, 1/45)
   assert.equal(game.wave, 4)
   assert.equal(game.finished, '')
   assert.ok(game.remaining > 0)

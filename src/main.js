@@ -98,7 +98,7 @@ function show(name) {
         [['W A S D','Move'],['Mouse','Look'],['Left click','Fire or strike'],['Q / RMB','Throw item'],['V','Kick or break glass'],['E','Take or disarm'],['F','Punch or reflect'],['Shift','Dash'],['Space','Jump'],['C','Crouch'],['R','Retry'],['Esc','Pause'],['↑ ↓ ← →','Keyboard aim']]
       html = heading('How to play')+`<p>Take out each crew. Stand still to slow time. Moving and attacking speed it up again.</p>
         <div id="binds">${binds.map(([k,v])=>`<div><kbd>${k}</kbd>${v}</div>`).join('')}</div>
-        <p>No reloads. Toss an empty weapon or grab a nearby object and throw it to disarm an opponent. Catch their gear midair, or kick again to finish a staggered opponent. Parry a red shot to send it back.</p>
+        <p>Hot spots count down five seconds before each arrival. Amber arrows mark off-screen entrances. All shots travel at the same speed. Lead moving targets and parry red shots. No reloads. Disarm, catch an item midair or kick again to finish.</p>
         ${action('gear','Loadout guide  →')}`
       break
     }
@@ -392,11 +392,12 @@ function updateHud(dt,target) {
   let tip = ''
   if (!ammo) tip=touch?'Toss empty weapon':'Right click   /   Throw empty weapon'
   else if (throwable && !touch) tip='Click or Q  ·  Throw'
+  else if (g.wave===1 && g.real>=3.1 && g.real<7.6 && !g.kills) tip='Shots travel slowly  ·  Lead moving targets'
   else if (g.real < 5 && !g.kills && !touch) tip = 'WASD Move  ·  Click Attack  ·  E Grab  ·  V Kick'
-  else if (g.real < 9 && g.kills===1 && !touch) tip = 'Stand still to slow time  ·  F Parry'
+  else if (g.real < 14 && g.kills===1 && !touch) tip = 'Stand still to slow time  ·  F Parry'
   else if (kind==='fists' && !target) tip=touch?'Strike to disarm':'Click Punch  ·  V Kick  ·  E Disarm'
   change($('#tip'),target?.action==='Catch' ? '' : tip)
-  // Directional cues only mark imminent off-screen attacks.
+  // Directional cues mark off-screen attacks and hidden entrances.
   const danger = $('#danger')
   // The projection's x scale is the reciprocal of tan(horizontal FOV / 2).
   const screenEdge = 1 / Math.hypot(1,1 / view.camera.projectionMatrix.elements[0])
@@ -406,8 +407,26 @@ function updateHud(dt,target) {
     const bearing = Math.atan2(e.pos.x-g.pos.x,g.pos.z-e.pos.z)+g.yaw
     if (Math.cos(bearing) > screenEdge) continue
     const marker = danger.children[count] || danger.appendChild(document.createElement('i'))
+    marker.className=''
     marker.style.transform = 'rotate('+bearing+'rad) translateY(-19vmin)'
     marker.style.opacity = e.charge
+    count++
+  }
+  // Use amber for entrances behind the player, leaving red to indicate
+  // immediate danger. Project the count independently of the world clock.
+  for (const warning of g.warnings) {
+    const bearing = Math.atan2(warning.pos.x-g.pos.x,g.pos.z-warning.pos.z)+g.yaw
+    const center=warning.pos.clone()
+    center.y+=1.15
+    const projected=center.clone().project(view.camera)
+    if (Math.abs(projected.x)<.98 && Math.abs(projected.y)<.94 &&
+        projected.z<1 && projected.z>-1 && g.space.clear(g.eye,center)) continue
+    const marker = danger.children[count] || danger.appendChild(document.createElement('i'))
+    marker.className='incoming'
+    marker.style.setProperty('--bearing',bearing+'rad')
+    marker.dataset.count=Math.max(1,Math.ceil(warning.left-1e-8))
+    marker.style.transform='rotate(var(--bearing)) translateY(-26vmin)'
+    marker.style.opacity=.61+.39*(warning.left%1)**3
     count++
   }
   while (danger.children.length>count) danger.lastChild.remove()
@@ -460,7 +479,8 @@ window.addEventListener('keyup',e=>{
   keys.delete(e.code)
   if (e.code==='Enter') input.fire=false
 })
-window.addEventListener('blur',()=>{ if(mode==='play') pause() })
+window.addEventListener('blur',pause)
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) pause() })
 window.addEventListener('resize',()=>{
   if (mode==='menu') title?.resize()
   else if (mode==='play' || mode==='replay' || mode==='pause') {
@@ -515,7 +535,8 @@ for (const kind of ['pointerup','pointercancel']) controls.addEventListener(kind
 })
 const axis = (a,b) => Number(keys.has(a))-Number(keys.has(b))
 function frame(now) {
-  const dt = clamp((now-last)/1000,.0001,.085)
+  const elapsed = Math.max(.0001,(now-last)/1000)
+  const dt = Math.min(elapsed,.085)
   last = now
   if (mode==='menu' && title && (!screen || !title.last)) {
     try {
@@ -539,6 +560,8 @@ function frame(now) {
     input.crouch=keys.has('KeyC')
     const turnX=axis('ArrowRight','ArrowLeft'),turnY=axis('ArrowDown','ArrowUp')
     if(turnX || turnY) tape.apply(game,'look',turnX*dt*1.9,turnY*dt*1.34)
+    // Record the unclamped clock for entrance cues on slower displays.
+    input.activeSeconds=elapsed
     const world=tape.record(game,dt,input)
     const target=game.target()
     view.render(game,dt,world,input,settings,target)

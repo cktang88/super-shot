@@ -1,3 +1,4 @@
+import { skipOpening } from '../tools/fixture.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
@@ -10,6 +11,7 @@ const idle = { x:0, z:0 }
 function rooftop(map = maps[0]) {
   const events = []
   const game = new Game(map,0,1,false,name => events.push(name))
+  skipOpening(game)
   return { game, events, enemy:game.enemies[0] }
 }
 
@@ -98,6 +100,7 @@ test('replay reproduces the rooftop mug throw, midair catch and kick finish', ()
   const tape = new Take(0,1,false,false)
   const events = [], replayed = []
   const g = tape.create(name=>events.push(name))
+  tape.record(g,5,idle)
   const mug = g.drops.find(d=>d.kind==='mug')
   const ray = mug.pos.clone().sub(g.eye).normalize()
   tape.apply(g,'look',Math.atan2(ray.x,-ray.z),-Math.asin(ray.y))
@@ -112,7 +115,7 @@ test('replay reproduces the rooftop mug throw, midair catch and kick finish', ()
   assert.equal(g.kills,1)
   assert.equal(g.catches,1)
   const replay = tape.playback(name=>replayed.push(name))
-  assert.ok(replay.advance(3).complete)
+  assert.ok(replay.advance(5).complete)
   assert.deepEqual(replayed,events)
   assert.equal(replay.game.score,g.score)
 })

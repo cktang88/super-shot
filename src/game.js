@@ -6,11 +6,13 @@ import { kickContact, throwTime } from './motion.js'
 import { enemyShot, playerShot, tips, focusDistance } from './shot.js'
 import { Scenery } from './scenery.js'
 import { loadouts } from './levels.js'
+// Bolts share a single speed in world time, including volleys and reversals.
+export const boltSpeed = 7.5
 export const gear = {
-  pulse:   { name: 'Pistol', ammo: 5, delay: .29, speed: 32 },
-  scatter: { name: 'Shotgun', ammo: 3, delay: .54, speed: 26 },
-  stream:  { name: 'SMG', ammo: 14, delay: .098, speed: 29 },
-  lance:   { name: 'Rifle', ammo: 3, delay: .54, speed: 51 },
+  pulse:   { name: 'Pistol', ammo: 5, delay: .29, speed: boltSpeed },
+  scatter: { name: 'Shotgun', ammo: 3, delay: .54, speed: boltSpeed },
+  stream:  { name: 'SMG', ammo: 14, delay: .098, speed: boltSpeed },
+  lance:   { name: 'Rifle', ammo: 3, delay: .54, speed: boltSpeed },
   saber:   { name: 'Blade', range: 2.85, delay: .36 },
   maul:    { name: 'Bat', range: 3.25, delay: .68 },
   fists:   { name: 'Fists', range: 2.15, delay: .27 },
@@ -21,6 +23,7 @@ export const gear = {
 export const dashCooldown = 1.65
 // Even before the first input, the world creeps forward while play is active.
 const idleRate = .10
+export const warningTime = 5
 const Y = vec(0, 1, 0)
 const horizontal = v => Math.hypot(v.x, v.z)
 const dec = (n, dt) => Math.max(0, n - dt)
@@ -69,15 +72,6 @@ export class Game {
       obj.grace = 0
     }
     this.spawnWave()
-    // Enter the Rooftop mid-encounter. Its first bolt will cross in front
-    // of a stationary player, teaching the time mechanic without a free hit.
-    if (index === 0 && !shuffle) {
-      const source = up(this.enemies[2].pos, 1.36)
-      const dir = this.eye.add(vec(-1.37,.64,0)).sub(source).normalize()
-      const shot = this.bolt(source.clone().addScaledVector(dir,5.36),dir,8.8,'pulse',true)
-      shot.source = source
-      shot.age = 5.36 / shot.speed
-    }
   }
 
   viewport(aspect) { this.aspect = aspect }
@@ -91,7 +85,8 @@ export class Game {
     const layout = this.map.waves[Math.min(i,2)]
     const spawns = this.map.spawns.map(([x,z,y=0])=>vec(x,y,z))
     this.entrances = spawns
-    this.waveStart = this.time
+    this.waveStart = null
+    this.warnings = []
     const slots = i < 3 ? layout : Array.from({length:Math.min(12,5+i)},(_,n) =>
       [n,layout[n%layout.length][1],Math.max(0,n-2)*.92])
     // Shuffle without replacement. Keep the authored pacing, introduce a
@@ -108,29 +103,88 @@ export class Game {
     }).sort((a,b)=>a.at-b.at)
     this.next = null
     this.reinforce()
-    if (i) this.emit('wave')
   }
 
-  reinforce() {
-    const waveTime = this.time - this.waveStart
-    while (this.pending.length && this.pending[0].at <= waveTime) {
-      const {spot,kind,at,j} = this.pending.shift()
-      const safe = p => p.distanceTo(this.pos)>3.3 &&
-        this.enemies.every(e => e.dead || e.pos.distanceTo(p)>1.2)
-      let point = this.entrances[spot]
-      if (!safe(point)) point = this.entrances.find(safe) || point
-      const pos = point.clone()
-      const type = kind === 'maul' ? 'warden' : kind === 'saber' ? 'runner' : 'ranger'
+  // Every queued slot remains in pending until it becomes a live actor. Only
+  // announced slots appear in warnings, so the HUD can count pending once.
+  warn(slot) {
+    const clear = p => p.distanceTo(this.pos)>3.3 &&
+      this.enemies.every(e=>e.dead || e.pos.distanceTo(p)>1.2) &&
+      this.warnings.every(w=>w.pos.distanceTo(p)>1.2)
+    let pos=this.entrances[slot.spot]
+    if (!clear(pos)) {
+      // Announce a distant free entrance if a route is occupied. Keep an
+      // unannounced slot in the queue if the arena is temporarily packed.
+      pos=undefined
+      for (const point of this.entrances) {
+        if (clear(point) && (!pos || point.distanceTo(this.pos)>pos.distanceTo(this.pos))) pos=point
+      }
+      if (!pos) return
+    }
+    const kind=slot.kind
+    const type=kind==='maul' ? 'warden' : kind==='saber' ? 'runner' : 'ranger'
+    slot.warning={id:++this.id,pos:pos.clone(),left:warningTime,kind,type}
+    this.warnings.push(slot.warning)
+  }
+
+  reinforce(dt=0) {
+    // Offsets belong to world time after the first materialization. Once
+    // announced each entrance gets five active seconds, even in slow motion.
+    const elapsed=this.waveStart===null ? 0 : this.time-this.waveStart
+    for (let i=0; i<this.pending.length; i++) {
+      const slot=this.pending[i]
+      if (slot.at>elapsed+1e-9) break
+      const warning=slot.warning
+      if (!warning) {
+        this.warn(slot)
+        continue
+      }
+      warning.left=dec(warning.left,dt)
+      if (warning.left>1e-9) continue
+      warning.left=0
+      this.warnings.splice(this.warnings.indexOf(warning),1)
+      const {id,pos,kind,type}=warning
+      // Never move a marker during its countdown. If someone steps into the
+      // arrival point, replace the warning and restart its full countdown.
+      if (this.pos.distanceTo(pos)<1.6 ||
+          this.enemies.some(e=>!e.dead && e.pos.distanceTo(pos)<.8)) {
+        warning.cancelled=true
+        slot.warning=null
+        this.warn(slot)
+        continue
+      }
+      this.pending.splice(i--,1)
+      if (this.waveStart===null) {
+        this.waveStart=this.time
+        if (this.wave>1) this.emit('wave')
+      }
+      const j=slot.j
       const e = {
-        pos, type, kind, id: ++this.id, life:type==='warden'?2:1,
+        pos:pos.clone(), type, kind, id, life:type==='warden'?2:1,
         phase:j*1.55, speed:0, strafe:0, side:j%2?-1:1, attack:0,
         wait:(.45 + (j%4)*.205 + (this.wave>1?.14:0)) / this.threat, charge:0,
         stun:0, dead:false, death:0, path:0, burst:0, aim:0, vy:0,
       }
       e.gait = new Gait(e,this.pos)
       this.enemies.push(e)
-      if (at || this.wave > 1) this.emit('spawn',e)
+      this.emit('spawn',e)
+      if (this.wave===1 && this.index===0 && !this.shuffle && j===2 && kind==='pulse')
+        this.flyby(e)
     }
+  }
+
+  flyby(enemy) {
+    // The opening near miss starts at the same animated socket as a
+    // normal shot. Leave it out if the player has already moved away.
+    const start=vec(0,0,this.map.bounds[1]-3.2)
+    if (this.pos.distanceTo(start)>.45 || this.slide>.05 || this.waveStart!==this.time) return
+    const target=this.eye.add(vec(-1.37,.64,0))
+    const {source,axis}=enemyShot(enemy,target)
+    if (!this.space.clear(source,target,.04) || this.scenery.obstructs(source,target)) return
+    enemy.attack=1
+    enemy.flyby=target
+    enemy.gait=new Gait(enemy,target)
+    this.bolt(source,axis,enemy.kind,true)
   }
 
   look(x, y) {
@@ -326,8 +380,8 @@ export class Game {
     }
   }
 
-  bolt(pos, dir, speed, kind, hostile = false) {
-    const b = { pos, dir, speed, kind, hostile, hit: new Set(), age: 0, source: pos.clone() }
+  bolt(pos, dir, kind, hostile = false) {
+    const b = { pos, dir:dir.clone().normalize(), speed:boltSpeed, kind, hostile, hit: new Set(), age: 0, source: pos.clone() }
     this.bolts.push(b)
     return b
   }
@@ -340,8 +394,7 @@ export class Game {
       if (!b.hostile || delta.length() > range || dir.dot(delta.normalize()) < .12 ||
         !this.space.clear(this.eye,b.pos) || this.scenery.obstructs(this.eye,b.pos)) continue
       b.hostile = false
-      b.dir = b.source.clone().sub(b.pos).normalize()
-      b.speed = 34
+      b.dir.negate()
       b.reflected = true
       b.source = b.pos.clone()
       b.age = 0
@@ -399,12 +452,12 @@ export class Game {
     this.item.ammo--
     this.beat = kind === 'stream' ? .09 : .225
     const {source,axis,depth,scale} = playerShot(this,kind)
-    const shot = this.bolt(source,axis,g.speed,kind)
+    const shot = this.bolt(source,axis,kind)
     if (kind === 'scatter') {
       for (let i = 0; i < 8; i++) {
         const spread=forward(this.yaw + Math.sin(i * Math.PI / 4) * .137,
           this.pitch + Math.cos(i * Math.PI / 4) * .077)
-        this.bolt(shot.source.clone(),spread.sub(dir).add(axis).normalize(),g.speed,kind)
+        this.bolt(shot.source.clone(),spread.sub(dir).add(axis),kind)
       }
     }
     this.emit('fire',{ kind,shot,depth,scale })
@@ -418,6 +471,7 @@ export class Game {
     }
     e.stun = dec(e.stun, dt * 1.5)
     e.attack = dec(e.attack, dt * 2.75)
+    if (e.flyby && !e.attack) e.flyby=null
     e.path -= dt
     if (e.push) {
       const damping=6.6, drag=Math.exp(-damping*dt)
@@ -471,10 +525,11 @@ export class Game {
     e.wait = dec(e.wait,dt)
     if (!valid) { e.charge = dec(e.charge, dt * 2); e.burst = 0; return }
     if (e.wait) return
-    // Keep the warning-to-contact interval as launches move from the body to the prop.
-    const windup = melee ? .48 : (e.kind === 'lance' ? 1.13 : .79) +
-      (.06 - tips[e.kind][2]) / (e.kind === 'lance' ? 14.3 : 9.4)
-    e.charge += dt * ease / windup
+    // Difficulty changes the warning. The flight time saved by starting at
+    // the prop is constant, so compensate for it in world seconds.
+    const windup = melee ? .48/ease : (e.kind === 'lance' ? 1.13 : .79)/ease +
+      (.06 - tips[e.kind][2]) / boltSpeed
+    e.charge += dt / windup
     if (e.charge < 1 && !e.burst) return
     e.charge = 0
     e.attack = 1
@@ -487,11 +542,10 @@ export class Game {
       return
     }
     const {source:start,axis:aim} = enemyShot(e,up(this.eye,-.39))
-    const speedBolt = (e.kind === 'lance' ? 14.3 : 9.4) * ease
-    this.bolt(start,aim,speedBolt,e.kind,true)
+    this.bolt(start,aim,e.kind,true)
     if (e.kind === 'scatter') {
       for (const angle of [-.21,-.105,.105,.21]) {
-        this.bolt(start.clone(),aim.clone().applyAxisAngle(Y, angle),speedBolt,e.kind,true)
+        this.bolt(start.clone(),aim.clone().applyAxisAngle(Y, angle),e.kind,true)
       }
     }
     if (e.kind === 'stream') {
@@ -508,7 +562,6 @@ export class Game {
     if (hit) {
       this.scenery.break(hit.prop,hit.point,b.dir)
       if (hit.prop.kind!=='glass' && b.kind!=='lance') { b.remove=true; return }
-      b.speed *= .86
     }
     b.age += dt
     b.pos.addScaledVector(dx, Math.min(1,wall))
@@ -639,14 +692,15 @@ export class Game {
     // Substep both clocks to limit tunneling during a jump or a fast cast.
     const steps = Math.ceil(dt * 144)
     const before = this.time
-    for (let i = 0; i < steps && !this.finished; i++) this.tick(dt / steps,input)
+    const warningStep=(input.activeSeconds ?? dt)/steps
+    for (let i = 0; i < steps && !this.finished; i++) this.tick(dt / steps,input,warningStep)
     this.enemies = this.enemies.filter(e => e.death < 1)
     this.drops = this.drops.filter(d => !d.remove)
     this.bolts = this.bolts.filter(b => !b.remove)
     return this.time - before
   }
 
-  tick(dt,input) {
+  tick(dt,input,warningStep=dt) {
     const move = this.moveDir(input)
     const walking = move.lengthSq() > .01
     if (input.fire && this.item.kind === 'stream' && this.item.ammo) this.attack()
@@ -666,10 +720,6 @@ export class Game {
     this.scale += (rate - this.scale) * (1 - Math.exp(-dt * (rate > this.scale ? 28 : 37)))
     const world = this.scale * dt
     this.time += world
-    if (this.pending.length) {
-      if (!this.remaining) this.waveStart -= dt - world
-      this.reinforce()
-    }
     this.turn = dec(this.turn,dt * 2)
     this.stop = dec(this.stop,dt)
     this.focus = dec(this.focus,dt)
@@ -696,26 +746,33 @@ export class Game {
     } else this.air = 1
     for (const e of this.enemies) {
       this.stepEnemy(e,world,dt)
-      e.gait.update(e,this.pos,world,this.space)
+      e.gait.update(e,e.flyby || this.pos,world,this.space)
     }
     for (const b of this.bolts) if (!b.remove) this.stepBolt(b,world)
     for (const d of this.drops) this.stepDrop(d,world,dt)
-    if (this.next === null && !this.pending.length && !this.remaining && !this.finished) {
-      this.next = 1.32
-      this.bolts.forEach(b => { b.remove = true })
-      this.beat = .47
-      this.emit('clear')
+    if (this.pending.length && !this.finished) {
+      // Keep reinforcement pacing when the room is empty. Never accelerate
+      // the initial warning or charge an interval to a newly created marker.
+      if (this.waveStart!==null && !this.remaining) this.waveStart -= dt-world
+      this.reinforce(warningStep)
     }
     if (this.next !== null) {
       this.next -= dt
-      if (this.next <= 0) {
-        if (this.wave === 3 && !this.endless) { this.finished = 'won'; return }
-        this.spawnWave()
-        const stock=this.drops.filter(d=>d.stock)
-        const loose=this.drops.filter(d=>!d.stock && (!d.ground || d.age<20))
-        this.drops=stock.concat(loose.slice(-24))
-        if (this.endless && this.wave % 3 === 1) this.life = Math.min(this.maxLife,this.life + 1)
+      if (this.next <= 0) this.finished = 'won'
+    } else if (!this.pending.length && !this.remaining && !this.finished) {
+      this.bolts.forEach(b => { b.remove = true })
+      this.beat = .47
+      this.emit('clear')
+      if (this.wave === 3 && !this.endless) {
+        this.next = 1.32
+        return
       }
+      // The warning interval doubles as the intermission between waves.
+      this.spawnWave()
+      const stock=this.drops.filter(d=>d.stock)
+      const loose=this.drops.filter(d=>!d.stock && (!d.ground || d.age<20))
+      this.drops=stock.concat(loose.slice(-24))
+      if (this.endless && this.wave % 3 === 1) this.life = Math.min(this.maxLife,this.life + 1)
     }
   }
 }
