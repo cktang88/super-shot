@@ -226,14 +226,23 @@ function glove(m) {
     [30,17,23,-10,17],[50,13,17,-4,9]],.5)
   m.loft('suede',14,[[35,28,42,10,-4],[42,30,43,9,-5],[65,26,35,6,-6]],.5)
 }
-function thumb(m) {
-  m.loft('hide',13,[[-70,4,5,-3,13],[-67,9,9,-5,14],[-61,12,12,-7,15],
-    [-48,13,13,-11,12],[-39,12,12,-12,11],[-30,14,14,-13,7],
-    [-17,16,15,-12,3],[-5,16,16,-9,1],[11,10,12,0,-3]],.55)
-  m.loft('suede',14,[[-69,6,6,-6,13],[-63,10,11,-10,15],[-56,12,12,-10,14],
-    [-51,12,12,-12,13],[-48,11,11,-12,13]])
-  m.loft('seam',12,[[-39,12,13,-12,11],[-37,13,13,-12,10],[-36,12,12,-12,10]])
-  m.loft('suede',10,[[-28,4,9,-24,7],[-20,6,10,-23,5],[-7,5,9,-19,2],[4,2,5,-13,-1]])
+function thumb(m,segment) {
+  // Three overlapping cuts cover the saddle, first knuckle and terminal
+  // pad. Round both ends at each pivot so flexing the thumb exposes a
+  // continuous seam across the glove.
+  if (segment===0) {
+    m.loft('hide',16,[[-34,5,6,-12,5],[-31,11,11,-12,5],[-25,14,14,-12,5],
+      [-17,15,16,-11,3],[-7,17,17,-7,1],[3,15,16,-3,-2],[13,9,11,2,-4]],.44)
+    m.loft('suede',12,[[-27,2,4,-23,7],[-19,5,9,-22,5],[-8,5,9,-19,2],[3,2,4,-14,-1]])
+  } else if (segment===1) {
+    m.loft('hide',14,[[-31,5,6,0,4],[-28,10,10,0,4],[-24,12,12,0,4],
+      [-18,12,12,-1,4],[-8,13,13,-1,2],[1,13,13,0,0],[9,8,8,0,-1]],.42)
+    m.loft('seam',14,[[-21,11,11,-1,4],[-19,12.6,12.5,-1,4],[-18,12,12,-1,4]])
+  } else {
+    m.loft('hide',14,[[-25,3,4,2,2],[-23,7,8,2,2],[-18,10,11,1,2],
+      [-9,11,12,0,1],[-2,11,11,0,0],[6,8,8,0,0]],.38)
+    m.loft('suede',12,[[-22,3,4,-3,3],[-17,5,8,-5,3],[-10,6,9,-6,2],[-4,3,6,-7,1]])
+  }
 }
 function digit(m, segment, i) {
     const y=0, x=i===3?-2:0, w=[11,11.3,10.7,9.5][i]
@@ -257,8 +266,8 @@ function sleeve(m,side) {
   m.loft('suede',16,[[-21,26,32],[-10,29,35],[12,31,36],[36,32,37],[49,33,38]],.65)
   m.loft('hide',16,[[-2,30,36],[2,32,38],[19,33,39],[24,31,37]],.55)
   for(const z of [4,17]) m.loft('seam',16,[[z-1,32,38],[z,33,39],[z+1,32,38]])
-  // A sliver of ivory shirt between fitted leather and charcoal tailoring.
-  m.loft('pearl',24,[[20,31,36],[22,34,39],[35,36,40],[47,36,40]],.45)
+  // A rolled seam joins the leather to the charcoal sleeve.
+  m.loft('suede',24,[[20,31,36],[22,34,39],[35,36,40],[47,36,40]],.45)
   m.loft('ink',24,[[33,36,40],[35,38,43],[39,39,44],[52,38,43]],.4)
   m.loft('twill',24,[[37,39,44],[39,40,45],[45,40,44],[60,39,43],[90,42,43,1,-1],
     [127,46,47,1,-2],[160,51,50,2,-3],[216,55,54],[278,62,59],
@@ -284,8 +293,8 @@ function hold(offset, angles, spread, fingers, thumb, cuff) {
     spread, fingers, thumb, cuff }
 }
 const holds = {
-  pulse:hold([-.046,-.003,-.012],[.19,-.33,-.34],.12,
-    [.14,.045,-.04,-.08],[-.02,.33,-.28],[-.009,-.013,.055]),
+  pulse:hold([-.028,-.018,-.018],[.31,-.13,-.22],.12,
+    [.14,.045,-.04,-.08],[-.5,-.58,-.14],[-.009,-.013,.055]),
   stream:hold([-.017,.046,-.197],[.24,-.32,.89],.21,
     [.025,-.04,-.06,-.04],[-.36,.21,-.29],[-.012,-.008,.054]),
   scatter:hold([-.018,.041,-.266],[.24,-.21,1.14],.22,
@@ -297,9 +306,18 @@ function hand(root, side) {
   const pivot = new THREE.Group(), body = part('glove', glove)
   pivot.add(body)
   body.scale.x = side
-  const thumbBone = part('thumb', thumb)
-  body.add(thumbBone)
-  thumbBone.position.set(-.021, .018, .024)
+  const thumbBones=['metacarpal','proximal','distal'].map((name,i)=>{
+    const bone=part('thumb'+i,m=>thumb(m,i))
+    bone.name=(side===1 ? 'right' : 'left')+' thumb '+name
+    return bone
+  })
+  const [saddle,knuckle,pad]=thumbBones
+  body.add(saddle)
+  saddle.add(knuckle)
+  knuckle.add(pad)
+  saddle.position.set(-.017,.020,.027)
+  knuckle.position.set(-.012,.005,-.025)
+  pad.position.set(0,.004,-.024)
   const digits = fingerY.map((y,i)=>{
     const chain = [0,1,2].map(j=>part('digit'+i+j, m=>digit(m,j,i)))
     body.add(chain[0])
@@ -317,7 +335,7 @@ function hand(root, side) {
   const elbow = new V(.396*side, -.492, -.023)
   const wrist = new V(.005*side, -.006, .06)
   const direction = new V(), axis = new V(0, 0, 1)
-  const joints=[body,thumbBone,...digits.flat()]
+  const joints=[body,...thumbBones,...digits.flat()]
   return {
     pivot,
     snapshot() {
@@ -330,7 +348,7 @@ function hand(root, side) {
       arm.quaternion.slerp(previous.rotation,weight)
       arm.scale.lerp(previous.scale,weight)
     },
-    update(spread, twist = 0, brace = 0, hold) {
+    update(spread, twist = 0, brace = 0, hold, kind) {
       body.rotation.y = twist
       for (let i=0;i<4;i++) {
         const [proximal, middle, distal]=digits[i]
@@ -341,21 +359,44 @@ function hand(root, side) {
         middle.rotation.y=b+(.095-b)*reach
         distal.rotation.y=c+(.11-c)*reach
       }
-      thumbBone.rotation.y = -.11 + .96*spread
-      thumbBone.rotation.x = -.24 + .66*spread
-      thumbBone.rotation.z = -.12 + .53*spread
+      // Opposition starts in the web of the palm. The two smaller joints
+      // unfold on offset curves, keeping a soft hook at the tip until the
+      // last part of a release. All three joints participate in handoffs.
+      const unfold=ease(spread/.9)
+      const flex=ease((spread-.06)/.72)
+      const uncurl=ease((spread-.13)/.72)
+      const fist=kind==='fists' || side<0
+      const broad=kind==='brick' || kind==='book' || kind==='disc'
+      const fold=fist ? .54 : broad ? .16 : .29
+      saddle.rotation.set(
+        THREE.MathUtils.lerp(fist ? -.37 : kind==='pulse' ? 0 : -.13,.39,unfold),
+        THREE.MathUtils.lerp(fist ? .07 : .13,.8,unfold),
+        -.13+.52*unfold,'YXZ')
+      knuckle.rotation.set(-fold*(1-flex),-.08-.15*(1-flex),.06*flex,'YXZ')
+      pad.rotation.set(-.06-.16*(1-uncurl),-.08-fold*(1-uncurl),-.1*(1-uncurl),'YXZ')
       arm.position.copy(wrist)
       if (hold) {
         const {thumb,cuff}=hold
-        thumbBone.rotation.x += (thumb[0]-thumbBone.rotation.x)*brace
-        thumbBone.rotation.y += (thumb[1]-thumbBone.rotation.y)*brace
-        thumbBone.rotation.z += (thumb[2]-thumbBone.rotation.z)*brace
+        const tucked=hold===holds.pulse
+        const blend=ease(brace)
+        const [x,y,z]=thumb
+        saddle.rotation.x+=(x-saddle.rotation.x)*blend
+        saddle.rotation.y+=(y-saddle.rotation.y)*blend
+        saddle.rotation.z+=(z-saddle.rotation.z)*blend
+        knuckle.rotation.x+=((tucked ? -.06 : -.17)-knuckle.rotation.x)*blend
+        knuckle.rotation.y+=((tucked ? -.14 : -.25)-knuckle.rotation.y)*blend
+        pad.rotation.y+=((tucked ? .28 : -.33)-pad.rotation.y)*blend
         arm.position.lerp(direction.fromArray(cuff),brace)
       }
       arm.position.applyQuaternion(body.quaternion).applyQuaternion(pivot.quaternion).add(pivot.position)
       elbow.x = .396*side + (hold===holds.pulse ? .056 : -.023)*brace + pivot.position.x*.14
       elbow.y = -.48 + brace*.083 + (pivot.position.y+.18)*.24
       elbow.z = -.023 + brace*.036
+      // Keep the second forearm low, tucked under the nearer glove.
+      // Release this overlap continuously for the hand-off and counter-swing.
+      if (hold===holds.pulse) {
+        elbow.lerp(direction.set(-.086,-.57,.009),brace)
+      }
       direction.subVectors(elbow, arm.position)
       arm.scale.z = Math.max(.88, direction.length()/.378)
       arm.quaternion.setFromUnitVectors(axis, direction.normalize())
@@ -675,8 +716,8 @@ export function createHands() {
       if (!remaining) transition=null
     }
     const twist = profile?.twist ?? (melee || kind==='shard' ? 1.06 : 0)
-    right.update(open,twist*(1-wrist))
-    left.update(Math.min(1, support), 0, brace, hold)
+    right.update(open,twist*(1-wrist),0,null,kind)
+    left.update(Math.min(1, support), 0, brace, hold,kind)
     if (transition) {
       right.blend(transition.gloves[0],remaining)
       left.blend(transition.gloves[1],remaining)

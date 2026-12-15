@@ -136,3 +136,16 @@ The [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) provide
 | SMG | 1.87 | 2.55 |
 | Shotgun | 4.09 | 5.25 |
 | Rifle | 3.50 | 4.67 |
+
+## Foreground hand studies
+
+The [submitted animation preview](https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d) was the wrist overlap reference for the opening pose. Keep the two sleeves visually connected across the lower right. The game uses its own lens and original glove meshes. The [WebXR hand skeleton](https://www.w3.org/TR/webxr-hand-input-1/#skeleton) distinguishes the thumb metacarpal, proximal and distal joints. All three blend during an item change.
+
+| Poses reviewed | Visual references | What to inspect |
+|---|---|---|
+| Pulse and empty hands | Submitted preview, [posed hand scans](https://sketchfab.com/models/7942199419f5400a8de0a6d9496dc0c6) | Wrist overlap, distinct thumbs and uninterrupted seams |
+| Stream, Scatter and Lance | [Glove folds](https://sketchfab.com/models/4d82af35ba424fff9c1d3bcdbaaba8f0), [paired gloves](https://sketchfab.com/models/5a6a434b8ec943ffacc581358781eecb) | Separate near and far hand silhouettes as the body turns |
+| Maul, Saber and Bottle | [Pencil hand studies](https://sketchfab.com/models/f8ac468d9f1047f88e3506f0cdd1aab0), [gesture studies](https://sketchfab.com/models/46a2647b5ac84b389c5a0a9b86c688af) | Finger overlap and foreshortening when the arm moves across the frame |
+| Disc, book, brick, handset, stapler, can and mug | [Hands holding a book](https://sketchfab.com/models/c714117a4543421983ff0c765886a025), [stylized hands and phone](https://sketchfab.com/models/21204a629c2b463fa349bd2eb4808c41), posed scans above | Distinct pad curl across broad, narrow and curved objects, staggered release |
+
+Inspect both sides of the rig with flat contrasting colors for the thumbs before checking ink coverage through the game camera. A black silhouette can hide intersecting fingers.

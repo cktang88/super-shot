@@ -42,18 +42,18 @@ function textile(grade,cloth,boot=false) {
   const phase=p.dot(boot ? vec3(159,-313,302) : vec3(103,-124,437)).add(bow).add(warp.mul(.62))
   const folds=sin(p.dot(vec3(94,53,241)).add(warp.mul(2))).mul(.024)
   const shine=normalView.dot(vec3(-.49,.72,.49)).add(folds)
-  const pool=stroke(shine,.765,1.015)
+  const pool=stroke(shine,.666,1.012)
   const taper=pool.mul(.53).add(.054)
   const cuts=filaments(phase,taper)
   const cross=engrave(p.dot(vec3(-311,170,212)).add(warp),pool.mul(.34))
   const wash=pool.mul(.407).add(cuts.mul(.211)).add(cross.mul(.058))
-  const leather=wash.mul(mix(1,.72,cloth)).mul(stroke(shine,.69,.88))
+  const leather=wash.mul(mix(1,.72,cloth)).mul(stroke(shine,.58,.774))
   // Leave short unprinted flashes at changes of curvature. Interrupt the
   // inner rim on the shadow side, leaving a solid black outside contour.
   const crease=stroke(sun.add(folds.mul(.47)),.967,1.008).mul(mix(.86,.58,cloth))
   const rim=reverse(facing,.085,.202).mul(stroke(sun,-.57,.61))
   const glint=stroke(reflected.y.add(folds),.926,.994).mul(stroke(sun,.04,.47))
-  return leather.max(crease).max(rim.mul(.84)).max(glint.mul(.51))
+  return leather.max(crease).max(rim.mul(.936)).max(glint.mul(.65))
     .mul(grade.mul(.41).add(.65)).add(.018)
 }
 

@@ -96,3 +96,20 @@ test('switching props preserves each finger, thumb and cuff at the handoff',()=>
     assert.ok(capture().some((m,i)=>!m.equals(before[i])))
   }
 })
+
+test('each thumb joint bends locally through parry and release',()=>{
+  const hands=createHands()
+  for(const kind of ['pulse','stream','book','can']) {
+    for(const side of ['left','right']) {
+      hands.equip(kind)
+      hands.update(.8,{})
+      const joints=['metacarpal','proximal','distal'].map(name=>
+        hands.root.getObjectByName(side+' thumb '+name))
+      const rest=joints.map(joint=>joint.quaternion.clone())
+      if (side==='left') hands.play('parry')
+      hands.update(.076,side==='left' ? {} : {windup:1})
+      joints.forEach((joint,i)=>assert.ok(
+        joint.quaternion.angleTo(rest[i])>.05,kind+' '+joint.name))
+    }
+  }
+})
