@@ -294,6 +294,7 @@ export function createSentinel(kind = 'ranger') {
       phase=gait.phase
       strafe=gait.strafe
     }
+    const cycle=gait?.cycle
     const stride = gait?.forward ?? sqrt(max(0,1-strafe*strafe))
     const turn = gait?.turn ?? 0, look = gait?.look ?? 0
     if ((dead && !wasDead) || stun>previousStun) {
@@ -326,8 +327,8 @@ export function createSentinel(kind = 'ranger') {
     const leading = id%2 ? 1 : -1
     // Charge ends in exactly the pose attack starts in. Keep the stance
     // through consecutive flashes while the wrists kick and settle.
-    const swing = close ? ramp((charge - .70) / .30) : 0
-    const ready = close ? charge/.70 : max(ramp((charge-.055)/.805),attack/.55)
+    const swing = close ? ramp((charge - .61) / .39) : 0
+    const ready = close ? charge/.61 : max(ramp((charge-.055)/.805),attack/.55)
     const focus = ramp(ready) * (1 - stun) * (1 - swing)
     const kick = close ? 0 : ramp((1-attack)/.135) * ramp((attack-.58)/.285)
     const lunge = close ? max(swing, ease(attack)) : 0
@@ -336,6 +337,10 @@ export function createSentinel(kind = 'ranger') {
     // Chest and shoulders trail the weight transfer. Looking, breathing
     // and shifting balance each have a different period and phase.
     const sway = cos(phase-.32) * move
+    const travel = (cycle?.weight ?? move)*(1-stun)*(1-death)
+    const carry = travel*(1-max(focus,lunge))
+    const twistStep = cycle ? cycle.chest*stride*carry : .13*sway
+    const shoulderDip = cycle ? cycle.tilt*carry : -.049*sway
     const free = (1-max(focus,lunge))*(1-stun)*(1-death)
     const idle = free*(1-move)
     const breath = sin(time*(heavy?2.72:3.36) + id*2.4)*idle
@@ -351,8 +356,8 @@ export function createSentinel(kind = 'ranger') {
     const back = reel ? reel.back*recoil : 0
     const swayHit = reel ? reel.lateral*recoil : 0
     const fall = ease(death)
-    const roll = -.37*swayHit + .21*twist - .066*sway - .084*strafe - .24*stagger - .44*fall +
-      (close ? 0 : .048) + .024*balance - .071*turn - .052*kick
+    const roll = -.37*swayHit + .21*twist + shoulderDip - .056*strafe - .24*stagger - .44*fall +
+      (close ? 0 : .021) + .012*balance - .071*turn - .052*kick
     const bendFocus = reaction ? reaction.motion.w*(1-blend)+focus*blend : focus
     const bendStrafe = reaction ? reaction.motion.z*(1-blend)+strafe*blend : strafe
     const crouch = .144*plant + .046*brace + (close ? .09 : .026) * focus + .046 * lunge + .16 * stagger + .12 * fall
@@ -365,11 +370,11 @@ export function createSentinel(kind = 'ranger') {
       (base?.roll ?? .06*sway) - .14*fall)
     torso.position.copy(hip.position)
     const wind = !armed ? leading*(.27*focus-.42*lunge) :
-      maul ? -.23-.16*focus+.41*lunge : close ? .1-.57*focus+.47*lunge : -.16-.13*focus
+      maul ? -.16-.12*focus+.41*lunge : close ? .06-.46*focus+.41*lunge : -.21-.09*focus
     torso.rotation.set(
-      .102 + (close ? .25 : .087)*move + .096*focus + .19*lunge - .018*breath -
+      .068 + (close ? .156 : .081)*move + .122*focus + .19*lunge - .018*breath -
       .074*kick - (reel ? .47*back-.38*brace : .6*stun) + .35*stagger - 1.05*fall,
-      -.152*sway + .71*twist + wind + look*.48 + turn*.068 + .042*balance + .5*stagger + .78*fall,
+      1.07*twistStep + .71*twist + wind + look*.48 + turn*.068 + .042*balance + .5*stagger + .78*fall,
       roll,'YXZ')
     if (pickup) {
       torso.rotation.x+=(.99-torso.rotation.x)*dip
@@ -413,17 +418,19 @@ export function createSentinel(kind = 'ranger') {
       feet[i].quaternion.copy(boot.quaternion)
 
       const arm = joints[ARM + j], wrist = joints[WRIST + j], hand = joints[HAND + j]
-      arm.position.set(side * (heavy ? .249 : fast ? .19 : .207), .516, 0)
-        .applyQuaternion(torso.quaternion).add(torso.position)
+      const path=cycle?.limbs[i]
+      const leadStep=path ? path.wristZ*stride*carry : -.18*step
+      const heightStep=path ? path.wristY*carry : -.09*step
       // The second wrist follows the animated item through every phase
       // including turns, cross-body carry and settling after contact.
       if (!close) {
         const compact = item==='pulse'
         if (i===0) {
-          const angle = (compact?.22:.43) + .19*move + .06*balance + .12*strafe
-          const dip = (compact?.36:.27) + .16*move - aim*.54
-          offset.set(-.115+.021*sway+.008*balance, .293+.019*breath-.035*move-.013*sway,
-            .359+.03*sway-.039*move+.011*breath)
+          const angle = (compact?.115:.47) + .08*move + .057*balance + .13*strafe-.26*leadStep
+          const dip = (compact?.46:.33) + .1*move - aim*.54-.46*heightStep
+          offset.set(-.064+.019*sway+.011*balance+.022*strafe,
+            .353+.012*breath-.045*move+.45*heightStep-.013*sway,
+            (compact?.427:.383)+.21*leadStep-.019*move+.012*breath)
           localYaw.setFromAxisAngle(upAxis,look*.62+turn*.061)
           offset.applyQuaternion(localYaw)
           hand.rotation.set(dip,angle,-.137+.105*strafe+.07*sway,'YXZ')
@@ -439,7 +446,7 @@ export function createSentinel(kind = 'ranger') {
           hand.rotateZ(-.056*kick)
         } else {
           const lead=joints[HAND]
-          if (compact) carryOffset.set(.043,-.019,.018)
+          if (compact) carryOffset.set(.061,-.019,.018)
           else carryOffset.set(.027,.028,item==='stream'?.168:.235)
           offset.copy(carryOffset).applyQuaternion(lead.quaternion)
             .add(lead.position).sub(torso.position)
@@ -452,18 +459,18 @@ export function createSentinel(kind = 'ranger') {
         const lead = side===leading
         const curl = lead ? lunge : 0
         const oppose = lead ? focus : lunge
-        offset.set(side*(.201+.049*move-.16*curl+.063*oppose-.056*follow),
-          .384+(lead?.035:0)+.066*focus+.09*curl+.045*oppose-.15*move-.081*step+.016*breath,
-          .314+(lead?.075:0)+.349*curl-.11*oppose-.17*step)
+        offset.set(side*(.177+.086*carry-.16*curl+.063*oppose-.056*follow-.19*leadStep),
+          .398+(lead?.035:0)+.066*focus+.09*curl+.045*oppose-.286*carry+heightStep+.016*breath,
+          .31+(lead?.075:0)+.349*curl-.11*oppose-.185*carry+leadStep)
         hand.rotation.set(-.35+.46*curl,-side*(.57-.39*curl),side*(.31+.96*curl),'YXZ')
       } else if (maul) {
         // For the heavy overhead arc, the off-hand rides the moving shaft.
         if (i === 0) {
-          offset.set(-.163 + .354 * focus + .094 * lunge + .05 * sway,
-            .144 + .456 * focus + .26 * lunge - .187 * follow + .026 * sway,
-            .377 + .093 * lunge + .041 * arc)
-          hand.rotation.set(-.58 - .90 * focus + .61 * lunge + .72 * follow,
-            1.16 - 1.0 * focus - 1.06 * lunge, .88 + .14 * sway, 'YXZ')
+          offset.set(-.128 + .225 * focus + .094 * lunge + .047 * sway,
+            .227 + .421 * focus + .19 * lunge - .165 * follow + .46 * heightStep,
+            .424 + .093 * lunge + .041 * arc + .33*leadStep)
+          hand.rotation.set(-.51 - .96 * focus + .55 * lunge + .72 * follow - .53*heightStep,
+            1.09 - .91 * focus - 1.02 * lunge + .10*sway, .88 + .14 * sway, 'YXZ')
         } else {
           const right = joints[HAND]
           offset.set(0, 0, .214).applyQuaternion(right.quaternion).add(right.position).sub(torso.position)
@@ -471,16 +478,16 @@ export function createSentinel(kind = 'ranger') {
           hand.rotateZ(PI)
         }
       } else if (i === 0) {
-        offset.set(-.294 - .141*focus + .27*lunge - .13*arc + .25*follow,
-          .176 - .166*step + .594*focus + .236*lunge - .094*follow + .016*breath,
-          .228 - .26*step - .253*focus + .45*lunge + .19*arc)
-        hand.rotation.set(-.97 - .52*focus + .95*lunge + .55*follow + .14*step,
-          -.8 - .56 * focus + .83 * lunge + .93 * follow, .04 - .6 * focus, 'YXZ')
+        offset.set(-.274 - .143*focus + .23*lunge - .095*arc + .22*follow+.092*leadStep,
+          .18 + .52*heightStep + .51*focus + .231*lunge - .091*follow + .014*breath,
+          .316 + .65*leadStep - .104*carry - .196*focus + .403*lunge + .16*arc)
+        hand.rotation.set(-.51 - .82*focus + .49*lunge + .53*follow - .66*leadStep,
+          -.42 - .94 * focus + .46 * lunge + .83 * follow, .04 - .6 * focus, 'YXZ')
       } else {
-        const pump = cos(phase-.56)*move
-        offset.set(.254-.057*move+.041*pump+.086*focus+.131*lunge,
-          .273-.145*pump+.135*focus+.013*breath, .336-.204*pump+.13*focus-.315*lunge)
-        hand.rotation.set(-.38+.3*pump,-.33+.14*step,-.55+.27*pump)
+        offset.set(.232+.024*carry-.27*leadStep+.086*focus+.12*lunge,
+          .306+1.15*heightStep-.158*carry+.116*focus+.013*breath,
+          .339+1.13*leadStep-.136*carry+.13*focus-.32*lunge)
+        hand.rotation.set(-.38-.96*leadStep,-.33+.14*step,-.55-.72*leadStep)
       }
       hand.position.copy(offset).add(torso.position)
       if (dead) {
@@ -522,10 +529,23 @@ export function createSentinel(kind = 'ranger') {
       }
       react(HAND+j)
       pose?.({hand, i})
-      // Drive the recovery elbow back past the ribcage rather than
-      // spreading it outwards when a stride pulls the hand towards the hip.
-      const running = close && !maul ? move*(1-focus)*(1-lunge) : 0
-      pole.set(side*(.326+.28*bendFocus-.21*running),-.94+.45*running,-.68-.58*running)
+      // Move the shoulder blade with reach. The collar stays anchored
+      // while the sleeve can slide forward, drop or shrug independently.
+      const reach=offset.subVectors(hand.position,torso.position)
+      const reachUp=ramp((reach.y-.35)/.39)
+      const reachOut=ramp((reach.z-.17)/.39)
+      const swingBack=path ? path.elbowZ*stride*carry : 0
+      arm.position.set(side*((heavy ? .232 : fast ? .179 : .194)-.012*reachOut),
+        .506+.022*reachUp+.009*reachOut-.006*side*balance,
+        -.006+.041*reachOut+.107*swingBack)
+        .applyQuaternion(torso.quaternion).add(torso.position)
+      // Construct the bend plane in chest space. Swing the elbow back
+      // when the hand drops and out as it rises above the shoulder.
+      localYaw.copy(torso.quaternion).invert()
+      offset.subVectors(hand.position,arm.position).applyQuaternion(localYaw)
+      const out=(close && !maul ? .112 : .197)+.117*bendFocus+.385*reachUp+.12*dip
+      pole.set(side*out,-max(.21,offset.z),min(-.06,offset.y))
+      pole.applyQuaternion(torso.quaternion)
       solve(arm,wrist,hand,pole,false)
       // The sleeve head follows the shoulder but not the axial twist of
       // the arm, preventing it from rolling over during the support gesture.
