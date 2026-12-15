@@ -23,59 +23,90 @@ const shadow = () => {
 const basic = (color,opacity=1) => new T.MeshBasicMaterial({
   color, transparent: opacity < 1, opacity, depthWrite:opacity === 1, side:T.DoubleSide,
 })
-const traceMat = [basic(0x38ffed,.76),basic(0xff330e,.9)]
+const traceMat = [basic(0x38ffed,.76),basic(0xff2204,.98)]
 const fadeMat = [basic(0x22eccd,.2),basic(0xff370a,.23)]
 const coreMat = basic(0xfff6c1)
 const ray = new T.CylinderGeometry(1,.016,1,7,1,true)
 const orb = new T.OctahedronGeometry(1,1)
-const ring = new T.RingGeometry(.335,.35,40)
-const ringMat = basic(mint,.62)
+const ring = new T.RingGeometry(.322,.35,44)
+const ringMat = basic(0x06f9ca,.87)
+const marker = new T.SpriteNodeMaterial({ transparent:true, depthWrite:false, fog:false })
+// A mint enamel kite with a dark surround stays legible against silver architecture.
+const kite = uv().sub(.5).abs()
+const radius = kite.x.add(kite.y)
+marker.opacityNode = smoothstep(.46,.495,radius).oneMinus()
+marker.colorNode = radius.lessThan(.31).and(radius.greaterThan(.13))
+  .select(new T.Color(0x47ffe0),new T.Color(0x051e2a))
+const jacketMat = [basic(0x003b44),basic(0x720319)]
 const vertical = vec(0,1,0)
 const maxDpr = { low:1, medium:1.38, high:2 }
 
 function makeDrop(d) {
   const group = new T.Group()
+  const pivot = new T.Group()
   const model = makeRelic(d.kind,true)
+  const bounds = new T.Box3().setFromObject(model)
+  model.position.sub(bounds.getCenter(vec()))
+  pivot.add(model)
   const arc = new T.Mesh(ring,ringMat)
-  arc.rotation.x = Math.PI / 2
+  arc.rotation.x = Math.PI/2
   const shade = shadow()
-  group.add(model,arc,shade)
-  return { root:group, update(time,target) {
+  const badge = new T.Sprite(marker)
+  group.add(pivot,arc,shade,badge)
+  return { root:group, update(time,target,g) {
     group.position.copy(d.pos)
-    const chosen = d === target
-    model.position.y = d.ground ? .05 + .06 * Math.sin(2.7*time + d.id) : 0
-    model.rotation.set(d.ground ? .1 : d.spin, d.ground ? d.id + time * .76 : d.id + d.spin * .49,
-      d.ground ? Math.PI * .46 : .38 + d.spin * .62)
-    if (d.ground && (d.kind === 'saber' || d.kind === 'maul')) model.rotation.x = Math.PI * .47
+    const chosen = d === target, dist = g.eye.distanceTo(d.pos)
+    const wave = Math.sin(2.7*time+d.id)
+    group.visible = dist > .43 && (!d.swapped || d.age > .11)
+    if (d.ground) {
+      pivot.position.y = .22 + .05 * wave
+      const blade = d.kind === 'saber' || d.kind === 'maul'
+      pivot.rotation.set(blade ? .56 : .13, -1.13 + Math.sin(time * .67 + d.id * .51) * .37, blade ? .16 : .24,'YXZ')
+      pivot.scale.setScalar(blade ? 1.16 : 1.34)
+    } else {
+      pivot.position.y = 0
+      pivot.rotation.set(d.spin,d.id + d.spin*.49,.38 + d.spin*.62)
+      pivot.scale.setScalar(1.2)
+    }
+    badge.visible = !d.swapped && !d.thrown && !chosen
+    badge.position.y = pivot.position.y + .4 + .035 * wave
+    badge.scale.setScalar(clamp(.024*dist,.105,.26))
     shade.position.y = arc.position.y = d.ground ? -.222 : -d.pos.y + .017
     arc.position.y += .012
-    shade.scale.set(.92,.63,1)
+    shade.scale.set(.94,.77,1)
     arc.visible = d.ground
-    arc.scale.setScalar(chosen ? 1.34 : .8)
+    arc.scale.setScalar(chosen ? 1.19 : .89)
   } }
 }
 
 function makeBolt(b) {
   const root = new T.Group()
   const center = new T.Mesh(orb,coreMat)
+  const body = new T.Mesh(orb,jacketMat[+b.hostile])
   const trail = new T.Mesh(ray,traceMat[+b.hostile])
   const glow = new T.Mesh(ray,fadeMat[+b.hostile])
   let hostile = b.hostile, sprite = boltSprite(hostile)
-  root.add(center,sprite,trail,glow)
+  root.add(center,body,sprite,trail,glow)
   return {root,update() {
     if (hostile !== b.hostile) {
       root.remove(sprite)
       hostile = b.hostile
       sprite = boltSprite(hostile)
       root.add(sprite)
+      body.material = jacketMat[+hostile]
       trail.material = traceMat[+hostile]
       glow.material = fadeMat[+hostile]
     }
     root.position.copy(b.pos)
     root.quaternion.setFromUnitVectors(vertical,b.dir)
     const len = Math.min(hostile ? 3.4 : 2.25,b.speed * b.age) + .001
-    const r = b.kind === 'lance' ? .057 : hostile ? .033 : .023
-    center.scale.set(r*1.45,r*4,r*1.45)
+    const r = b.kind === 'lance' ? .057 : hostile ? .045 : .026
+    center.scale.set(r*1.43,r*2.84,r*1.43)
+    center.position.y = r * 2.66
+    body.scale.set(r*2.25,r*4,r*2.25)
+    body.position.y = -r
+    sprite.scale.setScalar(hostile ? .82 : .52)
+    sprite.position.y = r*4.8
     trail.scale.set(r,len,r)
     glow.scale.set(r*2.65,len,r*2.65)
     trail.position.y = glow.position.y = -len/2

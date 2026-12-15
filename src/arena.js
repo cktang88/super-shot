@@ -112,23 +112,41 @@ function stroke(ctx, color, width, ...pts) {
 }
 
 
-// Weathered metal is mapped in metres so the scratches stay the same size
-// across a column, a chipped brass corner, and the trusses behind them.
+// Ragged bristles and the occasional trailing hair. The same brush is used
+// in metre space on the floor and in texture space on the vertical panels.
+function brush(ctx, x, y, w, h, slope, color, rand) {
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.transform(w,slope*w,0,h,0,0)
+  ctx.fillStyle = color
+  ctx.beginPath()
+  ctx.moveTo(0,0)
+  ctx.lineTo(.46,-.13)
+  ctx.lineTo(1,-.27)
+  for (let j=0; j<8; j++) {
+    ctx.lineTo(.71+.24*rand(),j*.11)
+    ctx.lineTo(.94+.12*rand(),j*.11+.04)
+  }
+  ctx.lineTo(.16,.85)
+  ctx.lineTo(-.09,.74)
+  ctx.lineTo(.19,.65)
+  ctx.lineTo(.04,.48)
+  ctx.fill()
+  ctx.fillRect(.26,.94,.51,.046)
+  ctx.fillRect(.02,1,.45,.035)
+  ctx.restore()
+}
+
+// Brush textures are projected in metres with a different offset per surface.
 function patina() {
   const ctx = paper(512)
   const random = randomGenerator(43887)
   ctx.fillStyle = '#d2cfc7'
   ctx.fillRect(0, 0, 512, 512)
-  for (let i = 0; i < 320; i++) {
-    const x = random()*512, y = random()*512, w = 8+random()*133
-    ctx.fillStyle = ['#7566782c','#fffcd947','#59688b40','#f4fdff43'][i%4]
-    ctx.beginPath()
-    ctx.moveTo(x,y)
-    ctx.lineTo(x+w,y-w*.55)
-    ctx.lineTo(x+w*.57,y-w*.18)
-    ctx.lineTo(x+w*.78,y-w*.21)
-    ctx.lineTo(x+4,y+random()*24)
-    ctx.fill()
+  for (let i=0;i<310;i++) {
+    const x = random()*512-36, y = random()*512, w = 11+random()*115
+    const tone = ['#75667820','#fffcd939','#59688b37','#f4fdff38'][i%4]
+    brush(ctx,x,y,w,2+random()**2*25,-.41+random()*.22,tone,random)
   }
   for (let i=0;i<7800;i++) {
     const x = random()*512, y = random()*512
@@ -188,7 +206,7 @@ class Masonry {
     for (let i = 0; i < points.length; i++) {
       const f = lum * (i < 2 ? shade : 1)
       this.p.push(...this.world(points[i]))
-      this.uv.push(points[i][horizontal]*.384,points[i][vertical]*.384)
+      this.uv.push(points[i][horizontal]*.343+this.frame[0]*.47,points[i][vertical]*.343+this.frame[2]*.33)
       this.c.push(rgb.r*f*(.81+.19*f), rgb.g*f, rgb.b*f*(1.17-.17*f))
       if (i >= 2) this.indices.push(start, start + i - 1, start + i)
     }
@@ -445,6 +463,12 @@ function deck(parent, map, pal, index, rand) {
     ctx.lineTo(x-.025,z+.022)
     ctx.fill()
   }
+  const dry = randomGenerator(125)
+  for (let i=0;i<280;i++) {
+    const x = dry()*W-X, z = dry()*H-Z
+    const w = .24+dry()*1.85
+    brush(ctx,x,z,w,.032+dry()*.16,-.41+dry()*.22,i%3 ? '#344b7414' : '#fff4d832',dry)
+  }
   ctx.fillStyle = wash(ctx,['#36355849','#677c9d02','#fff8e72e','#52568d35'],-X,Z,X,-Z)
   ctx.fillRect(-X,-Z,W,H)
 
@@ -452,10 +476,17 @@ function deck(parent, map, pal, index, rand) {
   for (const [x,z,w,d,h] of solids) {
     const l=x-w*.5, r=x+w*.5, t=z-d*.5, b=z+d*.5
     const dx=.82*h, dz=.37*h
-    ctx.fillStyle = '#3636586a'
+    ctx.fillStyle = wash(ctx,['#2e2b5087','#48487550'],x,z,x+dx+.6,z+dz+.6)
     ctx.beginPath()
     for (const [a,c] of [[l,t],[r,t],[r+dx,t+dz],[r+dx,b+dz],[l+dx,b+dz],[l,b]]) ctx.lineTo(a,c)
     ctx.fill()
+    if (w < 4 && d < 4) {
+      for (let j=0;j<6;j++) {
+        const px = r+dx*(.25+dry()*.74)
+        const pz = b+(px-r)*(dz/dx)+.062*dry()
+        brush(ctx,px,pz,-(.04+dry()*.34),.025,.44,j%3 ? '#41365628' : '#f9efe134',dry)
+      }
+    }
     for (let j=1; j<=18; j++) {
       const f = .021*j
       ctx.fillStyle = '#211d4010'
@@ -534,7 +565,7 @@ function cover(b, map, pal, index) {
   }
 }
 
-function balustrade(b, map, pal, index, glows) {
+function balustrade(b, map, glows) {
   const [X,Z] = map.bounds
   for (let face=0; face<4; face++) {
     const half = face%2 ? Z : X
@@ -565,7 +596,7 @@ function balustrade(b, map, pal, index, glows) {
   }
 }
 
-function garlands(b, map, pal, index, glows) {
+function garlands(b, map, pal, glows) {
   const [X,Z] = map.bounds
   const positions = [-Z+.5,.3,Z-.5]
   for (const s of [-1,1]) {
@@ -867,11 +898,11 @@ export function createArena(scene, index = 0) {
   deck(parent,map,pal,index,rand)
   cover(b,map,pal,index)
   b.wash(pal,'court')
-  balustrade(b,map,pal,index,glows)
+  balustrade(b,map,glows)
   b.wash(pal,'rail')
   b.mesh(parent, patina())
   b = new Masonry()
-  garlands(b,map,pal,index,glows)
+  garlands(b,map,pal,glows)
   rooftops(b,pal,index,rand,glows)
   viaduct(b,0,1.6,-26,0,81)
   viaduct(b,0,2,24,PI,82)
