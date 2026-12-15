@@ -109,3 +109,17 @@ test('on every location an isolated disarmed enemy can return to play',()=>{
     assert.ok(g.time<10,map.name)
   }
 })
+
+test('a reachable counter item is picked up without walking onto the counter',()=>{
+  const {g,e}=scene([[0,3.26,'pulse',.86,.86,.32]],[[0,3.5,2,1,.86]])
+  e.searchAt=0
+  until(g,()=>!!e.pickup?.held)
+  assert.equal(e.kind,'pulse')
+  assert.ok(e.pos.z<2.64 && e.pos.y===0)
+  assert.ok(Math.abs(e.pickup.height-.86)<.01)
+  const model=createSentinel(e.type)
+  model.root.position.copy(e.pos)
+  model.root.rotation.y=e.gait.yaw
+  model.animate({...e,armed:true,melee:false,time:g.time})
+  assert.ok(model.socket.getWorldPosition(vec()).distanceTo(vec(0,.96,3.26))<.1)
+})

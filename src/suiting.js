@@ -9,8 +9,8 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
   const belt = coat ? 284 : short ? 315 : 233
   const profile = [[-40,waist+10,126*bulk],[80,waist+6,122*bulk],[260,waist+1,117*bulk],
     [324,width-14,121*bulk],[381,width-9,131*bulk+4],[433,width,139*bulk+6],
-    [486,width+7,136*bulk+4],[529,width+20,120*bulk],[559,width+15,103],
-    [581,width-5,88],[595,width-37,77],[610,neck+32,68],[627,neck+5,70]]
+    [486,width+7,136*bulk+4],[529,width+12,120*bulk],[559,width-1,103],
+    [581,width-28,88],[595,width-53,77],[610,neck+32,68],[627,neck+5,70]]
   function point(x,y,relief=0) {
     let j=1
     while (j<profile.length-1 && y>profile[j][0]) j++

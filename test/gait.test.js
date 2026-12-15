@@ -86,3 +86,39 @@ test('planted soles rest on rendered treads while the actor follows a smooth ram
   }
   assert.ok(contacts>100)
 })
+
+test('foot tracks narrow at walking speed and shoulder rotation counters the hips',()=>{
+  const e=actor(), target=vec(0,0,12)
+  e.type='ranger'
+  e.kind='pulse'
+  const gait=new Gait(e,target)
+  const model=createSentinel(e.type)
+  let sum=0,feet=0,n=0
+  for(let i=0;i<500;i++) {
+    e.pos.z+=1.65*dt
+    gait.update(e,target,dt,flat)
+    model.animate({...e,gait,time:i*dt})
+    if(i<200) continue
+    const {hip,torso}=model.landmarks
+    sum+=hip.rotation.y*(torso.rotation.y+.21)
+    feet+=gait.feet[1].x-gait.feet[0].x
+    n++
+  }
+  assert.ok(sum/n<-.0004)
+  assert.ok(feet/n>.11 && feet/n<.20)
+})
+
+test('long lateral steps leave room between the boots without falling behind',()=>{
+  for (const side of [-1,1]) {
+    const e=actor(), target=vec(0,0,12)
+    const gait=new Gait(e,target)
+    for(let i=0;i<576;i++) {
+      e.pos.x+=side*1.3*dt
+      target.x=e.pos.x
+      gait.update(e,target,dt,flat)
+      const [a,b]=gait.feet
+      assert.ok(b.x-a.x>.127 && b.x-a.x<.66)
+      assert.ok(Math.max(Math.abs(a.x),Math.abs(b.x))<.48)
+    }
+  }
+})

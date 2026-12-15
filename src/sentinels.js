@@ -38,7 +38,18 @@ function sculpt(kind) {
       pos.push(x/1000,y/1000,z/1000)
       flow.push(finger ? -finger : t)
       codes.push(value<1.5 ? 0 : Math.round(value))
-      tint.push((value<1.5 ? value : 1)*(.965+.067*seed))
+      // Broad contact shadows at the armholes and inside the cuffs keep
+      // the two overlapping red sleeves legible from across the floor.
+      let shade=1
+      if (value<1.5) {
+        if (pivot===CHEST && y>216 && y<578) {
+          const seam=max(0,min(1,(Math.abs(x)-width*.59)/(width*.29)))
+          shade-=.36*seam*min(1,(y-216)/90,(578-y)/77)
+        }
+        if (pivot===ARM || pivot===ARM+SIDE) shade=.94-.18*max(0,1-Math.abs(y+266)/49)
+        if (pivot===WRIST || pivot===WRIST+SIDE) shade=.97-.21*max(0,1-Math.abs(y+33)/54)
+      }
+      tint.push((value<1.5 ? value : 1)*(.965+.067*seed)*shade)
     }
   }
   const span = (u,v) => (u[0]-v[0])**2+(u[1]-v[1])**2+(u[2]-v[2])**2
@@ -92,8 +103,8 @@ function sculpt(kind) {
       ? [[17,149,102],[50,156,117],[78,154,112],[101,169,122],[163,164,118],[249,150,111],[310,155,112]]
       : [[14,waist+5,113],[115,waist,116],[209,waist-6,114],[278,waist,112,-3],[324,166,119]]
   cut([...contours,[381,width-9,128*bulk,4],[433,width,136*bulk,6],
-    [486,width+7,133*bulk,4],[529,width+20,119*bulk,-3],[559,width+15,103,-7],
-    [581,width-5,90,-12],[595,width-37,83,-16],[610,neck+32,76,-15],
+    [486,width+7,133*bulk,4],[529,width+12,119*bulk,-3],[559,width-1,103,-7],
+    [581,width-28,90,-12],[595,width-53,83,-16],[610,neck+32,76,-15],
     [626,neck+5,70,-3]],20,1,.32)
   cut([[575,neck+29,78,-9],[611,neck+12,74,4],[641,neck-2,68,16],
     [681,neck-7,62,27],[712,neck-4,61,39],[747,neck+1,62,47]],18,2,.16)
@@ -108,7 +119,7 @@ function sculpt(kind) {
     pivot = ARM+j
     sleeve([[-354,28,35],[-338,45,49],[-312,52,54],[-289,57,54,3],[-267,53,53,4],
       [-244,55,58,4],[-194,63,67,7],[-149,65,70,7],[-112,65,70,5],
-      [-68,68,71,4],[-38,71,76,1],[-4,75,80],[23,72,74],[46,61,64],[64,42,46],[75,22,26]])
+      [-68,68,71,4],[-38,71,76,1],[-4,75,80],[23,72,74],[46,60,62,0,-4*s],[63,40,46,0,-11*s],[73,22,26,0,-22*s]])
     pivot = CAP+(s===-1?0:1)
     // The inner seam holds the top of the jacket against the clavicle
     // while the continuous sleeve turns around it.
@@ -320,7 +331,9 @@ export function createSentinel(kind = 'ranger') {
     const maul = item==='maul' && armed
     // Lower the hips before reaching, keep both hands continuous through
     // the grip change, then bring the item up ahead of the shoulders.
-    const dip=pickup ? ramp(pickup.time/(graspTime-.04))*
+    // A prop on a counter needs a forward reach with a shallow dip.
+    const surface=pickup?.height ?? 0
+    const dip=pickup ? (1-.9*ramp(surface/1.27))* ramp(pickup.time/(graspTime-.04))*
       (1-ramp((pickup.time-graspTime)/(standTime-graspTime))) : 0
     const scoop=pickup ? ramp((pickup.time-.045)/.26)*
       (1-ramp((pickup.time-graspTime)/.28)) : 0
@@ -381,11 +394,11 @@ export function createSentinel(kind = 'ranger') {
       torso.rotation.y+=(.24-torso.rotation.y)*dip
       torso.rotation.z+=(-.1-torso.rotation.z)*dip
     }
-    head.position.set(.006*balance, .767+.003*breath, .062).applyQuaternion(torso.quaternion).add(torso.position)
+    head.position.set(.006*balance, .764+.003*breath, .074+.015*carry).applyQuaternion(torso.quaternion).add(torso.position)
     const whiplash=reel ? ramp((progress-.025)/.14)*(1-ramp((progress-.17)/.27)) : 0
-    head.rotation.set(.093 - .88*aim + .02*breath + .019*sway - (reel ? .63*reel.back*whiplash-.52*brace : .23*stun) + .47*stagger - 1.6*fall,
+    head.rotation.set(.108 + .057*carry - .88*aim + .02*breath + .019*sway - (reel ? .63*reel.back*whiplash-.52*brace : .23*stun) + .47*stagger - 1.6*fall,
       look + .77*twist + .092*glance - .115*focus*Number(close) + .7*fall,
-      roll*.39 - .061*focus - .095*kick + .032*turn,'YXZ')
+      roll*.39 - (close ? .061*focus : .052+.038*focus) - .095*kick + .032*turn,'YXZ')
 
     if(pickup) head.rotation.x+=(.92-head.rotation.x)*dip
     react(HIP)
@@ -518,7 +531,7 @@ export function createSentinel(kind = 'ranger') {
         if(i===0) {
           const dx=pickup.drop.pos.x-pos.x, dz=pickup.drop.pos.z-pos.z
           const c=cos(gait.yaw), s=sin(gait.yaw)
-          offset.set(c*dx-s*dz,pickup.drop.pos.y-pos.y+.082,s*dx+c*dz)
+          offset.set(c*dx-s*dz,surface+.119,s*dx+c*dz)
           rollPose.set(.16,.94,-1.28,'YXZ')
         } else {
           offset.set(.424,h+.207,.159)
@@ -536,14 +549,16 @@ export function createSentinel(kind = 'ranger') {
       const reachOut=ramp((reach.z-.17)/.39)
       const swingBack=path ? path.elbowZ*stride*carry : 0
       arm.position.set(side*((heavy ? .232 : fast ? .179 : .194)-.012*reachOut),
-        .506+.022*reachUp+.009*reachOut-.006*side*balance,
+        .486+.024*reachUp+.018*reachOut-.006*side*balance+
+          side*(.008*carry*sway+(close ? 0 : .012*(1-focus))),
         -.006+.041*reachOut+.107*swingBack)
         .applyQuaternion(torso.quaternion).add(torso.position)
       // Construct the bend plane in chest space. Swing the elbow back
       // when the hand drops and out as it rises above the shoulder.
       localYaw.copy(torso.quaternion).invert()
       offset.subVectors(hand.position,arm.position).applyQuaternion(localYaw)
-      const out=(close && !maul ? .112 : .197)+.117*bendFocus+.385*reachUp+.12*dip
+      const out=(close ? (maul ? .197 : .112) : i===0 ? .227 : .178)+
+        .117*bendFocus+.385*reachUp+.12*dip
       pole.set(side*out,-max(.21,offset.z),min(-.06,offset.y))
       pole.applyQuaternion(torso.quaternion)
       solve(arm,wrist,hand,pole,false)

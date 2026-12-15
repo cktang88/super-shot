@@ -3,13 +3,15 @@ import { vec, up } from './space.js'
 // These are the six sets of carry and attack animations available to the
 // cast. Bottles, discs and office supplies remain available to the player.
 const usable = new Set(['pulse','stream','lance','scatter','maul','saber'])
-const reach = .54
+const surfaceHeight = d => d.pos.y-.24+(d.surfaceOffset ?? 0)
+const reach = (p,d) => surfaceHeight(d)-p.y>.27 ? .74 : .54
 export const graspTime = .32
 export const standTime = .67
 
 function reachable(game,p,drop) {
-  const hand=up(p,.68)
-  return Math.abs(drop.pos.y-p.y-.24)<.27 &&
+  const height=surfaceHeight(drop)-p.y
+  const hand=up(p,Math.max(.68,height+.27))
+  return height>-.27 && height<1.23 &&
     game.space.clear(hand,drop.pos,.035) && !game.scenery.obstructs(hand,drop.pos)
 }
 
@@ -17,14 +19,23 @@ function reachable(game,p,drop) {
 // In that case route to the closest reachable edge of its pickup area.
 function approach(game,from,d) {
   const floor=up(d.pos,-.24)
-  const direct=game.space.route(from,floor)
-  if (Number.isFinite(direct.distance)) return direct
-  let best=direct
-  for(let i=0;i<8;i++) {
-    const a=i*Math.PI/4
-    const p=vec(floor.x+.49*Math.sin(a),floor.y,floor.z+.49*Math.cos(a))
+  const elevated=game.space.floor(floor,.01)>.27
+  // On single-floor maps the path graph is planar, so a table top
+  // must never become a walking destination.
+  if(!elevated || game.space.layered) {
+    const direct=game.space.route(from,floor)
+    if (Number.isFinite(direct.distance)) return direct
+  }
+  let best={distance:Infinity}
+  const radius=elevated ? .719 : .49
+  const probes=elevated ? 16 : 8
+  for(let i=0;i<probes;i++) {
+    const a=i*Math.PI*2/probes
+    const p=vec(floor.x+radius*Math.sin(a),floor.y,floor.z+radius*Math.cos(a))
+    p.y=game.space.floor(p,.33)
     if (Math.abs(p.x)>game.map.bounds[0]-.37 || Math.abs(p.z)>game.map.bounds[1]-.37 ||
-        !reachable(game,p,d)) continue
+        radius>reach(p,d) || !reachable(game,p,d) || !game.space.walkable(p,p,.37) ||
+        p.distanceTo(from)>=best.distance) continue
     const route=game.space.route(from,p)
     if(route.distance<best.distance) best=route
   }
@@ -105,12 +116,12 @@ export function recoverItem(game,e,dt) {
   const item=e.seek
   if(!item) return false
   const dx=item.pos.x-e.pos.x,dz=item.pos.z-e.pos.z
-  if(Math.hypot(dx,dz)<=reach && reachable(game,e.pos,item)) {
+  if(Math.hypot(dx,dz)<=reach(e.pos,item) && reachable(game,e.pos,item)) {
     e.goal=item.pos
     e.speed=e.strafe=0
     // Turn on the spot before bending for an item behind the actor.
     if(dx*Math.sin(e.gait.yaw)+dz*Math.cos(e.gait.yaw)<.75*Math.hypot(dx,dz)) return true
-    e.pickup={drop:item,time:0,held:false}
+    e.pickup={drop:item,time:0,held:false,height:surfaceHeight(item)-e.pos.y}
     return true
   }
   if(e.path<=0 || e.goal.distanceToSquared(e.pos)<.025) {
