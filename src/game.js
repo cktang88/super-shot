@@ -1,3 +1,4 @@
+import { Gait } from './gait.js'
 import { Space, vec, clamp, up, flat } from './space.js'
 
 import { objectProfiles } from './objects.js'
@@ -126,6 +127,7 @@ export class Game {
         wait:(.45 + (j%4)*.205 + (this.wave>1?.14:0)) / this.threat, charge:0,
         stun:0, dead:false, death:0, path:0, burst:0, aim:0, vy:0,
       }
+      e.gait = new Gait(e,this.pos)
       this.enemies.push(e)
       if (at || this.wave > 1) this.emit('spawn',e)
     }
@@ -692,7 +694,10 @@ export class Game {
       this.pos.y = floor
       this.vy = this.air = 0
     } else this.air = 1
-    for (const e of this.enemies) this.stepEnemy(e,world,dt)
+    for (const e of this.enemies) {
+      this.stepEnemy(e,world,dt)
+      e.gait.update(e,this.pos,world,this.space)
+    }
     for (const b of this.bolts) if (!b.remove) this.stepBolt(b,world)
     for (const d of this.drops) this.stepDrop(d,world,dt)
     if (this.next === null && !this.pending.length && !this.remaining && !this.finished) {

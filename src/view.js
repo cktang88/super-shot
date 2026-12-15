@@ -130,8 +130,7 @@ function actor(e) {
   sentinel.socket.add(light)
   return {root:group, dispose(){ group.children[0].material.dispose(); shade.mesh.material.dispose() }, update(time, target, g) {
     group.position.copy(e.pos)
-    const heading = g.pos.clone().sub(e.pos)
-    if (!e.dead) group.rotation.y = Math.atan2(heading.x,heading.z)
+    group.rotation.y = e.gait.yaw
     const armed = e.kind !== 'fists'
     item.visible = armed
     const melee = !!gear[e.kind].range

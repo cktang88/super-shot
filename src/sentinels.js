@@ -36,7 +36,7 @@ function sculpt(kind) {
       joint.push(pivot)
       pos.push(x/1000,y/1000,z/1000)
       flow.push(t)
-      codes.push(value)
+      codes.push(value<1.5 ? 0 : Math.round(value))
       tint.push((value<1.5 ? value : 1)*(.965+.067*seed))
     }
   }
@@ -149,11 +149,18 @@ function sculpt(kind) {
 
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos,3))
-  geometry.setAttribute('part', new THREE.Float32BufferAttribute(joint,1))
-  geometry.setAttribute('sway', new THREE.Float32BufferAttribute(flow,1))
-  geometry.setAttribute('cutValue', new THREE.Float32BufferAttribute(tint,1))
+  // Keep the rigid joint, hem weight, tint and ink ID in one stream.
+  // Including the three palette attributes this uses seven vertex buffers.
+  const costume=new Float32Array(joint.length*4)
+  for(let i=0;i<joint.length;i++) {
+    costume[i*4]=joint[i]
+    costume[i*4+1]=flow[i]
+    costume[i*4+2]=tint[i]
+    costume[i*4+3]=codes[i]
+  }
+  geometry.setAttribute('costume',new THREE.BufferAttribute(costume,4))
   geometry.setAttribute('chip', new THREE.Float32BufferAttribute(chips,4))
-  paintSwatches(geometry,THREE,codes)
+  paintSwatches(geometry,codes)
   geometry.computeVertexNormals()
   // A partially polished facet still has its own plane. Average the normals
   // across neighbouring cuts but stop at a sharp lip or a fold in the cloth.
@@ -181,7 +188,7 @@ function sculpt(kind) {
 function tailoring(joints, motion, impact) {
   const material = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })
   const bones = uniformArray(joints.map(j => j.matrix), 'mat4')
-  const bone = bones.element(uint(attribute('part', 'float')))
+  const bone = bones.element(uint(attribute('costume','vec4').x))
   const localNormal = bone.mul(vec4(normalGeometry, 0))
   const worldNormal = varying(modelWorldMatrix.mul(localNormal).xyz)
   const viewNormal = varying(modelViewMatrix.mul(localNormal).xyz)
@@ -189,7 +196,7 @@ function tailoring(joints, motion, impact) {
   material.positionNode = Fn(() => {
     // Flutter is evaluated in the upper-body frame, so the hem responds
     // immediately even when a moving character leans or twists.
-    const t = attribute('sway', 'float')
+    const t = attribute('costume','vec4').y
     const wind = motion.x.mul(5).sub(t.mul(8))
     const flap = vec3(
       wind.sin().mul(.024).sub(motion.z.mul(.093)),
@@ -256,38 +263,9 @@ export function createSentinel(kind = 'ranger') {
   const feet = [new THREE.Object3D(),new THREE.Object3D()]
   root.add(mesh, joints[HAND], ...feet)
 
-  // Use the distance actually travelled to pace the feet. A sidestep,
-  // retreat or stop against a wall should not look like running forwards.
-  // Sampling a flash twice at the same simulation time never advances a step.
-  let lastTime, lastX, lastZ, pace = 0, cycle = 0, across = 0, forward = 1
-  function walk(time,pos,phase,speed,strafe) {
-    const dt = time-lastTime
-    if (dt===0) return
-    if (lastTime===undefined || dt<0 || dt>.3) {
-      cycle=phase
-      pace=speed
-      across=strafe
-      forward=sqrt(max(0,1-strafe*strafe))
-    } else {
-      const dx=pos.x-lastX, dz=pos.z-lastZ
-      const distance=Math.hypot(dx,dz)
-      const blend=1-Math.exp(-18*dt)
-      const velocity=min(1,distance/(3.1*dt))
-      pace+=(velocity-pace)*blend
-      if (distance>1e-7) {
-        const yaw=root.rotation.y
-        const lateral=(dx*cos(yaw)-dz*sin(yaw))/distance
-        const longitudinal=(dx*sin(yaw)+dz*cos(yaw))/distance
-        const turn=pace<.04 ? 1 : blend
-        across+=(lateral-across)*turn
-        forward+=(longitudinal-forward)*turn
-        cycle+=distance / max(.093,.277*sqrt(pace)*(1-.38*Math.abs(across)))
-      }
-    }
-    lastX=pos.x
-    lastZ=pos.z
-    lastTime=time
-  }
+  const grip = new THREE.Quaternion(), rollPose = new THREE.Euler()
+  const carryOffset = new V()
+  const localYaw = new THREE.Quaternion(), upAxis = new V(0,1,0)
 
   // Disarming changes the animation set immediately. Capture the previous
   // body and end effectors, then blend those targets before solving the limbs.
@@ -297,16 +275,15 @@ export function createSentinel(kind = 'ranger') {
   function animate({
     id = 0, time = 0, phase = 0, speed = 0, charge = 0, attack = 0,
     stun = 0, armed = true, aim = 0, death = 0, strafe = 0, melee = fast || heavy, pose,
-    pos, dead = death>0, firingPose,
+    kind: item = 'pulse', gait, dead = death>0, firingPose,
   } = {}) {
-    let stride = sqrt(max(0,1-strafe*strafe))
-    if (pos && !pose) {
-      walk(time,pos,phase,speed,strafe)
-      speed=pace
-      phase=cycle
-      strafe=across*min(1,pace*3)
-      stride=forward
+    if (gait) {
+      speed=gait.speed
+      phase=gait.phase
+      strafe=gait.strafe
     }
+    const stride = gait?.forward ?? sqrt(max(0,1-strafe*strafe))
+    const turn = gait?.turn ?? 0, look = gait?.look ?? 0
     if ((dead && !wasDead) || stun>previousStun) {
       reaction={ motion:motion.value.clone() }
       for(const key of controls) {
@@ -327,39 +304,50 @@ export function createSentinel(kind = 'ranger') {
     const move = speed * (1 - stun) * (1 - death)
     const close = melee || !armed
     const maul = heavy && armed && melee
+    const leading = id%2 ? 1 : -1
     // Charge ends in exactly the pose attack starts in. Keep the stance
     // through consecutive flashes while the wrists kick and settle.
     const swing = close ? ramp((charge - .70) / .30) : 0
-    const ready = close ? charge/.70 : max(charge,attack/.53)
+    const ready = close ? charge/.70 : max(ramp((charge-.055)/.805),attack/.55)
     const focus = ramp(ready) * (1 - stun) * (1 - swing)
     const kick = close ? 0 : ramp((1-attack)/.135) * ramp((attack-.58)/.285)
     const lunge = close ? max(swing, ease(attack)) : 0
     const arc = 4 * swing * (1 - swing)
     const follow = close ? sin(PI * ease(attack)) : 0
-    const sway = cos(phase) * move
-    const breath = sin(time * 3.5 + id * 2.4) * (1 - max(charge,attack)) * (1 - move)
+    // Chest and shoulders trail the weight transfer. Looking, breathing
+    // and shifting balance each have a different period and phase.
+    const sway = cos(phase-.32) * move
+    const free = (1-max(focus,lunge))*(1-stun)*(1-death)
+    const idle = free*(1-move)
+    const breath = sin(time*(heavy?2.72:3.36) + id*2.4)*idle
+    const balance = sin(time*1.73 + id*3.28)*idle
+    const glance = sin(time*2.1+id)*cos(time*.93+id*2)*idle
     const stagger = sin(stun * PI) * .74 + stun * .36
     const fall = ease(death)
-    const roll = -.07 * sway - .12 * strafe - .24 * stagger - .44 * fall + (close ? 0 : .076)
+    const roll = -.066*sway - .084*strafe - .24*stagger - .44*fall +
+      (close ? 0 : .048) + .024*balance - .071*turn - .052*kick
     const bendFocus = reaction ? reaction.motion.w*(1-blend)+focus*blend : focus
     const bendStrafe = reaction ? reaction.motion.z*(1-blend)+strafe*blend : strafe
     const crouch = (close ? .09 : .026) * focus + .046 * lunge + .16 * stagger + .12 * fall
-    const h = .915 - .023 * move - (fast ? .061 : 0) - crouch -
-      move * .025 * cos(phase * 2) + breath * .007
-    hip.position.set(.026 * sway + .06 * stagger, h, .15 * lunge - .24 * fall)
-    hip.rotation.set(.065, .22 * sway - .13, .06 * sway - .14 * fall)
+    const base = gait?.hip
+    const rest = .915 - .023*move - (fast ? .061 : 0) - move*.025*cos(phase*2)
+    const h = (base?.y ?? rest) - crouch + breath*.004
+    hip.position.set((base?.x ?? .026*sway) + .011*balance + .06*stagger,
+      h, (base?.z ?? 0) + .115*lunge - .24*fall)
+    hip.rotation.set(.065, (base?.yaw ?? .22*sway-.13) + .025*balance,
+      (base?.roll ?? .06*sway) - .14*fall)
     torso.position.copy(hip.position)
+    const wind = !armed ? leading*(.27*focus-.42*lunge) :
+      maul ? -.23-.16*focus+.41*lunge : close ? .1-.57*focus+.47*lunge : -.16-.13*focus
     torso.rotation.set(
-      .175 + (close ? .20 : .09) * move + .18 * lunge -
-      .046 * kick - .6 * stun + .35 * stagger - 1.05 * fall,
-      -.16 * sway + (maul ? -.23 - .16 * focus : close ? .10 - .73 * focus + .53 * lunge : -.16 - .13 * focus) +
-      .5 * stagger + .78 * fall,
-      roll, 'YXZ',
-    )
-    head.position.set(0, .767, .062).applyQuaternion(torso.quaternion).add(torso.position)
-    head.rotation.set(.152 - aim - .23 * stun + .47 * stagger - 1.6 * fall,
-      .026 * breath - .14 * focus * Number(close) + .7 * fall,
-      roll * .56 - .085 * focus - .12 * kick, 'YXZ')
+      .102 + (close ? .25 : .087)*move + .096*focus + .19*lunge - .018*breath -
+      .074*kick - .6*stun + .35*stagger - 1.05*fall,
+      -.152*sway + wind + look*.48 + turn*.068 + .042*balance + .5*stagger + .78*fall,
+      roll,'YXZ')
+    head.position.set(.006*balance, .767+.003*breath, .062).applyQuaternion(torso.quaternion).add(torso.position)
+    head.rotation.set(.093 - .88*aim + .02*breath + .019*sway - .23*stun + .47*stagger - 1.6*fall,
+      look + .092*glance - .115*focus*Number(close) + .7*fall,
+      roll*.39 - .061*focus - .095*kick + .032*turn,'YXZ')
 
     react(HIP)
     react(CHEST)
@@ -373,35 +361,67 @@ export function createSentinel(kind = 'ranger') {
       const travel = side * cos(phase) * sqrt(move)
       const width = (heavy ? .252 : .21) - .12 * move + .15 * Math.abs(strafe)
       thigh.position.set(.104 * side, 0, 0).applyQuaternion(hip.quaternion).add(hip.position)
-      boot.position.set(
-        side * width + travel * .18 * strafe,
-        .1 + lift * (.224 - .094 * step),
-        side * (.216 * (1 - sqrt(move)) + .08 * (focus + lunge) * Number(close)) + travel * .35 * stride,
-      )
-      boot.rotation.set(lift * (.62 - .52 * step), side * (.23 - .15 * move) + .45 * strafe, 0)
+      const foot = gait?.feet[i]
+      if (foot) {
+        boot.position.set(foot.x,foot.y,foot.z)
+        boot.rotation.set(foot.pitch,foot.yaw,foot.roll,'YXZ')
+        pole.set(sin(foot.yaw)*.7+side*.17,0,1)
+      } else {
+        // Isolated pose studies have no path or floor contacts.
+        boot.position.set(side*width + travel*.18*strafe, .1 + lift*(.224-.094*step),
+          side*(.17*(1-sqrt(move))+.06*(focus+lunge)*Number(close))+travel*.35*stride)
+        boot.rotation.set(lift*(.62-.52*step),side*(.23-.15*move)+.45*strafe,0)
+        pole.set(side*(.26+.18*bendFocus)+bendStrafe*.54,0,1)
+      }
       react(BOOT+j)
-      solve(thigh, shin, boot, pole.set(side * (.26 + .18 * bendFocus) + bendStrafe * .54, 0, 1), true)
+      solve(thigh,shin,boot,pole,true)
       feet[i].position.set(0,-.099,.064).applyQuaternion(boot.quaternion).add(boot.position)
       feet[i].quaternion.copy(boot.quaternion)
 
       const arm = joints[ARM + j], wrist = joints[WRIST + j], hand = joints[HAND + j]
       arm.position.set(side * (heavy ? .249 : fast ? .19 : .207), .516, 0)
         .applyQuaternion(torso.quaternion).add(torso.position)
-      // Off-hand supports the front grip. In close combat the two arms move
-      // opposite the feet before the raised wind-up and cross-body follow-through.
+      // The second wrist follows the animated item through every phase
+      // including turns, cross-body carry and settling after contact.
       if (!close) {
-        const pitch = aim - .19 * (1 - focus) + .31 * kick
-        const brace = i ? .115 : 0
-        offset.set(-.12 + .057 * focus + .033 * i,
-          .31 - .003 * i + .152 * focus + .064 * kick + .39 * sin(aim) + brace * sin(pitch) - .017 * sway,
-          .416 + brace + .067 * focus - .119 * kick - .075 * move - .04 * sway)
-        hand.rotation.set(-pitch, .025, -.16 + i * 1.27, 'YXZ')
-        if (!i && firingPose) {
-          const weight = focus*(1-kick)
-          hand.position.copy(offset).add(torso.position).lerp(firingPose.position,weight)
-          offset.copy(hand.position).sub(torso.position)
-          hand.quaternion.slerp(firingPose.rotation,weight)
+        const compact = item==='pulse'
+        if (i===0) {
+          const angle = (compact?.22:.43) + .19*move + .06*balance + .12*strafe
+          const dip = (compact?.36:.27) + .16*move - aim*.54
+          offset.set(-.115+.021*sway+.008*balance, .293+.019*breath-.035*move-.013*sway,
+            .359+.03*sway-.039*move+.011*breath)
+          localYaw.setFromAxisAngle(upAxis,look*.62+turn*.061)
+          offset.applyQuaternion(localYaw)
+          hand.rotation.set(dip,angle,-.137+.105*strafe+.07*sway,'YXZ')
+          hand.quaternion.premultiply(localYaw)
+          if (firingPose) {
+            hand.position.copy(offset).add(torso.position).lerp(firingPose.position,focus)
+            offset.copy(hand.position).sub(torso.position)
+            hand.quaternion.slerp(firingPose.rotation,focus)
+          }
+          offset.y+=.049*kick
+          offset.z-=.083*kick
+          hand.rotateX(-.24*kick)
+          hand.rotateZ(-.056*kick)
+        } else {
+          const lead=joints[HAND]
+          if (compact) carryOffset.set(.043,-.019,.018)
+          else carryOffset.set(.027,.028,item==='stream'?.168:.235)
+          offset.copy(carryOffset).applyQuaternion(lead.quaternion)
+            .add(lead.position).sub(torso.position)
+          rollPose.set(compact?.18:.33,compact?-.29:-.14,compact?.32:1.28,'YXZ')
+          hand.quaternion.copy(lead.quaternion).multiply(grip.setFromEuler(rollPose))
         }
+      } else if (!armed) {
+        // Hands return to a loose staggered guard after a disarm. Vary the
+        // lead between actors and let the other elbow fold on the reach.
+        const lead = side===leading
+        const curl = lead ? lunge : 0
+        const oppose = lead ? focus : lunge
+        offset.set(side*(.201+.049*move-.16*curl+.063*oppose-.056*follow),
+          .384+(lead?.035:0)+.066*focus+.09*curl+.045*oppose-.15*move-.081*step+.016*breath,
+          .314+(lead?.075:0)+.349*curl-.11*oppose-.17*step)
+        hand.rotation.set(-.35+.46*curl,-side*(.57-.39*curl),side*(.31+.96*curl),'YXZ')
       } else if (maul) {
         // For the heavy overhead arc, the off-hand rides the moving shaft.
         if (i === 0) {
@@ -417,14 +437,14 @@ export function createSentinel(kind = 'ranger') {
           hand.rotateZ(PI)
         }
       } else if (i === 0) {
-        offset.set(-.344 - .17 * focus + .31 * lunge - .15 * arc + .28 * follow,
-          .12 - .195 * step + .773 * focus + .31 * lunge - .116 * follow,
-          .168 - .34 * step - .257 * focus + .58 * lunge + .19 * arc)
-        hand.rotation.set(armed ? -1.03 - .49 * focus + 1.01 * lunge + .58 * follow : -.35,
+        offset.set(-.294 - .141*focus + .27*lunge - .13*arc + .25*follow,
+          .176 - .166*step + .594*focus + .236*lunge - .094*follow + .016*breath,
+          .228 - .26*step - .253*focus + .45*lunge + .19*arc)
+        hand.rotation.set(-.97 - .52*focus + .95*lunge + .55*follow + .14*step,
           -.8 - .56 * focus + .83 * lunge + .93 * follow, .04 - .6 * focus, 'YXZ')
       } else {
-        offset.set(.35 + .18 * focus + .16 * lunge, .14 - .193 * step + .31 * focus,
-          .19 - .36 * step + .28 * focus - .39 * lunge)
+        offset.set(.267+.061*focus+.117*lunge, .244-.183*step+.172*focus+.013*breath,
+          .238-.27*step+.18*focus-.364*lunge)
         hand.rotation.set(-.46, -.2, -.58)
       }
       hand.position.copy(offset).add(torso.position)
@@ -452,6 +472,6 @@ export function createSentinel(kind = 'ranger') {
   }
   animate()
   const pair = index => [joints[index],joints[index+SIDE]]
-  const landmarks = {hip,head,knees:pair(SHIN),shoulders:pair(ARM),hands:pair(HAND)}
+  const landmarks = {hip,torso,head,knees:pair(SHIN),shoulders:pair(ARM),elbows:pair(WRIST),hands:pair(HAND)}
   return { root, socket, animate, feet, landmarks }
 }

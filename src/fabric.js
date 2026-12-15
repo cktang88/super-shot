@@ -1,3 +1,4 @@
+import { Uint8BufferAttribute } from 'three/webgpu'
 import {
   Fn, attribute, varying, positionGeometry, cameraPosition, positionWorld,
   negateOnBackSide, vec3, mix, smoothstep, sRGBTransferEOTF,
@@ -17,22 +18,20 @@ const inks = [
   [0x693332,0xeaa752,0xffefb9], // brass
   [0x770923,0xfe2027,0xff6746], // piping
 ]
-const rgb = c=>[(c>>16)/255,(c>>8&255)/255,(c&255)/255]
-const palette = inks.map(row=>row.map(rgb))
-
-export function paintSwatches(geometry, THREE, values) {
-  const colors = [[],[],[]]
-  const ids = []
-  for (const value of values) {
-    const id = value<1.5 ? 0 : Math.round(value)
-    const row = palette[id]
-    for (let i=0;i<3;i++) colors[i].push(...row[i])
-    ids.push(id)
+export function paintSwatches(geometry, ids) {
+  // One palette lookup per vertex at build time. Use four channels for
+  // the byte attributes so WebGPU doesn't have to pad the triples.
+  for (const [k,name] of ['shade','baseInk','lightInk'].entries()) {
+    const bytes = new Uint8Array(ids.length*4)
+    ids.forEach((id,i)=>{
+      const ink = inks[id][k]
+      bytes[i*4] = ink>>16
+      bytes[i*4+1] = ink>>8
+      bytes[i*4+2] = ink
+      bytes[i*4+3] = 255
+    })
+    geometry.setAttribute(name,new Uint8BufferAttribute(bytes,4,true))
   }
-  for (const [i,key] of ['shade','baseInk','lightInk'].entries()) {
-    geometry.setAttribute(key,new THREE.Uint8BufferAttribute(colors[i].map(c=>Math.round(c*255)),3,true))
-  }
-  geometry.setAttribute('swatch',new THREE.Float32BufferAttribute(ids,1))
 }
 
 export function suitColor(worldNormal,motion,impact) {
@@ -42,7 +41,7 @@ export function suitColor(worldNormal,motion,impact) {
     const eye = sight.normalize()
     const sun = vec3(-.56,.73,.405).normalize()
     const key = n.dot(sun)
-    const id = attribute('swatch','float')
+    const id = attribute('costume','vec4').w
     const cloth = id.lessThan(.5).or(id.equal(6))
     const silk = id.equal(5).or(id.equal(3))
     const skin = id.equal(2)
@@ -61,9 +60,9 @@ export function suitColor(worldNormal,motion,impact) {
     const tone = key.add(chalk.mul(.052)).add(hatch.mul(.043))
     const fill = smoothstep(-.64,.51,tone).mul(.52).add(smoothstep(-.33,-.23,tone).mul(.48))
     const light = smoothstep(.15,.89,tone).mul(.72).add(smoothstep(.49,.55,tone).mul(.28))
-    const color = mix(mix(attribute('shade','vec3'),attribute('baseInk','vec3'),fill),
-      attribute('lightInk','vec3'),light).toVar()
-    color.mulAssign(attribute('cutValue','float'))
+    const color = mix(mix(attribute('shade','vec4').rgb,attribute('baseInk','vec4').rgb,fill),
+      attribute('lightInk','vec4').rgb,light).toVar()
+    color.mulAssign(attribute('costume','vec4').z)
     const crosshatch = hatch.mul(smoothstep(-.65,.52,tone).oneMinus())
     color.mulAssign(thread.mul(near).mul(.061).add(1).sub(crosshatch.mul(.17)))
     color.addAssign(vec3(.114,.064,.057).mul(stripe).mul(cloth.select(1,0)))
