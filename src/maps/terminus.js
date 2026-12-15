@@ -1,3 +1,4 @@
+import { glazing } from './glazing.js'
 import * as T from 'three/webgpu'
 import { Masonry, brush, paint, paper, patina, randomGenerator, stroke, wash } from './kit.js'
 
@@ -58,6 +59,16 @@ const lostProperty = [
 const islandSeat = [-13.65,-9.74,2.92,1.02,.47,level]
 const islandBack = [-13.65,-9.45,2.92,.37,1.05,level]
 
+// Open passage between street and trains. The lower glazing belongs to
+// the ticket office, while the upper panes guard the drop to the concourse.
+const ticketWindow=[-.125,1.21,3.81,.08,1.97,'glass',1.08]
+const bridgeRails=[
+  ...[-1,1].map(s=>[9.12*s,3.08,.08,3.64,1.09,'glass',level]),
+  // The east windbreak meets the guardrail at its outer edge.
+  ...[[-9.1,-5.55],[-5.55,-2.12],[2.12,3.225],[3.655,6.38],[6.38,9.1]]
+    .map(([a,b])=>[(a+b)/2,1.265,b-a,.08,1.09,'glass',level]),
+]
+
 export const map = {
   bounds: [16, 19],
   start: [0, 15.8, 0],
@@ -81,7 +92,7 @@ export const map = {
   ],
   items: [
     // Street entrance. A press cart, the locker by the turn and the
-    // loose morning papers beneath the glass at the local stairs.
+    // loose morning papers near the local stairs.
     [-1.83,13.03,'saber',.81,.81,1.27],
     [8.27,13.56,'pulse',.96,.96,-.97],
     [-9.05,6.02,'scatter',0,0,-.53],
@@ -97,14 +108,10 @@ export const map = {
     [-4.16,-1.99,'stream',0,0,.81],
   ],
   props: [
-    [-3.8,8.78,3.4,.08,2.54,'glass'], [3.8,8.78,3.4,.08,2.54,'glass'],
-    [-9.12,3,.08,3.8,2.3,'glass',level], [9.12,3,.08,3.8,2.3,'glass',level],
-    [-3.85,1.26,3.42,.08,2.26,'glass',level], [3.85,1.26,3.42,.08,2.26,'glass',level],
+    ticketWindow, ...bridgeRails,
     [-5.32,-3.35,.64,.64,.92,'core'], [3.86,5.45,.64,.64,.92,'core'],
     [-8.5,-8.62,1.18,1.18,1.18,'crate'], [11.17,-10.46,.64,.64,.92,'core',level],
     [8.22,-.32,1.15,1.15,1.15,'crate',level], [-4.58,-14.25,.66,.66,1.1,'vase',level],
-    [4.91,-11.18,4.3,.08,2.8,'glass'], [-4.91,-11.18,4.3,.08,2.8,'glass'],
-    [-.125,1.21,3.81,.08,1.97,'glass',1.08],
   ],
   spawns: [
     [1.53,9.85], [-3.93,6.55], [10.1,3.66,level], [-12.7,2,level],
@@ -1247,6 +1254,8 @@ export function build(scene) {
   ground(group,rand)
   gallery(group,rand)
   structure(b,panels)
+  glazing(b,[ticketWindow],dark,silver)
+  glazing(b,bridgeRails,'#335347',silver)
   hardware(b)
   boards(group,b)
   litter(group,animate)

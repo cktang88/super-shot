@@ -1,3 +1,4 @@
+import { glazing } from './glazing.js'
 import * as T from 'three/webgpu'
 import { sideboard, satchel, looseForms, partitions, planter, paperTrail, print, supplyTray } from './workday.js'
 import { Masonry, brush, paint, paper, patina, randomGenerator, smear, stroke, wash } from './kit.js'
@@ -27,9 +28,20 @@ const walls = [
   [9.36,-4.02,3.42,.32,2.58,gallery], [13.81,-9.99,4.38,.32,2.58,gallery],
 ]
 
-// Three approaches to the upper office floor. The west stairs are close to the
-// entrance, the east stairs face a glass partition, and the third approach
-// comes up the back of the suspended crossing.
+// Glazed returns on the check-in wall, the west studio opening and the
+// meeting suite between the last wall and the north corner column.
+const windows = [
+  [4.66,4.4,.07,3.2,2.65,'glass'],
+  [-9.15,1.415,.07,2.41,2.93,'glass'],
+  [11.185,-10.1,3.93,.07,2.93,'glass'],
+  // Under the crossing, sidelights frame a clear central doorway.
+  [-2.27,-1,2.48,.07,2.72,'glass'], [2.095,-1,2.13,.07,2.72,'glass'],
+  [3.13,-1.555,.07,1.11,2.72,'glass'],
+  // Low glass balustrades on the actual edges of the planted galleries.
+  [-7.1,3.79,.07,4.1,1.06,'glass',gallery],
+  [7.1,-6.67,.07,3.2,1.06,'glass',gallery],
+]
+
 export const map = {
   bounds:[16,17],
   start:[0,13,0],
@@ -45,6 +57,8 @@ export const map = {
     [-9.8,-4.8,1.55,1.55,2.93,gallery], [14,-3.9,1.55,1.55,2.93,gallery],
     bench, ...writingDesks, ...walls,
   ],
+  // West stairs by reception, east stairs by the meeting suite and a third
+  // approach up the back of the suspended crossing.
   stairs:[
     [-9.45,10.5,3.7,7,gallery,'-z'], [9.25,4.5,3.5,7,gallery,'-z'],
     [-3.9,-8.5,3.2,7,gallery,'z'],
@@ -62,13 +76,9 @@ export const map = {
     [1.17,-4.39,'scatter',4.41,4.41,-1.497],
   ],
   props:[
-    [3.7,5.6,3.8,.07,2.6,'glass'], [5.56,3.9,.07,3.3,2.6,'glass'],
-    [-5.87,1.1,.07,4.1,2.6,'glass'], [-7.2,1.89,.64,.64,.92,'core'],
-    [-1.84,-.88,3.5,.07,2.74,'glass'], [1.84,-.88,3.5,.07,2.74,'glass'],
-    [10.05,-10.5,3.4,.07,2.7,'glass'], [4.4,-11.4,.64,.64,.92,'core'],
+    ...windows, [-7.2,1.89,.64,.64,.92,'core'], [4.4,-11.4,.64,.64,.92,'core'],
     [5.9,6.99,.7,.7,1.1,'vase'], [-6.18,-10.8,1.1,1.1,1.12,'crate'],
-    [-7.12,3.79,.07,4.1,2.3,'glass',gallery], [7.16,-6.67,.07,3.2,2.3,'glass',gallery],
-    [3.98,-2.99,.07,3.85,2.25,'glass',gallery], [-12,-3.8,.64,.64,.92,'core',gallery],
+    [-12,-3.8,.64,.64,.92,'core',gallery],
   ],
   spawns:[
     [-1.46,7.86], [-8.6,3.4,gallery], [4.05,3.34], [2.41,-2.42,gallery],
@@ -718,6 +728,12 @@ export function build(scene) {
   const b=new Masonry()
   floorStructure(b)
   partitions(b,walls,false)
+  glazing(b,windows,ink,'#bd9066')
+  b.box(-.095,2.91,-1.025,6.83,.38,.235,ink,.017)
+  b.box(-.095,2.76,-.903,6.82,.03,.02,'#cda475')
+  b.box(-9.15,3.015,1.415,.23,.17,2.41,slate)
+  b.box(11.185,3.015,-10.1,3.93,.17,.23,slate)
+  sign(group,0,2.922,-.897,0,1.92,.253,'EXECUTIVE   /   28',ink,light)
   sideboard(b,writingDesks[0],false,true)
   sideboard(b,writingDesks[1],false,false,'fern')
   satchel(b,-2.04,0,9.48,.48,true)

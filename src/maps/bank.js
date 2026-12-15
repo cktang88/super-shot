@@ -1,3 +1,4 @@
+import { glazing } from './glazing.js'
 import * as T from 'three/webgpu'
 import { sideboard, satchel, looseForms, partitions, planter, paperTrail, print, supplyTray } from './workday.js'
 import { Masonry, paint, paper, patina, randomGenerator, stroke, brush, wash, haze } from './kit.js'
@@ -40,6 +41,15 @@ const walls = [
   [12.55,-1.31,2.9,.36,2.46,3.6], [10.39,-8.07,2.78,.36,2.46,3.6],
   [4.01,-12.08,.38,2.45,2.85,3.6],
 ]
+// A pass-through slot under each teller window leaves the customer side
+// of the marble desk free for paperwork. The stair landings stay open.
+const tellers=desks.filter(desk=>!desk[5]).map(([x,z,w])=>
+  [x,z-.34,w*.91,.07,1.22,'glass',1.245])
+const balustrades=[-1,1].flatMap(s=>[
+  [9.1*s,-3.4,.07,4.7,1.06,'glass',3.6],
+  [6.12*s,-10.09,4.2,.07,1.06,'glass',3.6],
+])
+
 export const map = {
   bounds: [14, 15], start: [0, 13, 0],
   boxes: [...gallery, ...pillars, ...desks, counter, booth, ...depositDesks, ...walls],
@@ -57,10 +67,7 @@ export const map = {
     [-2,-11.4,'disc',3.6,3.6,-.85],
   ],
   props: [
-    [-2.54, 7.04, 2.7, .07, 2.36, 'glass'], [4.05, 7.04, 2.58, .07, 2.36, 'glass'],
-    [3.62, -2.68, .07, 3.18, 2.46, 'glass'], [-3.62, -2.68, .07, 3.18, 2.46, 'glass'],
-    [0, -10.26, 5.78, .07, 2.5, 'glass', 3.6], [9.33, -3.4, .07, 4.7, 2.21, 'glass', 3.6],
-    [-9.33, -3.4, .07, 4.7, 2.21, 'glass', 3.6],
+    ...tellers, ...balustrades,
     [7.54, 4.28, .64,.64,.92,'core'], [-7.12, -7, .64,.64,.92,'core'],
     [-8.9, -11.7, .64,.64,.92,'core', 3.6],
     [-3.67, 10.55, .65, .65, 1.1, 'vase'], [5.64, -7.53, 1.2, 1.2, 1.2, 'crate'],
@@ -386,6 +393,16 @@ export function build(scene) {
   const b=new Masonry()
   fixtures(b)
   partitions(b,walls,true)
+  glazing(b,tellers,'#35505d','#ceab76',.195)
+  glazing(b,balustrades,ink,'#ceab76')
+  for (const [i,[x,z,w]] of tellers.entries()) {
+    b.box(x,2.58,z,w,.249,.154,'#35505d',.015)
+    for (const s of sides) {
+      const u=x+s*w*.279
+      sign(parent,u,2.583,z+.079,0,.61,.2,'0'+(2*i+(s<0?1:2)),'#35505d',led)
+      b.box(u-.235,2.58,z+.081,.069,.068,.014,'#92ccad')
+    }
+  }
   sideboard(b,depositDesks[0],true,false,'trays')
   sideboard(b,depositDesks[1],true,false,'lamp')
   sideboard(b,depositDesks[2],true,false,'fern')
