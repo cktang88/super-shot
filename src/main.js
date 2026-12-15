@@ -299,6 +299,10 @@ function start() {
       view.start(game,settings)
       tape.apply(game,'viewport',view.camera.aspect)
       view.render(game,.47,0,input,settings)
+      // The first render can block while the browser builds its shader
+      // pipelines. Keep the loading screen up until the next paint so none
+      // of that time is charged to the opening entrance countdown.
+      await new Promise(requestAnimationFrame)
       $('#place').textContent = arenas[level]
       mode = 'play'
       updateHud(0)
