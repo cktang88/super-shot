@@ -22,15 +22,13 @@ const boltLight = Fn(() => {
       .oneMinus().mul(h.div(pixel).min(1))
   }
 
-  // A rotating cut-brass dial with twelve indices and three tapered sweeps.
-  const turn = angle.add(clock.mul(1.7)).div(tau)
-  const dial = radius.sub(beat.mul(.013))
-  const sweep = fract(turn.mul(3))
-  const arc = stroke(dial.sub(.385), sweep.mul(.016).add(.005)).mul(sweep)
-  const index = fract(turn.mul(12)).sub(.5).abs()
-  const tick = stroke(index.mul(.23).add(dial.sub(.462).abs().mul(.27)), .016)
-  const inner = stroke(dial.sub(.292), .008)
-    .mul(smoothstep(.12, .55, fract(angle.mul(2 / tau).sub(clock.mul(.87)))))
+  // Two sharp, broken glints cross a soft halo. Their spread is measured
+  // in sprite UVs, with the edge width kept at least one screen pixel.
+  const streak = p.y.add(p.x.mul(.192))
+  const streak2 = p.x.sub(p.y.mul(.3))
+  const rim = stroke(streak, .008).mul(p.x.abs().oneMinus())
+  const edge = stroke(streak2, .008).mul(smoothstep(.06,.34,radius).oneMinus())
+  const corona = rim.mul(.75).add(edge.mul(.45))
 
   // Seven alternating sparks follow a spiral away from the core.
   const sector = angle.sub(clock.mul(.85)).mul(7 / tau)
@@ -41,11 +39,11 @@ const boltLight = Fn(() => {
   const sparks = stroke(lateral.add(radial.abs().mul(.29)), .014).mul(sin(age.mul(Math.PI)))
 
   const haze = exp(radius.mul(-5.9)).mul(beat.mul(.11).add(1.6))
-  const corona = arc.mul(1.55).add(tick.mul(.54)).add(inner.mul(.62)).add(sparks.mul(1.6))
+
   const flare = p.x.abs().mul(1.25).add(p.y.abs().mul(14)).oneMinus().max(0).pow(2)
   const core = smoothstep(.069, pixel.add(.148), radius).oneMinus().mul(2.1)
   const tint = materialColor.rgb
-  const light = tint.mul(haze.add(corona)).add(mix(tint, vec3(1), .48).mul(flare.add(core)))
+  const light = tint.mul(haze.add(corona).add(sparks)).add(mix(tint, vec3(1), .48).mul(flare.add(core)))
   return light.mul(smoothstep(.64, 1, radius).oneMinus())
 })
 
@@ -59,7 +57,7 @@ function material(color) {
 }
 
 const hostileLight = material(0xff3b12)
-const friendlyLight = material(0x22ffd6)
+const friendlyLight = material(0xffbc62)
 
 export function boltSprite(hostile) {
   const sprite = new Sprite(hostile ? hostileLight : friendlyLight)

@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {
   attribute, normalFlat, cameraViewMatrix, positionView, smoothstep, step, mix,
-  uv, vec3, uniform,
+  uv, vec3,
 } from 'three/tsl'
 import { Effects } from './fx.js'
 
@@ -10,7 +10,7 @@ const tau = PI * 2
 const V = T.Vector3
 const up = new V(0,1,0)
 const range = (a,b) => a + random() * (b-a)
-const chalk = 0xf7f5ea, silver = 0xc1cde0, navy = 0x354767, brass = 0xe5ba7d
+const chalk = 0xf7f5ea, silver = 0xb5c2cb, navy = 0x272835, paper = 0xd8bf96
 const orange = 0xff610a, amber = 0xffb229, hot = 0xffec8d
 const col = new T.Color()
 const temp = new V()
@@ -19,7 +19,6 @@ const spin = new T.Quaternion()
 // Flat faces keep sharp changes in value even when a large pane breaks
 // into hundreds of small, independently turning pieces.
 function materials() {
-  const pulse = uniform(1)
   const paint = attribute('pigment','vec4')
   const n = normalFlat.transformNormalByInverseViewMatrix(cameraViewMatrix)
   const light = n.dot(vec3(-.52,.79,.31))
@@ -28,7 +27,7 @@ function materials() {
   const reflection = n.y.mul(.5).add(.5)
   const color = paint.rgb.mul(value).add(vec3(.065,.058,.17).mul(rim))
   const solid = new T.MeshBasicNodeMaterial({side:T.DoubleSide})
-  solid.colorNode = color.add(paint.rgb.mul(paint.a).mul(pulse))
+  solid.colorNode = color
 
   const translucent = {side:T.DoubleSide, transparent:true, depthWrite:false, forceSinglePass:true}
   const fragment = new T.MeshBasicNodeMaterial(translucent)
@@ -36,37 +35,29 @@ function materials() {
   fragment.colorNode = color.add(vec3(.95,1,1).mul(flash))
   fragment.opacityNode = paint.a.add(flash).mul(smoothstep(.1,.72,positionView.z.negate())).min(1)
 
-  // Frosted double lines with diamond filigree, brighter at grazing angles.
+  // Frosted office privacy stripe and interrupted decal under a steel edge.
   const pane = new T.MeshBasicNodeMaterial(translucent)
   const u = uv().x.sub(.5), v = uv().y.sub(.5)
   const x = u.abs(), y = v.abs()
   const edge = x.max(y)
   const line = (d,r) => smoothstep(r, d.fwidth().max(.0001).add(r), d.abs()).oneMinus()
-  const border = line(edge.sub(.493),.006).max(line(edge.sub(.469),.0012))
-  const corner = x.add(y).sub(.824)
-  const mitre = line(corner,.0018).max(line(corner.sub(.033),.0008)).mul(step(.335,edge))
-  const cut = x.add(v.add(.055).abs().mul(.72))
-  const motif = line(cut.sub(.042),.002).max(line(cut.sub(.021),.001))
-  const band = line(v.add(.055),.002).max(line(v.add(.068),.0009))
-    .mul(step(.059,x)).mul(step(x,.441))
-  const etching = border.max(mitre).max(motif).max(band)
+  const steel = line(v.add(.49),.01).max(line(v.sub(.494),.006))
+  const dash = step(.28,u.mul(27).fract()).mul(line(v.add(.121),.005))
+  const etching = line(v.add(.078),.025).max(line(v.add(.043),.002)).max(dash)
   const slant = u.sub(v.mul(.51)).add(positionView.normalize().x.mul(.13))
   const glint = line(slant.add(.29),.003).mul(.58)
     .max(line(slant.add(.311),.012).mul(.38))
     .max(line(slant.sub(.24),.026).mul(.29))
     .max(line(slant.sub(.29),.004).mul(.38))
-  const stroke = line(edge.sub(.492),.0047).max(line(edge.sub(.5),.0018))
+  const stroke = line(edge.sub(.497),.0034).max(steel)
   const ice = mix(vec3(.13,.35,.54), vec3(.56,.85,1), v.add(.5))
-  pane.colorNode = mix(mix(ice, vec3(1,1.16,1.24), etching.max(glint.mul(1.8)).min(1)), vec3(.09,.21,.36), stroke)
+  pane.colorNode = mix(mix(ice, vec3(1,1.16,1.24), etching.max(glint.mul(1.8)).min(1)), vec3(.038,.085,.116), stroke)
   pane.opacityNode = v.negate().add(.5).mul(.18).add(.105).add(rim.mul(.42))
-    .add(glint).add(etching.mul(.46)).add(stroke.mul(.25)).min(.96)
+    .add(glint).add(etching.mul(.46)).add(stroke.mul(.60)).min(.96)
 
   const shade = new T.MeshBasicNodeMaterial({...translucent, color:0x282039})
   shade.opacityNode = smoothstep(.13,.5,uv().sub(.5).length()).oneMinus().mul(.4)
-  const glow = new T.SpriteNodeMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending})
-  glow.colorNode = vec3(1,.17,.005).mul(pulse)
-  glow.opacityNode = smoothstep(.03,.5,uv().sub(.5).length()).oneMinus().pow(3)
-  return {solid, fragment, pane, shade, glow, pulse}
+  return {solid, fragment, pane, shade}
 }
 
 // A chunk is a contiguous range of triangles with its own pivot. Every
@@ -77,11 +68,11 @@ class Model {
   pieces = []
   first = 0
 
-  face(hex, points, intensity=0) {
+  face(hex, points, alpha=1) {
     col.set(hex)
     for (let i=2; i<points.length; ++i) {
       this.points.push(...points[0], ...points[i-1], ...points[i])
-      for (let j=0; j<3; ++j) this.colors.push(col.r, col.g, col.b, intensity)
+      for (let j=0; j<3; ++j) this.colors.push(col.r, col.g, col.b, alpha)
     }
   }
   split() {
@@ -119,95 +110,138 @@ class Model {
   }
 }
 
+// A double-wall shipping carton with strapping, tape and parcel labels.
 function crate(w,h,d) {
   const body = new Model()
-  const timber = [0xb09e93,0xb6a297,0xa9978d,0xbfaea0,0xcbb9a5]
+  const kraft = 0xc49a72, tape = 0xe0bc8b
   for (let side=0; side<4; ++side) {
-    const yaw = PI*side/2
-    const X = (side%2 ? d : w)*.5, Z = (side%2 ? w : d)*.5
-    for (let i=0; i<5; ++i) {
-      const y = (i+.5)*h/5
-      body.beam([-X+.042,y],[X-.042,y],Z-.090,h/5-.01,.066,yaw,timber[i])
-      // Dark and light slivers across the grain of each board.
-      for (let j=0; j<3; ++j) {
-        const x = (j-1)*.55*X
-        const v = y + sin(i*5+j*2)*.075
-        body.beam([x-.09,v],[x+.17,v+.009],Z-.056,.006,.002,yaw,j%2?0xded2bc:0x937f71)
+    const yaw=PI*side/2
+    const X=(side%2 ? d : w)*.5, Z=(side%2 ? w : d)*.5
+    const patch=(x,y,width,height,z,color)=>{
+      body.beam([x-width/2,y],[x+width/2,y],Z+z,height,.004,yaw,color)
+    }
+    for (let j=0; j<3; ++j) {
+      const y=h*(j+.5)/3
+      body.beam([.01-X,y],[X-.01,y],Z-.015,h/3,.028,yaw,j===0 ? 0xb9906b : kraft)
+      for (const sign of [-1,1]) patch((X-.02)*sign,y,.022,h/3,.001,0xb28965)
+      if (j===1) {
+        patch(-.05,y,.335,.258,.002,chalk)
+        patch(-.05,y+.085,.292,.036,.006,navy)
+        for (let k=0; k<3; ++k) patch(-.125,y+.045-.024*k,.124-k*.013,.011,.006,navy)
+        for (let k=0; k<23; ++k) patch(-.183+k*.0118,y-.066,k%3 ? .005 : .009,.075,.006,navy)
+        patch(.062,y+.025,.056,.051,.006,0xdf4624)
+      }
+      if (j===2) {
+        patch(0,h-.066,.162,.132,.002,tape)
+        for (const x of [-.179,-.089]) {
+          const y=h-.18
+          patch(x,y,.024,.118,.003,navy)
+          for (const s of [-1,1]) body.beam([x,y+.06],[x+s*.038,y+.017],Z+.004,.019,.004,yaw,navy)
+        }
+        patch(-.134,h-.26,.17,.022,.003,navy)
       }
       body.split()
     }
-    for (const s of [-1,1]) {
-      const y = h/2+s*(h/2-.055)
-      body.beam([-X,y],[X,y],Z-.04,.11,.08,yaw,0x827c80)
-      body.beam([-X+.02,y+.04],[X-.02,y+.04],Z+.002,.008,.004,yaw,silver)
-      for (const t of [-1,1]) {
-        const x = t*(X-.058)
-        body.beam([x-.054,y],[x+.054,y],Z+.003,.111,.014,yaw,navy)
-        body.beam([x-.013,y],[x+.013,y],Z+.013,.026,.011,yaw,brass)
-      }
-      body.split()
-      const x=s*(X-.058)
-      body.beam([x,.11],[x,h-.11],Z-.032,.102,.064,yaw,0xbfae9e)
+    for (const x of [-X*.64,X*.64]) {
+      body.beam([x,0],[x,h],Z+.004,.038,.014,yaw,navy)
+      patch(x-.011,h/2,.003,h,.012,silver)
+      patch(x,.24,.047,.068,.014,0x69717c)
       body.split()
     }
-    body.beam([-.74*X,.14],[.74*X,h-.14],Z-.034,.113,.056,yaw,0xd4c7b4)
-    body.beam([-.74*X,.115],[.74*X,h-.165],Z-.005,.007,.003,yaw,0x927c70)
+  }
+  for (const s of [-1,1]) {
+    body.beam([-w*.5,h-.017],[w*.5,h-.017],d*s*.25,.034,d*.5-.003,0,kraft)
+    body.beam([-w*.5,h+.006],[w*.5,h+.006],d*s*.32,.01,.038,0,navy)
+    body.beam([-d*.5,h+.014],[d*.5,h+.014],w*s*.32,.01,.038,PI/2,navy)
     body.split()
   }
-  for (let i=-2; i<=2; ++i) {
-    body.beam([-w*.5,h-.044],[w*.5,h-.044],d*i/5,.08,d/5-.008,0,timber[i+2])
+  body.beam([-w*.5,h+.002],[w*.5,h+.002],0,.006,.162,0,tape)
+  return body
+}
+
+// Revolve the sheet metal or glazed ceramic profile into bands that can
+// separate at the seams. Each scrap carries a piece of the original paint.
+function shell(body,w,h,d,rows,count=28) {
+  for (let i=0; i<count; ++i) {
+    const at=(k,j)=>{
+      const [y,r]=rows[j]
+      const a=tau*k/count
+      return [r*w*sin(a),h*y,r*d*cos(a)]
+    }
+    for (let j=1; j<rows.length; ++j) {
+      const [,,paint]=rows[j]
+      body.face(paint,[at(i,j-1),at(i+1,j-1),at(i+1,j),at(i,j)])
+      if ((i+j)%6===0) body.split()
+    }
+    body.split()
+  }
+}
+
+function drum(w,h,d) {
+  const body=new Model()
+  const enamel=0xf34622, dark=0x9c231a, edge=0xff6034
+  shell(body,w,h,d,[
+    [0,.48],[.015,.50,navy],[.034,.50,silver],[.046,.474,dark],
+    [.119,.474,enamel],[.168,.474,chalk],[.292,.474,enamel],
+    [.313,.50,dark],[.329,.50,edge],[.345,.474,enamel],
+    [.49,.474,enamel],[.655,.474,enamel],[.671,.50,dark],
+    [.687,.50,edge],[.708,.474,enamel],[.831,.474,enamel],
+    [.881,.474,chalk],[.958,.474,enamel],[.968,.50,dark],
+    [.989,.50,navy],[1,.49,silver],[1,.455,chalk],[.977,.455,dark],[.977,0,enamel],
+  ],32)
+  // Printed warning triangles follow the drum's curvature.
+  for (let side=0; side<4; ++side) {
+    const mark=(x,y,r)=>[(.475+r)*w*sin(x+side*PI/2),h*y,(.475+r)*d*cos(x+side*PI/2)]
+    for (const [width,top,bottom,r,color] of [[.376,.627,.387,.006,navy],[.304,.597,.408,.011,0xffcf44]]) {
+      for (let i=-6; i<6; ++i) {
+        const x=width*i/6, q=width*(i+1)/6
+        const height=t=>top-(top-bottom)*Math.abs(t)/width
+        body.face(color,[mark(x,bottom,r),mark(q,bottom,r),mark(q,height(q),r),mark(x,height(x),r)])
+      }
+    }
+    for (const [y,Y,a] of [[.461,.535,.052],[.427,.448,.031]]) {
+      body.face(navy,[mark(-.027,y,.018),mark(.027,y,.018),mark(a,Y,.018),mark(-a,Y,.018)])
+    }
+    body.split()
+  }
+  for (const x of [-.206,.206]) {
+    body.beam([x-.057,h*.987],[x+.057,h*.987],0,.02,.114,0,navy)
+    body.beam([x-.039,h*.996],[x+.039,h*.996],0,.016,.078,0,silver)
     body.split()
   }
   return body
 }
 
-function vessel(w,h,d,core) {
-  const body = new Model()
-  const count = core ? 16 : 24
-  const ceramic = 0xe3e9ec, blue = 0x53789b
-  // Height, radius, glaze and emission of the band below each profile point.
-  const rows = core ? [
-    [0,.43],[.04,.49,navy],[.11,.49,navy],[.145,.47,brass],[.17,.42,navy],
-    [.19,.32,orange,1.3],[.31,.34,amber,1.2],[.36,.34,orange,1.8],
-    [.50,.34,amber,1.8],[.61,.34,hot,1.1],[.68,.34,orange,1.4],
-    [.82,.32,amber,1.4],[.84,.43,navy],[.87,.48,brass],[.94,.48,navy],
-    [.98,.44,silver],[.98,.29,navy],[1,.25,orange,1.4],[1,0,hot,1.5],
-  ] : [
-    [0,.27],[.030,.29,navy],[.054,.28,brass],[.095,.23,blue],[.18,.30,ceramic],
-    [.28,.43,ceramic],[.31,.451,blue],[.325,.455,brass],[.43,.49,ceramic],
-    [.55,.50,ceramic],[.61,.48,ceramic],[.635,.464,blue],[.65,.45,brass],
-    [.68,.42,blue],[.725,.368,ceramic],[.80,.205,ceramic],[.898,.165,ceramic],
-    [.925,.172,navy],[.955,.235,blue],[1,.24,brass],[1,.192,chalk],[.86,.14,navy],[.85,0,0x22344a],
-  ]
-  const profile = (i,j) => {
-    const angle = tau*i/count
-    let [y,r] = rows[j]
-    if (!core && j>=8 && j<=9) y += (i%2 ? .038 : -.038)
-    return [r*w*sin(angle),h*y,r*d*cos(angle)]
-  }
-  for (let i=0; i<count; ++i) {
-    for (let j=1; j<rows.length; ++j) {
-      const [,,c,light] = rows[j]
-      const a=profile(i,j-1), b=profile(i+1,j-1), p=profile(i+1,j), q=profile(i,j)
-      body.face(!core && j===9 ? blue : c,[a,b,p,q],light)
-      if (!core && j===9) {
-        const gloss = (x,y) => x.map((v,k) => (v+y[k])*.5*(k===1 ? 1 : 1.02))
-        body.face(i%2 ? silver : brass,[gloss(a,b),gloss(b,p),gloss(p,q),gloss(a,q)])
+function planter(w,h,d) {
+  const body=new Model()
+  shell(body,w,h,d,[
+    [0,.366],[.024,.38,navy],[.037,.433,0x82828a],[.061,.449,silver],
+    [.173,.457,0xc4cbd0],[.319,.476,0xd3d8d8],[.48,.498,0xe7eae9],
+    [.495,.50,chalk],[.51,.50,0xdfdeda],[.51,.453,chalk],
+    [.463,.453,0x76808a],[.463,0,0x3b3031],
+  ])
+  // Fold each leaf along the midrib. The blade sweeps out, then tips over.
+  for (let i=0; i<25; ++i) {
+    const f=i/24
+    const a=2.4*i
+    const height=.52-.23*f+.034*sin(11*i)
+    const radius=.11+.54*f
+    const width=.085+.063*f
+    const left=i%3 ? 0x416451 : 0x688a5e
+    const right=i%3 ? 0x24463f : 0x395a42
+    const leaf=(t,s)=>{
+      const off=width*s*sin(PI*t)
+      const x=radius*(.4+.6*t*t)+.05*sin(a+t)-Math.abs(off)*.27
+      const y=.451+height*(t+.58*f*sin(PI*t))
+      return [w*(x*sin(a)-off*cos(a)),h*y,d*(x*cos(a)+off*sin(a))]
+    }
+    for (let j=0; j<6; ++j) {
+      const u=j/6,v=(j+1)/6
+      for (const [l,r,c] of [[-1,-.054,left],[-.054,.024,0x95a866],[.024,1,right]]) {
+        body.face(c,[leaf(u,l),leaf(v,l),leaf(v,r),leaf(u,r)])
       }
-      if (j%5===i%3) body.split()
     }
     body.split()
-    if (core && i%2===0) {
-      const yaw = tau*i/count
-      body.beam([0,.12*h],[0,.89*h],.395*w,.061,.068,yaw,navy)
-      body.beam([0,.19*h],[0,.81*h],.438*w,.014,.013,yaw,brass)
-      for (const s of [-1,1]) {
-        const y = (.5+s*.25)*h
-        body.beam([0,y],[0,y+s*.12*h],.39*w,.126,.12,yaw,navy)
-        body.beam([-.042,y],[.042,y],.46*w,.027,.01,yaw,amber)
-      }
-      body.split()
-    }
   }
   return body
 }
@@ -339,7 +373,6 @@ export class Breakables {
   reset(props=[]) {
     for (const part of this.props) this.remove(part)
     if (this.owned) this.fx.clear()
-    this.time=0
     const mat=this.materials
     this.props=props.map(([x,z,width,depth,h,kind,y=0])=>{
       const glass=kind==='glass', core=kind==='core'
@@ -347,7 +380,7 @@ export class Breakables {
       const root=new T.Group()
       root.position.set(x,y,z)
       if (glass && depth>width) root.rotation.y=PI/2
-      const model=glass ? null : kind==='crate' ? crate(w,h,depth) : vessel(w,h,depth,core)
+      const model=glass ? null : kind==='crate' ? crate(w,h,depth) : core ? drum(w,h,depth) : planter(w,h,depth)
       const mesh=new T.Mesh(glass ? this.quad : model.geometry(), glass ? mat.pane : mat.solid)
       if (glass) {
         mesh.position.y=h*.5
@@ -358,15 +391,8 @@ export class Breakables {
       shade.position.y=.012
       shade.scale.set(w*1.68,glass ? .35 : depth*1.5,1)
       root.add(mesh,shade)
-      let glow
-      if (core) {
-        glow=new T.Sprite(mat.glow)
-        glow.scale.set(1.85,1.96,1)
-        glow.position.y=h*.52
-        root.add(glow)
-      }
       this.scene.add(root)
-      return {root,mesh,model,shade,glow,w,h,kind}
+      return {root,mesh,model,shade,w,h,kind}
     })
   }
   remove(part) {
@@ -382,7 +408,6 @@ export class Breakables {
     part.broken=true
     part.time=0
     part.shade.visible=false
-    if (part.glow) part.glow.visible=false
     const local=pos.clone().sub(root.position).applyAxisAngle(up,-root.rotation.y)
     if (kind==='glass') {
       part.model=crack(w,h,local)
@@ -397,19 +422,18 @@ export class Breakables {
       local.set(0,h*.5,0)
       const center=root.position.clone().add(local)
       fx.flash(center,orange,3.7)
-      fx.flare(center,orange,3.3,.48)
+      fx.flare(center,orange,3.8,.42)
+      fx.dust(center,up,2.7,15,true)
       fx.ring(center,up,orange,.53,3.3,.34,4.8)
       fx.ring(center,dir,hot,.34,2.2,.18,-5)
       fx.impact(center,up,amber,2.6)
     } else {
-      const color=kind==='crate' ? brass : 0xe4fcff
+      const color=kind==='crate' ? paper : 0xe4fcff
       fx.impact(pos,dir.clone().negate(),color,kind==='glass' ? 1.15 : .69)
     }
     launch(part.model,local,dir.clone().applyAxisAngle(up,-root.rotation.y),kind)
   }
   update(dt) {
-    this.time+=dt
-    this.materials.pulse.value=1+.19*sin(this.time*6.4)
     if (this.owned) this.fx.update(dt)
     for (const p of this.props) {
       if (p.broken && p.root.parent && !move(p,dt)) this.remove(p)

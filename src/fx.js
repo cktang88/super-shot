@@ -11,7 +11,7 @@ const tau = PI * 2
 const up = new V(0, 1, 0)
 const front = new V(0, 0, 1)
 const spin = new THREE.Quaternion()
-const white = 0xfff3ba, brass = 0xffac28, fire = 0xff4c14, teal = 0x4effef, ink = 0x361325
+const white = 0xfff7dc, sparkColor = 0xff9c45, fire = 0xff4219, silver = 0xbbd2dc, ink = 0x161721
 const range = (a, b) => a + random() * (b - a)
 const pick = a => a[Math.floor(random() * a.length)]
 const randomUnit = () => new V().randomDirection()
@@ -43,7 +43,7 @@ function splinter() {
   return g
 }
 
-// Shards and rings use a quaternion for axis. Strokes get a direction
+// Shards use a quaternion for axis. Strokes get a direction
 // and tail offset. Halos store just an in-plane rotation.
 const center = attribute('fxCenter', 'vec4')
 const axis = attribute('fxAxis', 'vec4')
@@ -73,10 +73,10 @@ const glass = Fn(() => {
   const cel = step(.10, lighting).mul(.60).add(.32).add(step(.68, lighting).mul(.46))
   const base = tint.rgb.mul(facet).mul(cel).toVar()
   base.addAssign(vec3(.037,.012,.064).mul(lighting.mul(.81).oneMinus()))
-  base.assign(mix(base, vec3(1, .38, .055), edge.mul(smoothstep(.12,.62,lighting))))
+  base.assign(mix(base, vec3(1, .25, .16), edge.mul(smoothstep(.12,.62,lighting))))
   base.addAssign(vec3(1.5, 1.2, .80).mul(glint).mul(edge.add(.52)))
   base.addAssign(vec3(.28, .45, .58).mul(step(.63, r.y)).mul(dot(v, out).oneMinus().max(0)))
-  base.addAssign(vec3(.94,.26,.05).mul(center.w).mul(edge.add(.2)))
+  base.addAssign(vec3(.95,.30,.21).mul(center.w).mul(edge.add(.2)))
   return place(inView(world), vec4(base, 1))
 })
 
@@ -100,28 +100,18 @@ function needle() {
   return g
 }
 
-const dial = Fn(() => {
-  const a = uv().x.mul(tau)
-  const r = extent.x.add(extent.y.mul(uv().y.sub(.5)))
-  const p = center.xyz.add(rotatePoint(vec3(a.cos(), a.sin(), 0).mul(r)))
-  return place(inView(p))
-})
-
-// Segmented, tapered arcs with minute ticks that rotate with the ring.
-const dialPaint = Fn(() => {
-  const a = uv().x
-  const arc = a.mul(3).fract()
-  const width = uv().y.sub(.5).abs()
-  const aa = width.fwidth().max(.005)
-  const brush = arc.pow(3).mul(.19).add(.032)
-  const stroke = smoothstep(brush, brush.add(aa), width).oneMinus()
-  const tick = smoothstep(.035, a.fwidth().mul(48).add(.035), a.mul(48).fract().sub(.5).abs()).oneMinus()
-  const tickLength = mix(.18, .42, step(.74, a.mul(12).fract()))
-  const marks = tick.mul(smoothstep(tickLength, tickLength.add(aa), width).oneMinus())
-  const echo = smoothstep(.014, aa.add(.014), uv().y.sub(.84).abs()).oneMinus()
-  const edge = stroke.max(marks).max(echo.mul(step(.55, arc)))
-  const alpha = paint.a.mul(edge).mul(smoothstep(0, .14, arc))
-  return vec4(paint.rgb.mul(step(.86, arc).mul(.65).add(1)), alpha)
+// Layered, hard-edged smoke shapes with a faint halftone shadow.
+// Each billow spins and stretches in the plane facing the camera.
+const smokePaint = Fn(() => {
+  const p = uv().mul(2).sub(1)
+  const cell = (x,y,radius) => p.sub(vec2(x,y)).length().div(radius)
+  const edge = cell(.02,.14,.69).min(cell(-.37,-.12,.50))
+    .min(cell(.38,-.22,.53)).min(cell(-.08,-.46,.4)).min(cell(.59,.14,.36)).toVar()
+  const tone = uv().mul(21).fract().sub(.5).length()
+  const grain = smoothstep(.2,.37,tone).mul(.12)
+  const alpha = smoothstep(.78,1,edge).oneMinus().sub(grain).max(0).mul(paint.a)
+  const light = step(.1,p.y.sub(p.x.mul(.37))).mul(.24)
+  return vec4(paint.rgb.mul(light.add(.76)),alpha)
 })
 
 const halo = Fn(() => {
@@ -250,12 +240,12 @@ function streak(p, t, axis, extent, i) {
   p.fade = min(1, (1 - t) * 3)
 }
 
-function expand(p, t, axis, extent, i, dt) {
-  spin.setFromAxisAngle(front, p.twist * dt)
-  p.q.multiply(spin)
-  extent.setXYZ(i, p.length * (1 - .72 * (1 - t) ** 3), p.width * (1 - .73 * t), 0)
-  axis.setXYZW(i, p.q.x, p.q.y, p.q.z, p.q.w)
-  p.fade = (1 - t ** 2) * .90
+function billow(p, t, axis, extent, i) {
+  const a = p.twist + p.offset * t
+  const s = .36 + 1.1 * (1 - (1-t)**3)
+  axis.setXYZW(i, cos(a), sin(a), 0, 0)
+  extent.setXYZ(i, p.length * s, p.width * s, 0)
+  p.fade = .45 * min(1, t*9) * (1-t)**1.4
 }
 
 function glow(p, t, axis, extent, i) {
@@ -273,14 +263,14 @@ export class Effects {
     this.glass.mesh.material.transparent = false
     this.glass.mesh.material.depthWrite = true
     this.rays = new Batch(scene, 800, needle(), stroke, null, false, 1)
-    this.dials = new Batch(scene, 40, new THREE.PlaneGeometry(1, 1, 96, 1), dial, dialPaint, false, 2)
+    this.smoke = new Batch(scene, 180, new THREE.PlaneGeometry(2, 2), halo, smokePaint)
     this.lights = new Batch(scene, 128, new THREE.PlaneGeometry(2, 2), halo, haloPaint, true, 3)
-    this.batches = [this.glass, this.rays, this.dials, this.lights]
+    this.batches = [this.glass, this.rays, this.smoke, this.lights]
   }
   update(dt, camera) {
     this.glass.step(dt, tumble)
     this.rays.step(dt, streak)
-    this.dials.step(dt, expand)
+    this.smoke.step(dt, billow)
     this.lights.step(dt, glow)
   }
   clear() {
@@ -296,11 +286,36 @@ export class Effects {
       mesh.material.dispose()
     }
   }
+  dust(pos, dir, size, count, dark = false) {
+    for (let i=0; i<count; ++i) {
+      const shade = dark ? pick([0x31313b, 0x524a4e, 0x807977]) : pick([0x93939c, 0xbfbeb9, 0x686874])
+      const p = this.smoke.add(pos, shade, range(.4,1.14), range(.11,.29)*size, range(.19,.35)*size)
+      p.vel.randomDirection().multiplyScalar(range(.6,2.4)*size).addScaledVector(dir,1.3*size)
+      p.vel.y += size*.62
+      p.drag=4
+      p.gravity=-.67
+      p.twist=range(-1,1)
+      p.offset=range(-.9,.9)
+    }
+  }
+  // A pressure front kicks loose dust and hot flecks out across the surface.
   ring(pos, normal, color, life, radius, width, speed) {
-    const p = this.dials.add(pos, color, life, width, radius)
-    p.q.setFromUnitVectors(front, normal)
-    p.twist = speed
-    return p
+    const rotation = new THREE.Quaternion().setFromUnitVectors(up,normal)
+    let last
+    for (let i=0; i<17; ++i) {
+      const a = tau * (i + random()) / 17
+      const aim = new V(cos(a),range(.02,.3),sin(a)).applyQuaternion(rotation)
+      const p = this.smoke.add(pos, pick([0x685e59,0x433d40,0xaaaaab]), life*range(.7,1.44), width, width*1.84)
+      p.vel.copy(aim).multiplyScalar(range(.9,2)*radius/life)
+      p.drag=2.5
+      p.twist=range(-.33,.33)
+      p.offset=speed*.09
+      const streak=this.rays.add(pos,color,life*range(.33,.87),width*.08,width*range(.68,2))
+      streak.dir.copy(aim).normalize()
+      streak.vel.copy(p.vel).multiplyScalar(1.22)
+      last=p
+    }
+    return last
   }
   chunk(pos, color, size, velocity, life) {
     const p = this.glass.add(pos, color, life, size * range(.29,.84), size)
@@ -311,15 +326,16 @@ export class Effects {
     p.gravity = range(10, 15)
     p.drag = range(1.1, 2.0)
   }
-  // Light at the fracture, a horizontal lens streak and a perpendicular glint.
+  // Tight anamorphic flares, kept horizontal in the camera plane.
   flare(pos, color, size, time) {
-    const a = range(-.22, .22)
+    const a = range(-.043, .043)
     this.lights.add(pos, color, time, size, size).tint.multiplyScalar(2.1)
-    this.lights.add(pos, white, time * .8, size * .09, size * 1.84).twist = a
-    this.lights.add(pos, color, time * .66, size * .06, size * .86).twist = a + PI * .5
+    this.lights.add(pos, white, time * .8, size * .056, size * 1.96).twist = a
+    this.lights.add(pos, color, time * .66, size * .25, size * .71).twist = a
   }
   flash(pos, color, size = 1) {
-    this.flare(pos, color, .57 * size, .16)
+    this.flare(pos, color, .59 * size, .12)
+    this.dust(pos,up,.48*size,3)
     for (let i = 0; i < 9; i++) {
       const p = this.rays.add(pos, i % 2 ? color : white, range(.07,.15), .032 * size, range(.18, .49) * size)
       p.dir.randomDirection()
@@ -330,11 +346,9 @@ export class Effects {
   shatter(pos, dir, heavy = false) {
     const scale = heavy ? 1.2 : 1
     const hot = pos.clone().addScaledVector(up, .21).addScaledVector(dir, -.36)
-    this.flare(hot, fire, 1.66 * scale, .35)
-    this.ring(hot, dir, white, .24, 1.25 * scale, .135, 3.6)
-    const oblique = new V(.31, .93, .16).normalize()
-    this.ring(hot, oblique, brass, .41, 1.68 * scale, .18, -4.8)
-    const palette = [0x9a112c, 0xed2921, 0xe33719, 0xdb1813, 0x570d25, ink, 0xff9b24, 0xbd6f26]
+    this.flare(hot, fire, 1.35 * scale, .23)
+    this.dust(pos,dir,1.54*scale,12,true)
+    const palette = [0x960e22, 0xff2621, 0xe33719, 0xdb1813, 0x570d25, ink, 0xa5211b, 0x262332]
     // Big fragments come from the torso. Smaller pieces break from farther
     // down the body and carry much less momentum into the first bounce.
     for (let i = 0; i < 74 * scale; i++) {
@@ -347,12 +361,12 @@ export class Effects {
       this.chunk(body, pick(palette), (.058 + .30 * (1 - k) ** 3) * scale, v, range(.78, 2))
     }
     for (let i = 0; i < 88; ++i) {
-      const slash = i < 22
-      const color = slash && i % 3 === 0 ? ink : pick([white, white, brass, fire])
-      const length = slash ? range(.54, 1.42) : range(.045, .32)
+      const slash = i < 26
+      const color = slash ? pick([ink, ink, 0xe71510, white]) : pick([white,sparkColor,fire])
+      const length = slash ? range(.78, 1.86) : range(.083, .41)
       const spark = this.rays.add(hot, color, slash ? range(.11, .25) : range(.28, .85),
-        (slash ? range(.027,.079) : range(.009,.033)) * scale, length * scale)
-      spark.dir.randomDirection()
+        (slash ? range(.012,.062) : range(.008,.026)) * scale, length * scale)
+      spark.dir.randomDirection().addScaledVector(dir, slash ? .25 : .8).normalize()
       spark.pos.addScaledVector(spark.dir, range(0, .36))
       spark.vel.copy(spark.dir).multiplyScalar(range(5, 14) * scale)
       spark.drag = slash ? 5 : 3.6
@@ -363,10 +377,10 @@ export class Effects {
   impact(pos, dir, color, size = 1) {
     const tip = pos.clone().addScaledVector(dir, .028)
     this.flare(tip, color, .43 * size, .18)
-    this.ring(tip, dir, color, .20, .38 * size, .074 * size, -4)
+    this.dust(tip,dir,size*.76,5)
     for (let i = 0; i < 16; i++) {
       const v = randomUnit().addScaledVector(dir, 1.04).normalize()
-      const p = this.rays.add(tip, i % 3 ? color : white, range(.10,.36), range(.011,.028) * size, range(.10,.36) * size)
+      const p = this.rays.add(tip, i % 3 ? color : white, range(.14,.38), range(.006,.021) * size, range(.17,.49) * size)
       p.vel.copy(v).multiplyScalar(range(2, 8) * size)
       p.gravity = 5
       p.drag = 3.5
@@ -374,17 +388,16 @@ export class Effects {
     }
   }
   spawn(pos) {
-    const base = pos.clone().addScaledVector(up, .046)
-    this.ring(base, up, fire, .48, 1.12, .24, 3.3)
-    this.ring(base, up, white, .52, .81, .13, -4).vel.y = 2.7
-    this.flare(base, fire, .89, .43)
-    for (let i = 0; i < 29; i++) {
-      const angle = i * tau / 29
-      const p = this.rays.add(base, i % 3 ? brass : white, range(.22,.71), .016, range(.12,.72))
-      p.pos.x += cos(angle) * range(.34,.65)
-      p.pos.z += sin(angle) * range(.34,.65)
-      p.vel.y = range(1, 4)
-      p.offset = -1
+    const base = pos.clone().addScaledVector(up,.04)
+    this.dust(base,up,1.2,7)
+    for (let i=0; i<12; ++i) {
+      const p=this.rays.add(base,i%3 ? ink : silver,range(.12,.34),.012,range(.14,.46))
+      p.dir.randomDirection()
+      p.dir.y = range(.04,.26)
+      p.dir.normalize()
+      p.vel.copy(p.dir).multiplyScalar(range(1,4))
+      p.drag=3
+      p.offset=-.52
     }
   }
   dash(pos, dir) {
@@ -392,7 +405,7 @@ export class Effects {
     for (let i = 0; i < 30; i++) {
       const a = i * tau / 30
       const offset = new V(cos(a), sin(a), 0).applyQuaternion(rotation)
-      const p = this.rays.add(pos, i % 4 ? teal : white, range(.13,.34), range(.005,.023), range(.8,2.5))
+      const p = this.rays.add(pos, i % 4 ? silver : ink, range(.13,.34), range(.003,.014), range(1.2,3.3))
       p.dir.copy(dir)
       p.pos.addScaledVector(dir, range(.42,2.5)).addScaledVector(offset, range(.47,1.1))
       p.vel.copy(dir).multiplyScalar(range(1, 6))

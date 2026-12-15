@@ -241,7 +241,6 @@ function event(name,data) {
   const pan = pos ? clamp(((pos.x-game.pos.x)*Math.cos(game.yaw)-(pos.z-game.pos.z)*Math.sin(game.yaw))/8,-1,1) : 0
   audio.play(name==='cancel'?'parry':name==='enemySwing'?'swing':name,data?.kind,pan)
   switch(name) {
-    case 'break': audio.play(data.kind==='core'?'kill':'hit',null,pan); break
     case 'hurt': damage = 1; break
     case 'hit': hit = .18; toast('Armor cracked'); break
     case 'kill': hit=.25; if(data.style) toast(data.style); break

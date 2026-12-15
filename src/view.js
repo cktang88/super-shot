@@ -10,7 +10,7 @@ import { boltSprite, tickBolts } from './bolt.js'
 import { gear } from './game.js'
 import { vec, up, clamp } from './space.js'
 
-const mint = 0x3bffe5, fire = 0xff4c1c
+const mint = 0xffcd91, fire = 0xff4c1c
 const ink = new T.MeshBasicNodeMaterial({ color:0x0b0920, transparent:true, depthWrite:false })
 ink.opacityNode = smoothstep(.07,.5,length(uv().sub(.5))).oneMinus().mul(.74)
 const plane = new T.PlaneGeometry()
@@ -31,13 +31,13 @@ const streak = (color,alpha=1) => {
   material.opacityNode = smoothstep(.14,.94,positionView.z.negate()).mul(alpha)
   return material
 }
-const traceMat = [streak(0x08ead5,.92),streak(0xff1804)]
-const fadeMat = [streak(0x22eccd,.28),streak(0xff2605,.24)]
+const traceMat = [streak(0xffab31,.92),streak(0xff1804)]
+const fadeMat = [streak(0xffe488,.28),streak(0xff2605,.24)]
 const coreMat = streak(0xfff6c1)
 const ray = new T.CylinderGeometry(1,.016,1,7,1,true)
 const orb = new T.OctahedronGeometry(1,1)
-const ring = new T.RingGeometry(.322,.35,44)
-const ringMat = basic(0x06f9ca,.87)
+const ring = new T.RingGeometry(.326,.344,44,1,.65,4.8)
+const ringMat = basic(0x127c83,.65)
 const marker = new T.SpriteNodeMaterial({ transparent:true, depthWrite:false, fog:false })
 // A mint enamel kite with a dark surround stays legible against silver architecture.
 const kite = uv().sub(.5).abs()
@@ -45,7 +45,7 @@ const radius = kite.x.add(kite.y)
 marker.opacityNode = smoothstep(.46,.495,radius).oneMinus()
 marker.colorNode = radius.lessThan(.31).and(radius.greaterThan(.13))
   .select(new T.Color(0x47ffe0),new T.Color(0x051e2a))
-const jacketMat = [streak(0x003b44),streak(0x720319)]
+const jacketMat = [streak(0x4a2019),streak(0x720319)]
 const vertical = vec(0,1,0)
 const maxDpr = { low:1, medium:1.38, high:2 }
 
@@ -67,7 +67,7 @@ function makeDrop(d) {
     const wave = Math.sin(2.7*time+d.id)
     group.visible = dist > .43 && (!d.swapped || d.age > .11)
     if (d.ground) {
-      pivot.position.y = .22 + .05 * wave
+      pivot.position.y = .15 + .028 * wave
       const blade = d.kind === 'saber' || d.kind === 'maul'
       pivot.rotation.set(blade ? .56 : .13, -1.13 + Math.sin(time * .67 + d.id * .51) * .37, blade ? .16 : .24,'YXZ')
       pivot.scale.setScalar(blade ? 1.16 : 1.34)
@@ -82,7 +82,7 @@ function makeDrop(d) {
     shade.position.y = arc.position.y = d.ground ? -.222 : -d.pos.y + .017
     arc.position.y += .012
     shade.scale.set(.94,.77,1)
-    arc.visible = d.ground
+    arc.visible = d.ground && chosen
     arc.scale.setScalar(chosen ? 1.19 : .89)
   } }
 }
@@ -130,7 +130,8 @@ function actor(e) {
   const item = makeRelic(e.kind)
   sentinel.socket.add(item)
   const shade = shadow(), light = boltSprite(true)
-  group.add(shade,light)
+  group.add(shade)
+  sentinel.socket.add(light)
   return {root:group, dispose(){ group.children[0].material.dispose() }, update(time, target, g) {
     group.position.copy(e.pos)
     const heading = g.pos.clone().sub(e.pos)
@@ -139,9 +140,9 @@ function actor(e) {
     item.visible = armed
     sentinel.animate({ ...e, time, armed, melee: !!gear[e.kind].range })
     const focus = Math.max(e.charge, e.attack * .87) * (1 - e.stun)
-    light.visible = focus > .09 && !e.dead
-    light.position.set(0,1.49,.42)
-    light.scale.setScalar(focus * 1.46)
+    light.visible = focus > .16 && !e.dead && !gear[e.kind].range
+    light.position.set(0,.08,-.23)
+    light.scale.setScalar(focus * 1.12)
     shade.scale.set(1.66 * (1-e.death),1.08 * (1-e.death),1)
   }}
 }

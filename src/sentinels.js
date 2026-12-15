@@ -1,21 +1,20 @@
 import * as THREE from 'three/webgpu'
 import {
-  Fn, attribute, uniformArray, uniform, uint, vec3, vec4, mix, smoothstep, fwidth,
+  Fn, attribute, uniformArray, uniform, uint, vec2, vec3, vec4, mix, smoothstep, fwidth, texture,
   positionGeometry, normalGeometry, modelWorldMatrix, modelViewMatrix, varying,
   negateOnBackSide, cameraPosition, positionWorld, sRGBTransferEOTF,
 } from 'three/tsl'
 
 // Each rigid part is authored around its pivot in mm. One shared geometry per
-// silhouette, one set of joint transforms (and one draw call) per automaton.
+// silhouette, one set of joint transforms (and one draw call) per actor.
 const { sin, cos, PI, max, min, sqrt } = Math
 const V = THREE.Vector3
 const HIP = 0, CHEST = 1, FACE = 2
 const ARM = 3, WRIST = 4, HAND = 5, THIGH = 6, SHIN = 7, BOOT = 8
 const SIDE = 6, CAP = 15, COUNT = 17
 const cache = new Map()
-const INK = 0x08030c, STEEL = 0x190714, BLUE = 0x400817
-const WINE = 0x810219, RUBY = 0xd30715, RED = 0xff160e, EDGE = 0xff5244
-const LIGHT = 0xfffbe8, EMBER = 0xff5824
+const INK = 0x090812, CHARCOAL = 0x272532, SLATE = 0x747087, SHIRT = 0xfff7e8
+const WINE = 0x73011a, RUBY = 0xcc071b, RED = 0xff1b12, EDGE = 0xff5742
 
 function sculpt(kind) {
   const heavy = kind === 'warden', fast = kind === 'runner'
@@ -26,7 +25,7 @@ function sculpt(kind) {
     joint.push(pivot)
     flow.push(t)
     paint.push(color >> 16, (color >> 8) & 255, color & 255,
-      color === LIGHT || color === EMBER ? 255 : 0)
+      color === RED || color === RUBY ? 255 : 0)
   }
   // Barycentric distance from the inked edge. Only actual seams are marked,
   // never the internal diagonals introduced by triangulation.
@@ -41,15 +40,15 @@ function sculpt(kind) {
     vertex(c, color)
     border.push(seam < 0 || seam === 0 ? 1 : 0, seam < 0 || seam === 1 ? 1 : 0, seam < 0 || seam === 2 ? 1 : 0)
   }
-  function bridge(color, a, b) {
+  function bridge(color, a, b, seam = true) {
     for (let j = 0; j < a.length; j++) {
       const k = (j + 1) % a.length
-      tri(color, a[j], a[k], b[k], 2)
-      tri(color, a[j], b[k], b[j], 0)
+      tri(color, a[j], a[k], b[k], seam ? 2 : -1)
+      tri(color, a[j], b[k], b[j], seam ? 0 : -1)
     }
   }
   // Stack cross-sections, from bottom to top. A sixth value on each row
-  // raises/lowers the foremost corner to make the folded breastplate shapes.
+  // raises/lowers the foremost corner to make the angled hems.
   function shells(color, rows, sides = 10) {
     let prev
     rows.forEach(([y, rx, rz, z = 0, x = 0, peak = 0], i) => {
@@ -60,7 +59,7 @@ function sculpt(kind) {
         band.push([x + rx * sin(angle), y + peak * max(0, c), z + rz * c])
       }
       const tint = Array.isArray(color) ? color[max(i - 1, 0)] : color
-      if (prev) bridge(tint, prev, band)
+      if (prev) bridge(tint, prev, band, false)
       if (i === 0 || i === rows.length - 1) {
         const cap = i === 0 ? band.slice().reverse() : band
         for (let j = 0; j < sides; j++) tri(tint, [x, y, z], cap[j], cap[(j + 1) % sides])
@@ -88,146 +87,168 @@ function sculpt(kind) {
       for (let j = 1; j + 1 < back.length; j++) tri(color, back[0], back[j + 1], back[j])
     }
   }
-  // Asymmetric, folded mantle. The front face is lacquer red, cut back to
-  // deep burgundy in the folds. Each pointed hem follows the moving back.
-  function mantle(side, width, drop, sweep, high) {
-    const panels = 8
-    let last
-    for (let j = 0; j <= 14; j++) {
-      const t = j / 14
-      const row = []
-      for (let i = 0; i <= panels; i++) {
-        const f = i / panels
-        const scallop = (i % 2 ? -1 : 1)
-        const x = 76 + 226 * f + t * (sweep + f * width) + 54 * sin(t * 6)
-        const y = 616 + 98 * f - drop * t + high * sin(t * 4.6) +
-          t ** 3 * (78 * scallop + 150 * sin(f * 9)) + 29 * sin(4 * f + t * 12)
-        const z = -134 - t * (414 + 98 * f) + (46 + 45 * t) * scallop
-        row.push([x * side, y, z, t])
-        if (i && last) {
-          const shade = i === 8 ? RED : i % 2 ? WINE : i % 4 ? RUBY : RED
-          tri(shade, last[i-1], last[i], row[i-1])
-          tri(shade, last[i], row[i], row[i-1])
+  // The split coat opens below the button. Pin the back and side panels at
+  // the waist, giving the loose lower corners progressively more freedom.
+  function coatTail(side) {
+    let prev
+    for (let i=0; i<=5; i++) {
+      const row = [], t = i/5
+      for (let j=0; j<=10; j++) {
+        const angle = .05 + t*.28 + j*(PI-.05-t*.36)/10
+        const pleat = sin(angle*7) * t*t
+        const x = side * sin(angle) * (175 + 68*t + 22*pleat)
+        const z = cos(angle) * (137 + 61*t + 14*pleat)
+        const y = 210 - 362*t + 72*t*t*max(0,cos(angle*1.55))
+        row.push([x,y,z,t*t*(1-.19*cos(angle))])
+        if (j && i) {
+          const ink = (j === 8 || j === 2) ? RUBY : RED
+          tri(ink,prev[j-1],prev[j],row[j])
+          tri(ink,prev[j-1],row[j],row[j-1],i===5 ? 0 : -1)
         }
       }
-      last = row
-    }
-  }
-  // Split wind-whipped tails behind the high collar.
-  function scarf(side, length, width, height) {
-    let a, b, c
-    for (let i = 0; i <= 24; i++) {
-      const t = i / 24
-      const x = side * (104 + length * t)
-      const y = 646 + height * t + 80 * sin(6 * t + .5) + 34 * sin(t * 12)
-      const z = -96 - t * length * .63
-      const w = width * (1 - .25 * t) * min(1, (1 - t) * 4)
-      const u = [x - side * w, y + w, z, t]
-      const v = [x, y, z + cos(t * 10) * 36, t]
-      const h = [x + side * w, y - w, z - 35, t]
-      if (i) {
-        tri(RED, a, b, v)
-        tri(RED, a, v, u)
-        tri(RUBY, b, c, h)
-        tri(RUBY, b, h, v)
-      }
-      a = u
-      b = v
-      c = h
+      prev = row
     }
   }
 
-  // Layered high-waisted coat.
-  shells([INK, STEEL, INK], [[-95, 95, 75], [-25, 180, 111], [49, 158, 106], [97, 144, 98]])
-  shells([WINE, INK, WINE], [[31, 161, 110], [39, 175, 116], [81, 169, 112], [89, 157, 105]])
-  for (const s of [-1, 1]) {
-    plate(INK, [[56, 34, 126], [167, 44, 101], [239, -92, 106], [119, -142, 151]], s, 16, 170)
-    plate(RUBY, [[64, 29, 133], [162, 44, 105], [263, -174, 112], [134, -122, 157]], s, 18)
-  }
+  const suit = !heavy && !fast
+  const span = heavy ? 256 : fast ? 198 : 221
+  const neck = heavy ? 86 : 65
+  const bulk = heavy ? 1.29 : fast ? .97 : 1
+  const pants = fast ? CHARCOAL : RUBY
+  shells(pants,[[-86,95,77],[-39,174,112],[57,165,115],[119,157,110]],14)
+  shells(INK,[[55,169,121],[101,161,115]],14)
+  plate(CHARCOAL,[[-33,63,124],[33,63,124],[33,96,122],[-33,96,122]])
 
   pivot = CHEST
-  const span = heavy ? 308 : fast ? 212 : 255
-  shells([INK, STEEL, INK, STEEL], [[31, 135, 95], [142, 146, 94], [284, 181, 119], [505, span, 119], [594, 116, 97]])
-  shells([RUBY, WINE, STEEL], [[89, 136, 99], [157, 162, 130, 0, 0, -41], [269, 187, 151, 0, 0, -54], [305, 169, 134]],12)
-  shells([INK, RUBY, RED, EDGE], [[237, 172, 124], [297, span - 9, 147], [469, span + 14, 151], [544, span - 15, 130], [566, 132, 101]], 12)
-  for (const s of [-1, 1]) {
-    plate(WINE, [[0, 201, 162], [span, 393, 83], [span, 526, 63], [0, 501, 158]], s, 39)
-    plate(RED, [[3, 274, 187], [span - 7, 408, 109], [span + 4, 537, 54], [60, 518, 156], [4, 454, 179]], s, 23, 41)
-    plate(INK, [[0, 342, 226], [span - 16, 479, 116], [63, 399, 209]], s)
-  }
-  shells(INK, [[555, 83, 80], [737, 79, 73]])
-  shells([WINE, RUBY, RED, EDGE], [[462, 177, 163, 0, 0, -11], [512, 252, 185, 0, 0, -81], [641, 219, 196, 0, 0, -69], [754, 197, 182, 0, 0, -112], [763, 162, 147, 0, 0, -109]], 12)
-  for (const s of [-1, 1]) {
-    plate(s === 1 ? RED : RUBY, [[-71, 453, 196], [216, 657, 118], [221, 742, 84], [3, 615, 206]],s,36,36)
-  }
-  if (heavy) {
-    mantle(-1, 292, 979, 11, 25)
-    mantle(1, 294, 1073, 13, 11)
+  // Broad sloping shoulders, a high armhole, and a pinched waist.
+  shells(RED,[[66,161,111],[180,174,128],[244,175,131],[361,span-13,145],
+    [461,span,146],[537,span+4,123],[569,span-9,97],[601,116,89],[610,88,79]],16)
+  shells(RUBY,[[523,neck,68],[608,neck+4,71],[685,neck,75,21],[746,neck,81,40]],12)
+  if (suit) {
+    for (const s of [-1,1]) {
+      coatTail(s)
+      // Folded white shirt, notched lapel, and narrow shadow along the seam.
+      plate(SHIRT,[[0,215,156],[108,549,139],[73,603,99],[0,578,134]],s,13,36)
+      plate(WINE,[[0,202,163],[143,422,134],[179,504,114],[113,524,135]],s,18,19)
+      plate(RED,[[0,218,166],[147,440,139],[172,494,127],[91,517,171]],s,24,21)
+      plate(RUBY,[[42,407,168],[76,622,82],[171,524,123],[102,511,157]],s,15,28)
+      plate(WINE,[[7,214,170],[128,395,166],[93,325,161]],s,8,8)
+      plate(SHIRT,[[0,567,151],[74,623,82],[87,509,152]],s,19,16)
+      plate(RUBY,[[101,166,148],[176,179,44],[183,151,41],[103,142,147]],s,9,14)
+    }
+    plate(INK,[[0,177,185],[-26,234,184],[-12,530,177],[14,530,177],[29,232,184]],1,7,12)
+    plate(CHARCOAL,[[-27,571,166],[28,571,166],[14,528,183],[-14,528,183]],1,12,15)
+    plate(SHIRT,[[118,452,163],[146,464,144],[184,451,112],[120,442,161]],1,6)
+    plate(WINE,[[-180,455,95],[-96,327,161],[-131,353,144]],1,9,13)
+    plate(RUBY,[[-134,204,113],[-69,239,150],[-169,291,86]],1,17,12)
+    plate(INK,[[-9,169,164],[1,179,168],[11,170,163],[1,159,167]],1,6,21)
   } else if (fast) {
-    scarf(-1, 721, 65, -525)
-    scarf(-1, 999, 98, -275)
+    // Cropped track jacket. The round hood is raised behind the jaw.
+    shells([RUBY,RED,RED],[[47,172,126],[85,175,129],[119,195,138],[223,179,131]],14)
+    shells([RUBY,RED,WINE],[[501,101,101,-60],[594,149,132,-55],[686,143,126,-55],[740,117,112,-25]],12)
+    plate(INK,[[-4,68,144],[4,68,144],[4,559,158],[-4,559,158]],1,6,14)
+    plate(RUBY,[[-166,280,68],[-79,198,156],[76,173,139]],1,6,9)
+    for(const s of [-1,1]) {
+      plate(RUBY,[[0,469,167],[51,678,112],[143,667,54],[92,579,143]],s,28,37)
+      plate(SHIRT,[[39,547,184],[46,547,184],[54,361+s*22,171],[45,361+s*22,171]],s)
+      plate(WINE,[[64,126,142],[151,251,90],[148,221,99]],s,7)
+    }
   } else {
-    mantle(1, 135, 836, 252, 80)
-    scarf(1, 825, 98, -173)
+    // Padded black bodyguard waistcoat over a red work shirt.
+    shells([INK,CHARCOAL,INK,CHARCOAL],[[115,203,144],[154,211,148],[381,248,167],[419,253,167],[490,236,152]],14)
+    plate(CHARCOAL,[[-173,204,152],[173,204,152],[180,441,147],[105,518,149],[-105,518,149],[-180,441,147]],1,48,42)
+    for(const s of [-1,1]) {
+      plate(INK,[[98,467,172],[92,609,85],[183,583,71],[186,414,148]],s,16,114)
+      plate(SLATE,[[105,489,175],[102,511,168],[181,492,154],[181,475,156]],s,5,12)
+      plate(INK,[[0,267,199],[181,267,157],[181,385,156],[0,385,201]],s,8,12)
+      plate(CHARCOAL,[[0,334,215],[171,334,169],[171,372,166],[0,372,215]],s,4,10)
+    }
+    shells([WINE, RED],[[61,186,131],[94,211,149],[141,197,125]])
   }
 
-  // The angular hood frames an unbroken dark mask with two luminous slits.
+  // Cloth balaclava on a faceted human head. The cloth follows the cheek,
+  // bridge of the nose and jaw. The two lenses are cut separately.
   pivot = FACE
-  shells([INK, STEEL, INK, RUBY, RED], [[-147, 59, 86, 12], [-84, 104, 115], [-27, 128, 140], [88, 135, 139], [157, 89, 99, -12], [180, 40, 69, -18]], 12)
-  for (const s of [-1, 1]) {
-    plate(INK, [[0, 81, 186], [139, 84, 105], [122, -62, 121], [0, -147, 163]],s,9,123)
-    plate(RED, [[0, 186, 34], [111, 137, 56], [150, 57, 109], [0, 4, 215]], s, 43, 163)
-    plate(RUBY, [[113, 134, 61], [177, -43, 51], [89, -161, 112], [118, 44, 147]],s,16,144)
-    plate(EMBER, [[8, -23, 200], [128, 34, 138], [74, -33, 173], [14, -57, 199]],s,5)
-    plate(LIGHT, [[10, -25, 207], [125, 32, 145], [61, -31, 188], [15, -47, 203]],s,2)
-    plate(WINE, [[1, -91, 191], [117, -37, 140], [95, -126, 126], [0, -159, 169]],s,12,16)
-    if (fast || heavy) {
-      const tip = heavy ? 262 : 142
-      plate(RED, [[69, 82, 135], [heavy ? 168 : 235, tip, -154], [136, -34, 39]],s,21,61)
+  const size = heavy ? 1.09 : 1
+  shells([WINE,RUBY,RED,RED,RED,RED,RED,RED,RUBY],
+    [[-138,47,53,43],[-123,69,76,34],[-87,86,99,19],[-46,96,111,7],
+      [5,99,110,1],[55,99,113,-4],[86,89,97,-7],[113,72,79,-11],[129,48,56,-11],[135,24,27,-10]]
+      .map(row=>row.map(v=>v*size)),16)
+  plate(RED,[[0,2,127],[-24,-51,120],[0,-65,132],[24,-51,120]],1,23,19)
+  for(const s of [-1,1]) {
+    shells(RUBY,[[-39,8,12,0,98*s],[-24,13,22,0,98*s],[14,11,18,0,98*s],[23,6,16,0,98*s]],7)
+    plate(RUBY,[[2,-55,137],[78,-46,94],[45,-69,116]],s,2,11)
+    plate(WINE,[[9,-89,128],[64,-77,102],[39,-86,118]],s,2)
+    plate(INK,[[5,18,132],[96,18,76],[91,-24,81],[70,-40,106],[27,-40,131],[10,-29,137]],s,7,12)
+    plate(CHARCOAL,[[12,9,137],[88,10,88],[84,-19,93],[65,-32,115],[33,-32,135],[17,-25,141]],s,5)
+    plate(SLATE,[[21,8,137],[43,8,132],[75,-24,111],[59,-27,123]],s,6)
+    plate(INK,[[87,18,82],[107,15,6],[107,1,4],[86,2,87]],s,1,6)
+  }
+  plate(INK,[[-18,18,140],[18,18,140],[16,5,144],[-16,5,144]],1,1,12)
+  if(fast) {
+    // Fold the hood around the sides without obscuring the front of the face.
+    shells([RUBY,RED,RED,RED], [[-122,100,68,-34],[-10,123,91,-40],[79,115,103,-35],[145,71,89,-14],[156,32,53,-28]],14)
+    for(const s of [-1,1]) {
+      plate(RED,[[124,-131,35],[92,65,78],[126,63,-12],[141,-98,-69]],s,11,61)
+      plate(RUBY,[[0,153,0],[97,112,19],[126,64,-11],[0,91,118]],s,35,67)
     }
   }
-  if (fast) {
-    shells([WINE, RED, EDGE], [[120, 55, 115, -24], [156, 35, 139, -60], [215, 20, 121, -132], [249, 4, 20, -265]], 6)
-  }
 
-  for (const s of [-1, 1]) {
+  for(const s of [-1,1]) {
     const j = s === -1 ? 0 : SIDE
-    const mass = heavy ? 1.37 : fast ? .98 : 1.13
-    pivot = ARM + j
-    shells([INK, STEEL, INK], [[-342, 55, 53], [-271, 59, 56], [-99, 76, 70], [42, 81, 80]])
-    shells([WINE, RED, WINE], [[-260, 66, 71], [-244, 77, 78], [-136, 91, 91], [-87, 82, 79]])
-    // Overlapping pauldrons terminate in a swept-back fin on the wardens.
-    pivot = CAP + (s === -1 ? 0 : 1)
-    const w = 149 * mass, off = s * (heavy ? 45 : 30)
-    shells([INK, WINE, RUBY, RED, EDGE], [[-172, w + 9, w - 18, 0, off, 37], [-126, w + 33, w + 4, 0, off, 35], [-69, w + 17, w + 3, 0, off, 27], [36, w, w, 0, off, 25], [109, w - 36, w - 26, 0, off], [128, w - 89, w - 53, 0, off]], 8)
-    plate(RED, [[-70, 46, w - 22], [99, 137, w - 47], [w + 53, -116, w - 114], [45, -71, w + 37]], s, 26, 97)
-    if (heavy) {
-      plate(RED, [[-15, 48, 161], [153, 237, -36], [303, 117, -29], [257, -83, 46]], s, 43, 139)
+    const sleeve = (rows,colors=RED) => shells(colors,rows.map(([y,x,z,a=0,b=0])=>[y,x*bulk,z*bulk,a,b]),12)
+    pivot = ARM+j
+    sleeve([[-359,42,44],[-323,59,65],[-283,61,57],[-268,69,71,5],
+      [-227,65,63],[-165,75,79,13],[-94,81,79],[-37,83,84],[39,65,66]])
+    plate(RUBY,[[-36,-277,61],[63,-205,49],[16,-260,79]],s,9,12)
+    plate(WINE,[[4,-281,74],[40,-257,68],[58,-249,52]],s,6,6)
+    pivot = CAP+(s===-1?0:1)
+    sleeve([[-98,74,87],[-39,88,98],[12,91,97],[46,78,89],[69,59,69,0,-18*s],[82,37,39,0,-33*s]])
+    if (fast) {
+      for (const y of [-67,-31]) sleeve([[y,94,103],[y+15,94,103]],SHIRT)
     }
-    pivot = WRIST + j
-    shells([STEEL, INK, BLUE], [[-300, 47, 46], [-158, 62, 63], [-41, 73, 70], [26, 63, 57]])
-    shells([WINE, RUBY, RUBY, RED, INK], [[-258, 60, 60], [-248, 68, 65], [-227, 66, 68], [-103, 86 * mass, 80 * mass], [-54, 82 * mass, 80 * mass], [-37, 73, 68]])
-    plate(RED, [[0, -236, 69], [71 * mass, -110, 56], [48, -21, 61], [-48, -21, 61], [-71 * mass, -110, 56]], s, 58, 27)
-    pivot = HAND + j
-    shells([INK, STEEL, INK], [[-68, 40, 50], [-54, 56, 64], [35, 56, 59], [64, 45, 51]], 8)
-    for (let i = 0; i < 4; i++) {
-      const y = i * 28 - 58
-      shells([WINE, RED], [[y, 35, 19, 52, 8 * s], [y + 8, 49, 23, 51, s * 7], [y + 24, 44, 21, 51, s * 6]], 6)
+    pivot = WRIST+j
+    sleeve([[-299,42,45],[-248,45,49],[-204,54,56],[-139,65,68],
+      [-84,73,74],[-51,63,69],[-26,68,72],[10,62,59],[43,49,43]])
+    sleeve([[-301,46,46],[-270,49,53]],suit ? SHIRT : INK)
+    sleeve([[-269,56,58],[-232,57,61]],fast ? RUBY : RED)
+    plate(RUBY,[[0,-84,77],[47,-9,58],[-11,-42,76]],s,10)
+    plate(WINE,[[-29,-96,68],[17,-144,70],[8,-108,78]],s,6,9)
+    plate(RUBY,[[3,-215,59],[-38,-117,57],[-9,-163,71]],s,9,8)
+    pivot = HAND+j
+    shells([INK,CHARCOAL,INK],[[-64,36,46],[-49,51,54],[33,49,52],[55,39,43]],10)
+    for(let i=0;i<4;i++) {
+      const y = i*25-52
+      shells([INK,CHARCOAL],[[y,34,17,43,s*4],[y+9,43,20,43,s*4],[y+24,37,18,43,s*5]],7)
     }
-    shells(STEEL, [[-28, 17, 23, 18, -45 * s], [22, 25, 26, 24, -47 * s], [43, 16, 22, 25, -43 * s]], 6)
-
-    pivot = THIGH + j
-    shells([STEEL, INK, STEEL, INK], [[-482, 57, 59], [-406, 77, 78], [-239, 86, 87], [-91, 94, 89], [30, 79, 82]])
-    shells([WINE, heavy ? RUBY : WINE, RED], [[-330, 92, 84, 0, 8 * s, -20], [-317, 99, 99, 0, 9 * s, -18], [-119, 111, 111, 0, 6 * s], [-102, 95, 97, 0, 6 * s]])
-    plate(RED, [[6, -363, 99], [105, -279, 45], [117, -101, 32], [-49, -98, 114]], s, 39, 38)
-    pivot = SHIN + j
-    shells([INK, STEEL, INK], [[-453, 63, 63], [-231, 75, 80, -20], [-72, 78, 77], [39, 65, 71]])
-    shells([WINE, RED, RUBY, WINE], [[-376, 64, 76], [-354, 74, 83], [-135, 93, 105, -17], [-88, 86, 96, -12], [-62, 77, 78]])
-    plate(RED, [[-42, -337, 70], [0, -404, 91], [47, -318, 70], [80, -106, 62], [0, -44, 111], [-73, -105, 72]], s, 47, 35)
-    plate(heavy ? RED : RUBY, [[0, -135, 126], [78, -51, 89], [65, 57, 76], [0, 87, 109], [-65, 57, 76], [-78, -51, 89]], s, 39, 55)
-    pivot = BOOT + j
-    shells([INK, STEEL, INK, RUBY, STEEL], [[-99, 78, 151, 62], [-77, 87, 159, 61], [-64, 85, 155, 60], [-30, 79, 146, 55], [16, 69, 79, 0], [57, 61, 61]], 10)
-    shells([WINE, RED], [[-68, 74, 74, 144], [-28, 76, 63, 144], [-7, 61, 45, 119]], 8)
+    shells(CHARCOAL,[[-17,13,18,19,-44*s],[16,23,25,28,-41*s],[46,14,21,23,-38*s]],8)
+    pivot = THIGH+j
+    const leg = (rows,colors=pants) => shells(colors,rows.map(([y,x,z,a=0])=>[y,x*(heavy?1.11:1),z*(heavy?1.16:1),a]),14)
+    leg([[-502,49,58],[-477,65,71,8],[-444,74,76,6],[-393,72,79,10],[-342,77,79,13],
+      [-284,82,89,12],[-132,93,102,8],[-47,104,105],[31,94,95],[86,79,73]])
+    if (fast) plate(RED,[[67,-457,38],[91,-93,61],[59,-83,92],[49,-457,66]],s,8,29)
+    else {
+      plate(RED,[[16,-427,96],[64,-87,95],[-12,-83,114]],s,11,13)
+      plate(WINE,[[-26,-340,95],[68,-221,80],[20,-309,111]],s,9,13)
+      plate(WINE,[[-61,-221,99],[17,-183,127],[-33,-229,105]],s,6,16)
+      plate(EDGE,[[31,-381,102],[47,-341,103],[27,-370,105]],s,2,9)
+    }
+    pivot = SHIN+j
+    leg([[-416,62,69],[-389,64,74],[-365,69,71,-7],[-344,59,69],[-271,66,78,-8],
+      [-172,74,84,-17],[-97,72,77,-12],[-58,65,68],[-22,72,77,7],[34,65,71],[62,57,66]])
+    plate(fast ? RED : WINE,[[0,-73,72],[57,-32,55],[23,-57,81]],s,8,11)
+    if(fast) {
+      leg([[-410,66,69],[-362,67,75]],INK)
+      plate(RED,[[57,-373,29],[71,-49,48],[46,-17,68],[42,-373,52]],s,8,24)
+    } else {
+      plate(RED,[[3,-344,76],[28,-129,77],[-19,-80,72]],s,7,14)
+      plate(WINE,[[52,-307,52],[12,-341,82],[-21,-347,75]],s,9,12)
+      plate(WINE,[[-46,-385,61],[45,-366,61],[-16,-393,80]],s,5,14)
+    }
+    pivot=BOOT+j
+    shells([fast ? SHIRT : INK,CHARCOAL,INK,CHARCOAL,INK],
+      [[-99,69,147,64],[-76,73,149,62],[-52,70,143,60],[-37,69,136,54],[9,58,88,17],[64,57,63]],14)
+    if(fast) plate(RED,[[2,-45,202],[68,-52,97],[43,-21,116]],s,8,23)
   }
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
@@ -241,9 +262,37 @@ function sculpt(kind) {
   return geometry
 }
 
+// Dry brush marks baked once. Projection follows each joint so the hatching
+// stays on the cloth even while the character moves in extreme slow motion.
+function makeBrush() {
+  const size = 128
+  const data = new Uint8Array(size*size).fill(128)
+  let state = 67241
+  const rand = () => (state = (Math.imul(1664525,state) + 1013904223) >>> 0) / 4294967296
+  for (let i=0; i<980; i++) {
+    const x = rand()*size, y = rand()*size
+    const length = 2+rand()*37, width = 1+rand()**3*6
+    const ink = (rand()-.52)*134
+    for (let j=0; j<width; j++) {
+      const end = length * (.47+rand()*.53)
+      for (let k=0; k<end; k++) {
+        const index = ((x+k)&127) + size*((y+j+.36*k)&127)
+        data[index] = min(255,max(0,data[index]+ink*(1-k/length)))
+      }
+    }
+  }
+  const tex = new THREE.DataTexture(data,size,size,THREE.RedFormat)
+  tex.minFilter = THREE.LinearMipmapLinearFilter
+  tex.magFilter = THREE.LinearFilter
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.generateMipmaps = tex.needsUpdate = true
+  return tex
+}
+const brush = makeBrush()
+
 // Paint is specified in display space for art direction. The key tracks the
 // arena sun, with stepped shadows and a thin warm reflection on grazing edges.
-function lacquer(joints, motion, impact) {
+function tailoring(joints, motion, impact) {
   const material = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })
   const bones = uniformArray(joints.map(j => j.matrix), 'mat4')
   const bone = bones.element(uint(attribute('part', 'float')))
@@ -252,17 +301,17 @@ function lacquer(joints, motion, impact) {
   const viewNormal = varying(modelViewMatrix.mul(localNormal).xyz)
   material.normalNode = negateOnBackSide(viewNormal.normalize())
   material.positionNode = Fn(() => {
-    // Flutter is evaluated in the upper-body frame, so the ribbon responds
+    // Flutter is evaluated in the upper-body frame, so the hem responds
     // immediately even when a moving character leans or twists.
     const t = attribute('sway', 'float')
     const wind = motion.x.mul(5).sub(t.mul(8))
     const flap = vec3(
-      wind.sin().mul(.09).sub(motion.z.mul(.25)),
-      wind.cos().mul(.082).add(motion.y.mul(.33)),
-      wind.mul(1.45).sin().mul(-.09).sub(motion.y.mul(.35)),
+      wind.sin().mul(.024).sub(motion.z.mul(.093)),
+      wind.cos().mul(.021).add(motion.y.mul(.08)),
+      wind.mul(1.45).sin().mul(-.022).sub(motion.y.mul(.078)),
     )
     // Every triangle retains a center and seed. During the final fraction
-    // of a fall the plates fly apart, then contract into the debris burst.
+    // of a fall the shapes fly apart, then contract into the debris burst.
     const chip = attribute('chip', 'vec4')
     const split = smoothstep(chip.w.mul(.34).add(.22), .995, impact.y)
     const p = mix(positionGeometry.add(flap.mul(t)), chip.xyz, split.mul(split))
@@ -275,26 +324,31 @@ function lacquer(joints, motion, impact) {
     const n = negateOnBackSide(worldNormal.normalize())
     const sight = cameraPosition.sub(positionWorld)
     const eye = sight.normalize()
-    const sun = vec3(-.55, .72, .45).normalize()
+    const sun = vec3(-.64, .71, .29).normalize()
     const key = n.dot(sun)
     const face = n.dot(eye).abs()
     const glint = n.dot(eye.add(sun).normalize())
     const tint = attribute('tint', 'vec4')
-    const shadow = tint.rgb.mul(vec3(.245, .079, .15)).add(vec3(.017,.002,.033))
-    const shade = smoothstep(-.23, -.205, key).mul(.51)
-      .add(smoothstep(.11, .135, key).mul(.49))
+    const shadow = tint.rgb.mul(vec3(.29, .23, .34)).add(vec3(.017,.002,.033))
+    const shade = smoothstep(-.22, -.2, key).mul(.51)
+      .add(smoothstep(.145, .166, key).mul(.49))
     const c = mix(shadow, tint.rgb, shade).toVar()
-    c.addAssign(vec3(.44, .23, .17).mul(smoothstep(.964, .972, glint)))
+    const p = varying(positionGeometry)
+    const uv = vec2(p.x.add(p.z.mul(.63)),p.y.sub(p.z.mul(.47))).mul(2.65)
+    const tintVariation = texture(brush,uv).r.sub(.5)
+    c.mulAssign(tintVariation.mul(.35).add(1))
+    c.addAssign(vec3(.069,.05,.045).mul(tintVariation))
+    c.addAssign(vec3(.17, .08, .07).mul(smoothstep(.929, .94, glint)))
     c.addAssign(vec3(.6,.15,.09).mul(smoothstep(.06,.21,face).oneMinus()).mul(smoothstep(-.05,.45,key)))
-    c.addAssign(vec3(.96,.065,.04).mul(smoothstep(.11,.27,face).oneMinus()).mul(smoothstep(.17,.72,n.x)))
+    c.addAssign(vec3(.58,.045,.03).mul(smoothstep(.11,.27,face).oneMinus()).mul(smoothstep(.17,.72,n.x)))
     const border = attribute('border', 'float')
     const edge = border.div(fwidth(border).max(.0001))
     const width = smoothstep(2, 12, sight.length()).oneMinus()
-    c.addAssign(vec3(.43, .07, .035).mul(smoothstep(.85, 1.6, edge).oneMinus()).mul(smoothstep(.05, .4, key)).mul(width))
-    c.assign(mix(c, vec3(.047, .002, .022), smoothstep(.15, 1, edge).oneMinus().mul(.84).mul(width)))
+    c.addAssign(vec3(.25, .04, .025).mul(smoothstep(.85, 1.6, edge).oneMinus()).mul(smoothstep(.05, .4, key)).mul(width))
+    c.assign(mix(c, vec3(.047, .002, .022), smoothstep(.15, 1, edge).oneMinus().mul(.48).mul(width)))
     c.mulAssign(smoothstep(.065, .105, face).mul(.42).add(.58))
     c.addAssign(vec3(.69, .11, .04).mul(motion.w).mul(smoothstep(.09, .59, face).oneMinus()))
-    c.assign(mix(c, tint.rgb.add(vec3(.65, .52, .25).mul(motion.w.add(1))), tint.a))
+    c.addAssign(vec3(.058,.004,.006).mul(tint.a))
     return sRGBTransferEOTF(mix(c, vec3(1, .92, .63), impact.x))
   })()
   return material
@@ -339,7 +393,7 @@ export function createSentinel(kind = 'ranger') {
   if (!cache.has(kind)) cache.set(kind, sculpt(kind))
   const motion = uniform(new THREE.Vector4())
   const impact = uniform(new THREE.Vector2())
-  const finish = lacquer(joints, motion, impact)
+  const finish = tailoring(joints, motion, impact)
   const mesh = new THREE.Mesh(cache.get(kind), finish)
   root.name = kind
   root.add(mesh, joints[HAND])
@@ -363,7 +417,7 @@ export function createSentinel(kind = 'ranger') {
     const breath = sin(time * 3.5 + id * 2.4) * (1 - charge) * (1 - move)
     const stagger = sin(stun * PI) * .74 + stun * .36
     const fall = ease(death)
-    const roll = -.07 * sway - .12 * strafe - .24 * stagger - .44 * fall
+    const roll = -.07 * sway - .12 * strafe - .24 * stagger - .44 * fall + (close ? 0 : .076)
     const crouch = (close ? .09 : .026) * focus + .046 * lunge + .16 * stagger + .12 * fall
     const h = .915 - .033 * move - (fast ? .061 : 0) - crouch +
       move * .026 * cos(phase * 2) + breath * .007
@@ -371,14 +425,14 @@ export function createSentinel(kind = 'ranger') {
     hip.rotation.set(.065, .22 * sway - .13, .06 * sway - .14 * fall)
     torso.position.copy(hip.position)
     torso.rotation.set(
-      .143 + (close ? .23 : .09) * move + .18 * lunge -
+      .175 + (close ? .20 : .09) * move + .18 * lunge -
       .046 * kick - .6 * stun + .35 * stagger - 1.05 * fall,
       -.16 * sway + (maul ? -.23 - .16 * focus : close ? .10 - .73 * focus + .53 * lunge : -.16 - .13 * focus) +
       .5 * stagger + .78 * fall,
       roll, 'YXZ',
     )
-    head.position.set(0, .824, .092).applyQuaternion(torso.quaternion).add(torso.position)
-    head.rotation.set(.047 - aim - .23 * stun + .47 * stagger - 1.6 * fall,
+    head.position.set(0, .767, .062).applyQuaternion(torso.quaternion).add(torso.position)
+    head.rotation.set(.152 - aim - .23 * stun + .47 * stagger - 1.6 * fall,
       .026 * breath - .14 * focus * Number(close) + .7 * fall,
       roll * .56 - .085 * focus - .12 * kick, 'YXZ')
 
@@ -390,7 +444,7 @@ export function createSentinel(kind = 'ranger') {
       const lift = move * max(0, -side * sin(phase))
       thigh.position.set(.104 * side, 0, 0).applyQuaternion(hip.quaternion).add(hip.position)
       boot.position.set(
-        side * ((heavy ? .291 : .263) - .12 * move) + step * .37 * strafe,
+        side * ((heavy ? .252 : .21) - .12 * move) + step * .37 * strafe,
         .1 + lift * (.224 - .094 * step),
         side * (.216 * (1 - move) + .08 * (focus + lunge) * Number(close)) + step * .35 * stride,
       )
@@ -398,9 +452,9 @@ export function createSentinel(kind = 'ranger') {
       solve(thigh, shin, boot, pole.set(side * (.26 + .18 * focus) + strafe * .54, 0, 1), true)
 
       const arm = joints[ARM + j], wrist = joints[WRIST + j], hand = joints[HAND + j]
-      arm.position.set(side * (heavy ? .339 : fast ? .237 : .28), .516, 0)
+      arm.position.set(side * (heavy ? .259 : fast ? .201 : .218), .516, 0)
         .applyQuaternion(torso.quaternion).add(torso.position)
-      // Off-hand braces a ranged relic. In close combat the two arms move
+      // Off-hand supports the front grip. In close combat the two arms move
       // opposite the feet before the raised wind-up and cross-body follow-through.
       if (!close) {
         const pitch = aim - .19 * (1 - focus) + .31 * kick
@@ -440,7 +494,7 @@ export function createSentinel(kind = 'ranger') {
           -.09 + .37 * fall), min(1, stun + stagger + fall))
       }
       solve(arm, wrist, hand, pole.set(side * (.39 + .28 * focus + .26 * fall), -.89, -.6), false)
-      // The floating shell follows the shoulder but not the axial twist of
+      // The sleeve head follows the shoulder but not the axial twist of
       // the arm, preventing it from rolling over during the support gesture.
       const cap = joints[CAP + i]
       cap.position.copy(arm.position)

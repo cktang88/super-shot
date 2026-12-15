@@ -273,20 +273,31 @@ export class Soundscape {
         const heavy = kind === 'lance'
         const scale = speed ? .65 : wide ? 1.2 : 1
         tone(speed ? 248 : 172, speed ? 68 : 43, .36 * scale, .47 * scale)
-        tone(heavy ? 1520 : speed ? 880 : 620, heavy ? 145 : 72, heavy ? .51 : .2 * scale, .22, 0, 'triangle')
+        rush(speed ? 3900 : 5200, 680, .084 * scale, .39)
+        rush(1480, 135, .14 * scale, .31, .017)
         rush(wide ? 3900 : 2350, 180, .42 * scale, .56 * scale)
         rush(5300, 2100, .09, .27)
         if (wide) rush(1300, 88, .71, .46, .047)
         if (heavy) {
-          tone(222, 660, .64, .112, .015, 'sine', .062)
-          ring(74, .1, .055, 1.35)
+          slam(.27,.061)
+          rush(680, 90, .55, .24, .13)
         }
         break
       }
       case 'enemyFire':
         tone(330, 115, .34, .19, 0, 'triangle')
-        tone(920, 560, .21, .092)
+        rush(3100, 730, .106, .26)
         rush(1560, 360, .34, .31)
+        break
+      case 'break':
+        slam(kind==='core' ? .52 : .16)
+        rush(4400, 640, .45, .38)
+        if (kind==='glass' || kind==='vase') {
+          for (let i=0;i<9;i++) {
+            const f=1330+Math.random()*2300
+            tone(f,f*.93,.09+Math.random()*.35,.049,Math.random()*.23)
+          }
+        }
         break
       case 'hit':
         slam(.25)
