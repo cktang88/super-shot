@@ -486,7 +486,7 @@ export function createHands() {
       mount.rotation.x = half
       mount.rotation.z = kind === 'maul' ? 1.85 : -.42
       if (kind === 'maul') place(r, 1, .26, -.196, -.397, -.85, .19, -.39)
-      else place(r, 1, .263, -.213, -.425, -.392, -.08, -.235)
+      else place(r, 1, .328, -.213, -.425, -.392, -.08, -.235)
       place(r, bracing, .352, -.136, -.398, -.35, -.14, -.85)
       place(r, slash, -.135, -.202, -.422, -1.41, .24, 1.43)
       r.position.y += extend*.18

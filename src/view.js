@@ -5,6 +5,7 @@ import { Breakables } from './breakables.js'
 import { Pipeline } from './pipeline.js'
 import { createSentinel } from './sentinels.js'
 import { createHands, makeRelic } from './relics.js'
+import { contactShadow } from './contact.js'
 import { Effects } from './fx.js'
 import { boltSprite, makeBolt, tickBolts } from './bolt.js'
 import { gear } from './game.js'
@@ -109,11 +110,11 @@ function actor(e) {
   const group = sentinel.root
   const item = makeRelic(e.kind)
   sentinel.socket.add(item)
-  const shade = shadow(), light = boltSprite(true)
+  const shade = contactShadow(sentinel), light = boltSprite(true)
   const prints = sentinel.feet.map(shadow)
-  group.add(shade,...prints)
+  group.add(shade.mesh,...prints)
   sentinel.socket.add(light)
-  return {root:group, dispose(){ group.children[0].material.dispose() }, update(time, target, g) {
+  return {root:group, dispose(){ group.children[0].material.dispose(); shade.mesh.material.dispose() }, update(time, target, g) {
     group.position.copy(e.pos)
     const heading = g.pos.clone().sub(e.pos)
     if (!e.dead) group.rotation.y = Math.atan2(heading.x,heading.z)
@@ -126,7 +127,7 @@ function actor(e) {
     light.visible = focus > .16 && !e.dead && !gear[e.kind].range
     if (light.visible) light.position.fromArray(tips[e.kind])
     light.scale.setScalar(focus * 1.12)
-    shade.scale.set(1.29*(1-e.death),.74*(1-e.death),1)
+    shade.update(e,g)
     for (let i=0; i<prints.length; i++) {
       const foot=sentinel.feet[i].position
       const contact=(1-e.death)*clamp(1-foot.y*4)

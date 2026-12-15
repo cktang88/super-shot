@@ -559,5 +559,7 @@ export function createSentinel(kind = 'ranger') {
     impact.value.set(max(stun ** 12 * .62, death ? .31 + .52 * death : 0), death)
   }
   animate()
-  return { root, socket, animate, feet }
+  const pair = index => [joints[index],joints[index+SIDE]]
+  const landmarks = {hip,head,knees:pair(SHIN),shoulders:pair(ARM),hands:pair(HAND)}
+  return { root, socket, animate, feet, landmarks }
 }
