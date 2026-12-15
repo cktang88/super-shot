@@ -162,18 +162,12 @@ function pavement(parent, rand) {
 function slab(b,w,d) {
   b.box(0,3.31,0,w,.32,d,lead)
   b.box(0,3.48,0,w,.11,d,bright)
-  b.box(0,3.565,0,w,.07,d,steel)
+  b.box(0,3.561,0,w,.062,d,steel)
   b.box(0,3.27,0,w+.025,.048,d+.025,brass)
-  for (const s of sides) {
-    b.box(s*(w/2-.085),3.604,0,.075,.009,d,brass)
-    b.box(0,3.604,s*(d/2-.085),w,.009,.075,brass)
-    b.box(0,3.133,s*(d/2-.135),w,.034,.075,ivory)
-  }
-  const rows = Math.round(d/2), cols = Math.round(w/2)
-  for(let i=1;i<rows;i++) b.box(0,3.602,d*(i/rows-.5),w-.3,.006,.026,lead)
-  for(let i=1;i<cols;i++) b.box(w*(i/cols-.5),3.602,0,.026,.006,d-.3,lead)
+  const rows = Math.round(d/2)
   // Long strips of recessed lighting guide players through the underpass.
   for (const s of sides) {
+    b.box(0,3.133,s*(d/2-.135),w,.034,.075,ivory)
     const x=s*(w/2-.66)
     b.box(x,3.108,0,.33,.083,d,steel)
     b.box(x,3.066,0,.097,.054,d,brass)
@@ -181,6 +175,59 @@ function slab(b,w,d) {
       b.box(x,3.042,d*((j+.5)/rows-.5),.183,.076,.07,lead)
     }
   }
+}
+
+// Share one continuous tile atlas between the galleries and the bridge.
+// Mip-filtered inlays remain legible at oblique angles without thin polygons.
+function gallery(parent,rand) {
+  const ctx=paper(1024)
+  ctx.scale(32,1024/38)
+  ctx.translate(16,19)
+  ctx.fillStyle='#8fa6b5'
+  ctx.fillRect(-16,-19,32,38)
+  for(let i=-16;i<16;i+=2) for(let j=-19;j<19;j+=2) {
+    ctx.fillStyle=rand()>.5 ? '#c4d4de' : '#c9d8e0'
+    ctx.fillRect(i+.017,j+.017,1.966,1.966)
+    stroke(ctx,'#e6e9ec',.031,i+.042,j+1.926,i+.042,j+.042,i+1.946,j+.042)
+  }
+  for(let i=0;i<1650;i++) {
+    brush(ctx,rand()*32-16,rand()*27-20,.24+rand()*1.66,.05+rand()*.16,-.36,
+      i%2 ? '#4760870f' : '#fff7e622',rand)
+  }
+  for(let i=-5; i<=4; i++) {
+    stroke(ctx,'#4a62821b',.49,-16,6.4*i-5.5,16,6.4*i+5.5)
+    stroke(ctx,'#4a628224',.15,-16,6.4*i-6.2,16,6.4*i+4.8)
+  }
+  const positions=[],uvs=[],indices=[]
+  for (const [x,z,w,d,,base] of map.boxes) {
+    const l=x-w/2, t=z-d/2
+    if(base===level) {
+      for(let i=1;i<=15;i++) {
+        ctx.fillStyle='#263e5c0f'
+        ctx.fillRect(l-i*.032,t-i*.032,w+i*.064,d+i*.064)
+      }
+    }
+    if(base!==3.15) continue
+    const a=positions.length/3
+    for(const [u,v] of [[l,t],[l,t+d],[l+w,t+d],[l+w,t]]) {
+      positions.push(u,level,v)
+      uvs.push(.5+u/32,.5-v/38)
+    }
+    indices.push(a,a+1,a+2,a,a+2,a+3)
+    ctx.strokeStyle='#869dac'
+    ctx.lineWidth=.188
+    ctx.strokeRect(l+.141,t+.141,w-.282,d-.282)
+    ctx.strokeStyle='#f8ebc9'
+    ctx.lineWidth=.097
+    ctx.strokeRect(l+.141,t+.141,w-.282,d-.282)
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(positions,3))
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uvs,2))
+  geo.setIndex(indices)
+  parent.add(new T.Mesh(geo,new T.MeshBasicMaterial({
+    map:paint(ctx),polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
+  })))
 }
 
 function pillar(b,w,d,h) {
@@ -351,6 +398,57 @@ function crown(b,parent,glows) {
   b.wash(palette,'court')
 }
 
+function timetable(parent,b) {
+  // Split-flap destination board faces back towards the upper concourse.
+  const ctx = paper(1440,512)
+  ctx.fillStyle = wash(ctx,['#8b9fab','#657f90'])
+  ctx.fillRect(0,0,1440,512)
+  ctx.fillStyle='#fff0cb'
+  ctx.font='bold 57px sans-serif'
+  ctx.fillText('D E P A R T U R E S',52,78)
+  ctx.font='36px sans-serif'
+  ctx.fillText('PLATFORM',1134,76)
+  const services=[
+    '16.03   CLOCKTOWER       01',
+    '16.12   GLASSHOUSE       04',
+    '16.35   OPERA HOUSE      05',
+    '16.57   SKYRAIL          02',
+    '17.21   FOUNDRY          03',
+  ]
+  ctx.textAlign='center'
+  ctx.font='bold 48px monospace'
+  services.forEach((row,i)=>{
+    const y=109+i*76
+    for (const [j,glyph] of [...row].entries()) {
+      const x = 47+j*50
+      ctx.fillStyle='#526c7f'
+      ctx.fillRect(x,y,47,69)
+      ctx.fillStyle=j<6 ? '#ffedc3' : '#f5faf9'
+      ctx.fillText(glyph,x+23,y+51)
+      ctx.fillStyle='#35465aa8'
+      ctx.fillRect(x,y+34,47,2)
+    }
+  })
+  const board = new T.Mesh(new T.PlaneGeometry(13.5,4.8),new T.MeshBasicMaterial({map:paint(ctx)}))
+  board.position.set(0,10.06,19.62)
+  board.rotation.y=PI
+  parent.add(board)
+  b.box(0,10.06,20.03,13.84,5.11,.68,steel,.11)
+  b.box(0,10.06,19.79,13.68,4.97,.26,brass,.12)
+  for(const s of sides) {
+    for (const x of [2.73,5.98]) {
+      b.box(s*x,14.71,19.97,.16,4.49,.162,steel)
+      b.box(s*x,12.82,19.97,.29,.55,.294,marble)
+    }
+    b.box(10.2*s,6.42,19.43,.52,12.96,.63,steel)
+    b.box(10.2*s,11.56,19.43,1.03,.58,1.02,marble)
+    b.bar(6.8*s,10,15.3*s,10,19.88,.47,.26,steel)
+    b.bar(6.8*s,10,13.4*s,12.01,19.88,.19,.14,marble)
+    b.bar(6.8*s,10,16.28*s,7.6,19.88,.19,.14,marble)
+  }
+  b.wash(palette,'rail')
+}
+
 // Openwork parapets along the track edges and on the arrival side.
 function boundary(b) {
   for(const side of sides) {
@@ -515,6 +613,7 @@ export function build(scene) {
   const animate=[], glows=[]
   panorama(group,palette,1,rand)
   pavement(group,rand)
+  gallery(group,rand)
   const hall = new Masonry()
   concourse(hall)
   boundary(hall)
@@ -523,6 +622,7 @@ export function build(scene) {
   metropolis(skyline,rand)
   vault(group,skyline,glows)
   crown(skyline,group,glows)
+  timetable(group,skyline)
   skyline.mesh(group)
   streamliner(group,animate)
   sign(group,'06',-6.8,1.89,9.694,1.15,1.12)
