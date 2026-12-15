@@ -4,6 +4,49 @@ import { Masonry, brush, paint, paper, patina, randomGenerator, stroke, wash } f
 // From the concourse, both outer stairs climb to the galleries. The
 // transverse footbridge crosses a second, lower route to the subway transfer.
 const level = 3.6
+// Each run is a [centre x, centre z, width, depth, height, floor] obstruction.
+// Platforms and furniture continue to use their own support geometry.
+const partitions = [
+  // Street entrance. The newsstand makes a short left cut toward the
+  // local stairs. The longer right corridor exits at the express stairs.
+  [-5.58,11.96,3.56,1.47,2.97,0],
+  [-7.19,14.79,.34,4.19,2.97,0],
+  [5.76,11.64,.42,4.77,3.25,0],
+  [7.32,14.18,3.54,.31,3.25,0],
+  [12.83,16.89,4.28,.42,2.57,0],
+  [-11.1,17.16,3.93,.47,1.12,0],
+  // A ticket hall below the crossover, with a walk-through office, a
+  // glazed transaction counter and an offset exit to the transfer stairs.
+  [-2.19,-.97,.32,4.69,3.15,0],
+  [1.94,.21,.32,2.33,3.15,0],
+  [-.125,1.224,3.81,.304,1.08,0],
+  [1.04,-3.17,2.12,.35,3.15,0],
+  [-9.56,1.05,4.91,.35,3.15,0],
+  [9.62,-.29,3.79,.32,3.15,0],
+  // A maintenance room on the back of the west side and an independent
+  // bypass along the east platform. Both connect behind the staircase.
+  [-11.79,-10.12,5.17,.39,3.15,0],
+  [-9.39,-12.57,.37,4.51,3.15,0],
+  [-11.06,-16.89,6.2,.35,3.15,0],
+  [9.28,-5.69,.35,4.91,3.15,0],
+  [11.87,-12.43,5.56,.44,3.15,0],
+  [6.33,-16.58,4.38,.34,2.53,0],
+  [-1.62,-16.95,3.35,.34,1.15,0],
+  // Upper platform. A pair of staggered windbreaks leave two passes
+  // across the bridge, plus breaks in the sightline from either gallery.
+  [-6.98,-2.11,.41,2.55,2.67,level],
+  [3.44,.246,.43,2.31,2.67,level],
+  [-10.43,-4.04,2.85,.36,2.63,level],
+  [-13.86,-9.03,3.97,.38,2.81,level],
+  [11.29,-2.85,4.45,.36,2.97,level],
+  [14.12,-9.72,3.61,.36,2.72,level],
+  [9.68,-9.14,1.36,2.75,1.1,level],
+  [7.85,-13.33,4.72,.43,2.67,level],
+  [-9.53,-15.73,.41,4.53,2.9,level],
+  [-6.21,-17.85,6.24,.32,2.9,level],
+  [-2.51,-14.02,.39,2.04,1.13,level],
+]
+
 export const map = {
   bounds: [16, 19],
   start: [0, 15.8, 0],
@@ -19,6 +62,7 @@ export const map = {
     [-6.7,-8.3,1.2,3,1.07], [6.7,-8.3,1.2,3,1.07],
     [-12.4,-6,1.85,1.85,2.8,level], [12.4,-6,1.85,1.85,2.8,level],
     [-6.1,-15.3,2.6,1,1.05,level], [6.1,-15.3,2.6,1,1.05,level],
+    ...partitions,
   ],
   stairs: [
     [-12.5,8.65,4.8,7.3,level,'-z'], [12.5,8.65,4.8,7.3,level,'-z'],
@@ -37,6 +81,7 @@ export const map = {
     [-8.5,-8.62,1.18,1.18,1.18,'crate'], [11.17,-10.46,.64,.64,.92,'core',level],
     [8.22,-.32,1.15,1.15,1.15,'crate',level], [-4.58,-14.25,.66,.66,1.1,'vase',level],
     [4.91,-11.18,4.3,.08,2.8,'glass'], [-4.91,-11.18,4.3,.08,2.8,'glass'],
+    [-.125,1.21,3.81,.08,1.97,'glass',1.08],
   ],
   spawns: [
     [1.53,9.85], [-3.93,6.55], [10.1,3.66,level], [-12.7,2,level],
@@ -194,7 +239,9 @@ function hardware(b) {
   luggage(b,6.63,.47,-7.56,-1.49)
   luggage(b,-5.63,4.07,-15.25,-.14)
   bundles(b,5.63,4.07,-15.21,.25)
-  for(const [x,z,w,d,h,y=0] of map.boxes) {
+  for(const box of map.boxes) {
+    const [x,z,w,d,h,y=0]=box
+    if(partitions.includes(box))continue
     if(h<2)continue
     // Recessed pipes with clamps, enamel instrument boxes, riveted corners.
     b.at(x,y,z,0,()=>{
@@ -249,8 +296,137 @@ function litter(group,animate){
   })
 }
 
-// Wayfinding, printed route bulletins and illuminated arrival times all
-// share one extra atlas. The board hangs above the lower walking route.
+// Closed newsstand, painted maintenance panels and information screens.
+// The same footprints drive collision, route planning and the tile shadows.
+function concourse(b,panels,ctx) {
+  const rand=randomGenerator(805)
+  for(let i=7;i<16;i++){
+    ctx.save()
+    ctx.translate(256*(i%4),128*Math.floor(i/4))
+    ctx.beginPath()
+    ctx.rect(0,0,256,128)
+    ctx.clip()
+    ctx.fillStyle=wash(ctx,['#2e444e','#44575e','#2a3d48'],0,0,0,128)
+    ctx.fillRect(0,0,256,128)
+    if(i===7) {
+      // Paperback and magazine spines under a low roll-down shutter.
+      for(let j=0;j<4;j++){
+        for(let k=0;k<12;k++){
+          const x=5+k*20.5,y=6+j*30
+          ctx.fillStyle=['#e4c278','#517b82','#e1e3cf','#ac715a','#81908d'][Math.floor(rand()*5)]
+          ctx.fillRect(x,y,19,27)
+          ctx.fillStyle=k%2?"#32454b85":"#f4eed8a8"
+          ctx.fillRect(x+2,y+3,15,3)
+          ctx.fillRect(x+2,y+9,9+rand()*5,9+rand()*5)
+        }
+        ctx.fillStyle='#afa88e'
+        ctx.fillRect(1,31+j*30,255,3)
+      }
+    }else if(i<11 || i===15) {
+      ctx.fillStyle=i===8?'#c9ac67':'#f1efe0'
+      ctx.fillRect(0,6,256,4)
+      ctx.save()
+      ctx.scale(1,i===10?3.35:2.8)
+      text(ctx,['Canal News','Transfers','Tickets','Staff only'][i===15?3:i-8],31,128,i===10?20:24,'#eff1ec')
+      ctx.restore()
+    }else if(i===11){
+      for(let j=0;j<6;j++) {
+        const x=j*43
+        ctx.fillStyle=j%3?'#688484':'#567470'
+        ctx.fillRect(x,0,40,128)
+        ctx.fillStyle='#2e4247'
+        for(let k=0;k<6;k++)ctx.fillRect(x+9,13+3*k,23,1.5)
+        ctx.fillRect(x+29,63,6,14)
+        text(ctx,String(j+17),9,x+20,47,'#decda4')
+      }
+    }else if(i===12) {
+      ctx.fillStyle='#b69b72'
+      ctx.fillRect(3,4,250,120)
+      for(let j=0;j<6;j++) newsprint(ctx,rand,25+j*41,52+rand()*22,38,.18*(rand()-.5),j%2)
+    }else if(i===13){
+      ctx.lineWidth=4
+      ctx.strokeStyle='#d2b366'
+      ctx.beginPath()
+      ctx.arc(128,64,48,0,PI*2)
+      ctx.stroke()
+      text(ctx,'C',75,128,68,'#f1d892')
+      for(const x of [5,185])ctx.fillRect(x,61,66,5)
+    }else{
+      ctx.fillStyle='#b3c1be'
+      ctx.fillRect(0,0,256,128)
+      for(let j=0;j<12;j++) {
+        const x=rand()*256
+        stroke(ctx,j%3?'#8ba6a8':'#c8ceca',4,x,0,x-49,49,x-49,128)
+      }
+      for(const [j,color] of ['#4d7068','#4b6b85','#bd9056'].entries()){
+        stroke(ctx,color,4,0,30+j*18,78,30+j*18,128,80+j*18,256,80+j*18)
+        for(let a=0;a<5;a++){
+          ctx.fillStyle='#354c59'
+          ctx.fillRect(146+23*a,77+j*18,6,6)
+        }
+      }
+      text(ctx,'YOU ARE HERE',12,191,24,dark)
+      stroke(ctx,dark,2,160,34,160,48,136,72)
+    }
+    ctx.restore()
+  }
+
+  for(const [i,[x,z,w,d,h,y]] of partitions.entries()){
+    const yaw=w<d?PI/2:0
+    const width=Math.max(w,d),depth=Math.min(w,d)
+    const news=i===0, service=i>=10 && i<13
+    const trim=service?'#476566':news?'#846b50':'#335455'
+    const short=h<1.6
+    b.at(x,y,z,yaw,()=>{
+      b.box(0,h*.5,0,width-.042,h,depth-.042,service?'#839696':concrete,.023)
+      b.box(0,.098,0,width,.196,depth,trim,.016)
+      b.box(0,h-.066,0,width,.132,depth,short?steel:trim,.018)
+      for(const s of sides){
+        b.box(s*(width*.5-.046),h/2,0,.092,h,depth,iron,.01)
+      }
+      const n=Math.ceil(width/.84)
+      for(let j=1;j<n;j++)b.box(width*(j/n-.5),h*.5,0,.025,h-.19,depth-.025,steel)
+      if(short){
+        b.box(0,.87,0,width-.1,.056,depth-.009,iron)
+        for(const j of sides) b.box(0,.756+.038*j,0,width-.1,.022,depth-.011,trim)
+        return
+      }
+      const span=Math.min(2.12,width-.31)
+      b.box(0,h-.28,0,width-.1,.195,depth-.026,trim)
+      b.box(0,h-.411,0,width-.1,.038,depth-.018,caution)
+      b.box(0,1.424,0,span+.064,1.303,depth-.004,iron)
+      for(const s of sides)b.at(0,0,0,s<0?PI:0,()=>{
+        const sign=(u,v,l,k,tile)=>{
+          const [px,py,pz]=b.world([u,v,depth*.5+.005])
+          panels.quad(px,py,pz,l,k,yaw+(s<0?PI:0),tile)
+        }
+        if(news){
+          sign(0,2.51,3.29,.484,8)
+          if(s>0){
+            sign(0,1.43,3.26,1.35,7)
+            for(let j=0;j<6;j++)b.box(0,2.18-.055*j,depth*.5+.007,3.31,.043,.041,steel)
+            b.box(0,.721,0,3.41,.113,depth,'#966b43')
+            return
+          }
+        }
+        if(service && s>0){
+          sign(0,h-.42,2.19,.382,15)
+          sign(0,1.46,3.17,2.18,11)
+          return
+        }
+        if ([1,6,7,9,19,20,24].includes(i))
+          sign(0,h-.38,span,.347,i===6||i===7?10:9)
+        const art=(i+(s<0?2:0)+(i>=19?1:0))%6
+        sign(0,1.424,span,1.24,[12,5,14,6,13,4][art])
+      })
+    })
+  }
+  // Directional fascia over the new breakable window.
+  b.box(-.125,3.115,1.383,4.14,.367,.137,iron)
+  panels.quad(-.125,3.115,1.46,3.12,.343,0,10)
+}
+
+// Wayfinding, printed route bulletins and illuminated arrival times share one atlas.
 function boards(group,b) {
   const c=paper(1024,512)
   const panels=new Panels()
@@ -335,6 +511,7 @@ function boards(group,b) {
       panels.quad(s*20.99,y,z,4.15,2.05,-s*PI/2,4+(i+(s<0?1:0)+(y>4?1:0))%3)
     }
   }
+  concourse(b,panels,c)
   panels.mesh(group,paint(c))
 }
 
@@ -778,7 +955,9 @@ function bench(b,w,d,h) {
 }
 
 function structure(b,panels) {
-  for (const [x,z,w,d,h,y=0] of map.boxes) {
+  for (const box of map.boxes) {
+    const [x,z,w,d,h,y=0]=box
+    if(partitions.includes(box))continue
     b.at(x,y===3.15?0:y,z,0,() => {
       if(y===3.15) slab(b,w,d)
       else if(h>2) pillar(b,panels,x,z,w,d,h,y)
