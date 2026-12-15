@@ -22,6 +22,14 @@ The phase diagram in [Seroyer et al., *The Kinetic Chain in Overhand Pitching*](
 
 The [timings](../src/motion.js) are tuned for play. A can leaves the hand after 106 ms, a mug after 128 ms and a brick after 164 ms. The windup runs on the player clock. At release, the renderer samples the last grip pose and the object starts turning and falling on the world clock. The [action tests](../test/actions.test.js) check release and impact separately and replay the Rooftop catch and kick.
 
+## Stagger and recovery
+
+In the short [SUPERHOT Steam loop](https://store.steampowered.com/app/322500/SUPERHOT/), an item rotates into view above the struck character. At four samples per second, the silhouette separates from the character over several samples. The player needs to see both the reaction and the catch opportunity. In Last Shot the original throw deflects low and the dislodged item arcs to the other side. The Catch prompt appears after contact.
+
+Drew Adams explains how body parts lag a change of direction in [Follow-through and Overlapping Action](https://www.animationmentor.com/blog/follow-through-and-overlapping-action-the-12-basic-principles-of-animation/). Dave Burgess describes how motion and holds convey weight in [Timing](https://www.animationmentor.com/blog/timing-the-12-basic-principles-of-animation/). The [Rooftop clip](stagger.mp4) shows that idea in the game. The shoulders recoil first. The head tips back as the hand opens, then the knees bend to absorb the step. The character regains balance before pursuing the player again.
+
+The timing is our own. A mug staggers a ranger for 0.80 world seconds. A brick moves the same character farther and holds them for about 0.86 world seconds. The [stagger tests](../test/stagger.test.js) track hand continuity, the order of the head and hip motions, planted feet, interrupted attacks and recovery against obstacles.
+
 ## Art direction
 
 * [Arcane production interviews and breakdown clips](https://www.netflix.com/tudum/features/arcane-season-two-behind-the-scenes) — cool silhouettes against a warm pool of light, diagonal staging, and small sharp highlights on dark costumes. Give each location its own dominant light and reserve hot red for danger.

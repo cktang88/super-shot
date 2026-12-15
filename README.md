@@ -42,7 +42,9 @@ On a touchscreen, drag the left stick to move and swipe to look. Use the labeled
 
 Every shot travels at 7.5 world units per second, including reflected shots. At 10% speed a shot covers just 0.75 units per second. Aim ahead of a moving target. The entrance timer runs at normal speed while you play. Pausing freezes it. Amber arrows count down entrances outside your view. If the spot is occupied when the timer expires, the next entrance gets a fresh five seconds.
 
-There are no reloads. Throw an empty item or swap it for something nearby. Look for mugs, cans, books, staplers, handsets and bricks on the ground, desks, benches and rooftop equipment. Left click or press **Q** to throw one. A hit can knock an item loose for a midair catch. A kick disarms an opponent at close range and can finish a staggered one.
+There are no reloads. Throw an empty item or swap it for something nearby. Look for mugs, cans, books, staplers, handsets and bricks on the ground, desks, benches and rooftop equipment. Left click or press **Q** to throw one. A thrown item interrupts an armed opponent, sends their item tumbling toward you and makes them stumble. Watch for **Catch** after impact. A second throw or a kick can finish an unarmed enemy. The bottle can stagger a group and the disc still returns.
+
+[Watch a mug hit, midair catch and recovery on Rooftop](docs/stagger.mp4). The HUD is hidden for a clear view of the footwork.
 
 After a run, **Watch replay** resimulates the same inputs and random seed with pauses compressed. Replay is available for the most recent run up to 60,000 captured frames. Press Space or Esc to skip.
 
