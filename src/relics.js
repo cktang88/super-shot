@@ -428,8 +428,9 @@ export function createHands() {
     const punch = beat(a.punch, .105, .323)
     const fist = punchSide === 1 ? r : l
     const backup = punchSide === 1 ? l : r
-    place(fist, punch, .021*punchSide, -.03, -.74, .38, .064*punchSide, -.95*punchSide)
-    place(backup, punch, -.275*punchSide, -.13, -.337, .24, -.38*punchSide, .18*punchSide)
+    place(fist, punch, .027*punchSide, -.018, -.635, .61, .38*punchSide, -.91*punchSide)
+    place(backup, punch, -.275*punchSide, -.13, -.337, .24,
+      (kind === 'fists' ? -1.21 : -.38)*punchSide, .18*punchSide)
     const activeTip = punchSide === -1 && kind === 'fists' ? l : mount
     if (tip.parent !== activeTip) activeTip.add(tip)
     if (!melee) {
@@ -470,7 +471,8 @@ export function createHands() {
       }
     }
     if (both) {
-      const grip = leftTarget.set(-.033, .031, kind === 'stream' ? -.21 : -.278).applyQuaternion(r.quaternion).add(r.position)
+      const grip = leftTarget.set(-.033, kind === 'lance' ? .048 : .038, kind === 'stream' ? -.21 : -.278)
+        .applyQuaternion(r.quaternion).add(r.position)
       place(l, 1 - Math.max(guard, punch, sprint), grip.x, grip.y, grip.z,
         1.23 + r.rotation.x, -.19 + r.rotation.y, .39 + r.rotation.z)
       support = .20 + guard*.61
