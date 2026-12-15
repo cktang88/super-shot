@@ -21,7 +21,14 @@ import { maps } from './src/levels.js'
 
 const events = []
 const game = new Game(maps[0], 0, 1, false, name => events.push(name))
+const idle = { x: 0, z: 0 }
+const marked = game.warnings[0].pos.clone()
+game.update(4.999, idle)
+assert.equal(game.enemies.length, 0)
+game.update(.001, idle)
 const enemy = game.enemies[0]
+assert.ok(marked.equals(enemy.pos))
+events.length = 0
 const item = enemy.kind
 game.pos.copy(enemy.pos).z += 2
 assert.equal(game.target()?.action, 'Disarm')
@@ -35,6 +42,8 @@ assert.equal(game.catches, 1)
 assert.deepEqual(events, ['disarm', 'catch'])
 JS
 ```
+
+When checking spawns, compare the original marker ID and position to the actor after five active seconds. Camp an entrance and verify a replacement gets its own full countdown with no false burst at the canceled mark. Check offscreen cues, pause and a slow display. For flight, compare distance traveled per **world** second for both sides and a reflection. Check that aiming at the original position of a crossing opponent can miss.
 
 Extend the affected case with its opposite. Try a blocked reach behind cover, a missed catch, a reflected bolt or a dash during cooldown. Compare identical input durations at 30, 60 and 120 Hz. Check that a pause freezes state and that a restart clears stale projectiles, timers and pressed inputs.
 

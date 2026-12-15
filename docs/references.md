@@ -14,7 +14,7 @@ I sampled frames from six official trailers and the short embedded loops on the 
 
 In [a 2018 Steam reply](https://steamcommunity.com/app/322500/discussions/1/1727575977560396290/#c1736589519987260829), Sandra from the SUPERHOT Team attributes the slow passage of time at rest to small involuntary body movements. The [No Restart challenge description](https://www.trueachievements.com/game/SUPERHOT/walkthrough/4) separately lists a complete time stop as a special rule.
 
-Last Shot uses its own idle rate of 10% from the opening frame. A two-second wait advances the simulation by 200 milliseconds. The [replay test](../test/replay.test.js) checks that the opening projectile and runner move at 30, 60 and 120 Hz and arrive at the same positions on replay. Pause halts the simulation.
+Last Shot uses its own idle rate of 10% from the opening frame. A two-second wait advances the simulation by 200 milliseconds. Entrance warnings use a separate five-second active clock, so the player gets the same notice at rest or in motion. The [replay test](../test/replay.test.js) checks that, after the countdown, the opening projectile and runner move at 30, 60 and 120 Hz and arrive at the same positions on replay. Pause halts the simulation.
 
 ## Throwing and catching
 

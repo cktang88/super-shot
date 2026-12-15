@@ -1,6 +1,6 @@
 # Last Shot
 
-A first-person city thriller played in slow motion. Stand still to slow the world to 10% speed. Shots and enemies keep moving, even before your first input. Press P or Esc to pause. Move to accelerate time, dash through a glass partition, or knock an item loose and catch it before it lands.
+A first-person city thriller played in slow motion. Stand still to slow the world to 10% speed. Every arrival starts with five seconds of rising heat, sparks and a visible countdown. Press P or Esc to pause. Move to accelerate time, dash through a glass partition, or knock an item loose and catch it before it lands.
 
 ![The opening encounter on Rooftop, captured in the game](docs/gameplay.webp)
 
@@ -14,7 +14,7 @@ Run `npm ci` and `npm run dev` with Node.js 22.12 or later, then open [localhost
 
 | Location | What to look for |
 | --- | --- |
-| Rooftop | A shot already in flight, glass windbreaks and a nearby blade |
+| Rooftop | An opening near miss, glass windbreaks and a nearby blade |
 | High Line | A passing train and two glass screens across the approach |
 | The Works | Concrete columns, open construction bays and a returning disc |
 | Headquarters | An office atrium with three routes up to the crossing |
@@ -23,7 +23,7 @@ Run `npm ci` and `npm run dev` with Node.js 22.12 or later, then open [localhost
 
 [View gameplay from all six locations](docs/locations.webp)
 
-[Watch a mug throw, midair catch and kick on Rooftop](docs/rooftop.mp4) in a continuous 60 fps WebGPU capture at normal game speed with the HUD hidden. The sound comes from the game’s Web Audio synthesizer, rendered offline from the same input sequence.
+[Watch the countdown, mug throw, midair catch and kick on Rooftop](docs/rooftop.mp4) in a continuous 30 fps WebGPU capture at normal game speed with the HUD hidden. The sound comes from the game’s Web Audio synthesizer, rendered offline from the same input sequence.
 
 ## Controls
 
@@ -40,6 +40,8 @@ Run `npm ci` and `npm run dev` with Node.js 22.12 or later, then open [localhost
 
 On a touchscreen, drag the left stick to move and swipe to look. Use the labeled buttons for actions. On desktop, try **E** up close to disarm a figure and **E** again to make an airborne catch. The crimson trails show incoming shots. Black objects with a mint marker can be picked up.
 
+Every shot travels at 7.5 world units per second, including reflected shots. At 10% speed a shot covers just 0.75 units per second. Aim ahead of a moving target. The entrance timer runs at normal speed while you play. Pausing freezes it. Amber arrows count down entrances outside your view. If the spot is occupied when the timer expires, the next entrance gets a fresh five seconds.
+
 There are no reloads. Throw an empty item or swap it for something nearby. Look for mugs, cans, books, staplers, handsets and bricks on the ground, desks, benches and rooftop equipment. Left click or press **Q** to throw one. A hit can knock an item loose for a midair catch. A kick disarms an opponent at close range and can finish a staggered one.
 
 After a run, **Watch replay** resimulates the same inputs and random seed with pauses compressed. Replay is available for the most recent run up to 60,000 captured frames. Press Space or Esc to skip.
@@ -49,6 +51,7 @@ After a run, **Watch replay** resimulates the same inputs and random seed with p
 ![The live title scene, rendered with the same character rig as gameplay](docs/title.webp)
 
 - [Simulation](src/game.js) runs movement, projectiles, encounters and breakables on separate player and world clocks. [Collision and routing](src/space.js) cover stairs, raised floors and the space beneath them.
+- [Entrance cues](src/arrival.js) use four batches for heat on the floor, rising air, sparks and digits. [Footwork](src/gait.js) tracks planted feet while the upper body turns. [Tailoring](src/suiting.js), [fabric shading](src/fabric.js) and [portraits](src/portrait.js) distinguish the three roles.
 - [Title](src/title.js), [characters](src/sentinels.js), [hands and props](src/relics.js) and [locations](src/levels.js) use procedural geometry. The title tracks the pointer and respects reduced motion. [Audio](src/audio.js) is synthesized with Web Audio.
 - [Three.js r187](https://threejs.org/) uses WebGPU with a WebGL2 fallback. The [TSL pipeline](src/pipeline.js) combines painted surfaces, screen-space bounce light and ray-marched floor reflections. High adds denoised [GT-VBAO](https://github.com/norio/three-gtvbao), sun shafts and FXAA. Screen-space lighting can only sample surfaces in the camera view. Low skips the expensive screen effects.
 - Medium and High enable optional lens effects. Switch them off in Settings for a flat projection. The [framing study](docs/references.md#field-of-view-and-motion) explains the 60° vertical field of view and how the two camera passes line up.
