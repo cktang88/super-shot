@@ -1,19 +1,7 @@
-// All instruments, the stereo room and the effects are synthesized locally.
+import { Score } from './score.js'
 const clamp = n => Math.min(1, Math.max(0, n))
 const hz = note => 440 * 2 ** ((note - 69) / 12)
 const vary = () => .97 + Math.random() * .06
-
-// Bass and three upper voices. The second pass answers the first an octave down.
-const score = [
-  [38, 53, 57, 64], [34, 53, 57, 62], [31, 53, 58, 62], [33, 52, 55, 62],
-  [29, 52, 57, 60], [36, 52, 55, 62], [34, 53, 57, 62], [33, 52, 56, 61],
-]
-const melody = [
-  [76, 0, 0, 77, 0, 72, 0, 0], [69, 0, 0, 0, 0, 0, 65, 0],
-  [0, 0, 67, 0, 69, 0, 70, 0], [69, 0, 0, 0, 0, 0, 0, 0],
-  [72, 0, 0, 0, 76, 0, 0, 77], [74, 0, 0, 0, 0, 0, 67, 0],
-  [69, 0, 0, 65, 0, 62, 0, 0], [64, 0, 0, 0, 0, 0, 73, 0],
-]
 
 function noiseBuffer(ctx, stereo) {
   const buffer = ctx.createBuffer(stereo ? 2 : 1, ctx.sampleRate * (stereo ? 1.8 : 2), ctx.sampleRate)
@@ -156,13 +144,12 @@ export class Soundscape {
       hall.buffer = noiseBuffer(ctx, true)
       hall.connect(mix)
       this.fx.connect(gain(ctx, hall, .18))
-      this.track.connect(gain(ctx, hall, .47))
-      this.strings = ctx.createPeriodicWave(
-        new Float32Array(11),
-        Float32Array.of(0, 1, .39, .26, .24, .14, .11, .06, .05, .03, .02)
-      )
-      this.next = ctx.currentTime + .04
-      this.step = 0
+      this.filter = ctx.createBiquadFilter()
+      this.filter.type = 'lowpass'
+      this.filter.frequency.value = 12500
+      this.filter.Q.value = .2
+      this.filter.connect(this.orchestra)
+      this.score = new Score(ctx,this.filter)
       this.then = ctx.currentTime
     }
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {})
@@ -206,86 +193,22 @@ export class Soundscape {
     this.tone(out, t, f * 3.13, f * 3.11, duration * .31, volume * .17)
   }
 
-  chord(t, notes, beat, energy) {
-    const duration = 8 * beat
-    const bus = this.ctx.createBiquadFilter()
-    bus.type = 'lowpass'
-    bus.frequency.setValueAtTime(280, t)
-    bus.frequency.exponentialRampToValueAtTime(800 + 1400 * energy, t + duration * .64)
-    bus.frequency.exponentialRampToValueAtTime(340, t + duration * 1.3)
-    bus.connect(this.orchestra)
-    notes.forEach((n, i) => {
-      const channel = panTo(bus, [0, -.54, .48, -.14][i])
-      const amp = gain(this.ctx, channel, 0)
-      const peak = i === 0 ? .09 : .036
-      amp.gain.setValueAtTime(0, t)
-      amp.gain.linearRampToValueAtTime(peak, t + duration * .27)
-      amp.gain.linearRampToValueAtTime(peak * .8, t + duration * .83)
-      amp.gain.linearRampToValueAtTime(0, t + duration * 1.31)
-      for (const detune of [-5, 5]) {
-        const osc = this.ctx.createOscillator()
-        osc.setPeriodicWave(this.strings)
-        osc.frequency.value = hz(n)
-        osc.detune.value = detune
-        osc.connect(amp)
-        osc.start(t)
-        osc.stop(t + duration * 1.31)
-      }
-    })
-  }
-
-  // Only schedule just ahead of the audio clock so the tempo can follow the player.
   update(mode, timeScale) {
     if (!this.ctx || this.ctx.state !== 'running') return
     const now = this.ctx.currentTime
     if (mode !== this.mode) {
       this.mode = mode
-      const level = mode === 'pause' ? .27 : mode === 'play' ? .83 : mode === 'menu' ? 1 : .52
-      this.orchestra.gain.setTargetAtTime(level, now, .18)
+      const level = mode === 'pause' ? .28 : mode === 'play' ? 1 : mode === 'menu' ? .83 : .58
+      this.orchestra.gain.setTargetAtTime(level, now, .15)
     }
+    // Open the top of the mix as the player moves. Even when the scene
+    // stands still the backbeat stays clear and the track keeps its pitch.
     const target = mode === 'play' ? clamp(timeScale) : 0
-    this.motion += (target - this.motion) * (1 - Math.exp((this.then - now) * 2.8))
+    this.motion += (target - this.motion) * (1 - Math.exp((this.then - now) * 3.7))
     this.then = now
-    this.next = Math.max(now + .005, this.next)
-    while (this.next < now + .14) {
-      const beat = 30 / (80 + 38 * this.motion)
-      if (this.music * this.master > 0) this.beat(this.next, beat, this.motion)
-      this.next += beat
-      this.step = (this.step + 1) % 128
-    }
-  }
-
-  beat(t, beat, energy) {
-    const bar = Math.floor(this.step / 8) % 8
-    const pos = this.step % 8
-    const notes = score[bar]
-    const out = this.orchestra
-    if (!pos) this.chord(t, notes, beat, energy)
-    const lead = melody[bar][pos]
-    if (lead && this.mode !== 'pause') {
-      const f = lead - (this.step >= 64 ? 12 : 0)
-      const level = .078 * (1 - energy * .62)
-      this.chime(panTo(out, -.18), t, f, level, 2.6)
-      this.chime(panTo(out, .52), t + beat * 1.5, f, level * .29, 1.4)
-    }
-    // A soft alternating clock escapement dissolves into metallic percussion.
-    if (pos % 2 === 0) {
-      const tick = pos % 4 === 0
-      const channel = panTo(out, tick ? -.34 : .37)
-      this.rush(channel, t, tick ? 3400 : 2600, 1450, .08, .047)
-      this.tone(channel, t + .012, tick ? 1380 : 970, 730, .052, .018)
-    }
-    if (this.mode !== 'play') return
-    if (!pos || (energy > .26 && pos === 3) || (energy > .62 && pos === 6)) {
-      this.tone(out, t, 117, 43, .45, .11 + .18 * energy)
-      this.rush(out, t, 760, 110, .25, .19 * energy)
-    }
-    if (energy > .2) {
-      const note = hz(notes[[0, 1, 2, 1, 0, 2, 3, 1][pos]])
-      this.tone(out, t, note, note, beat * 1.8, energy * .098, 'triangle', .018)
-      if (pos === 4) this.rush(out, t, 1950, 410, .5, .16 * energy)
-      if (pos % 2) this.rush(out, t, 7000, 3900, .095, energy * .043)
-    }
+    const cutoff=mode==='pause' ? 1350 : mode==='play' ? 8250+11600*this.motion : 12500
+    this.filter.frequency.setTargetAtTime(cutoff,now,.07)
+    this.score.update(this.master*this.music>0)
   }
 
   play(name, kind, pan = 0) {

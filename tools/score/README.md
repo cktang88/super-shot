@@ -31,3 +31,21 @@ the same arrangement point to compare hooks without lead-in time.
 In `score.py`, note starts and lengths are measured in sixteenths within the
 current bar. Each riff is a sequence of (start, semitone offset, length).
 The room, delay, bass ducking and final mix are in `studio.py`.
+
+## Listening panel
+
+Three reviewers heard the numbered excerpts independently. We chose the
+three lowest rank sums. Blacktop opens the cycle, Deadline lifts the pace
+and First Light brings back a longer melody before the repeat.
+
+| Cue | Judge A | Judge B | Judge C | Rank sum |
+|---|---:|---:|---:|---:|
+| Blacktop | 2 | 1 | 2 | 5 |
+| Deadline | 1 | 2 | 4 | 7 |
+| First Light | 4 | 3 | 1 | 8 |
+| Underpass | 3 | 4 | 5 | 12 |
+| Wet Asphalt | 5 | 5 | 3 | 13 |
+
+The game crossfades over 1.2 seconds, softens the top end at rest and ducks
+the music in pause. Deadline runs slightly lower to leave space for cues
+during its busiest fills.
