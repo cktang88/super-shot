@@ -23,22 +23,38 @@ function engrave(phase, coverage) {
   return mix(cut,coverage,stroke(footprint,.26,.54))
 }
 
+// Keep the pen lines in the leather's local coordinates as the hand
+// turns. Change density with the projected footprint instead of widening
+// the strokes when the wrist passes very close to the camera.
+function filaments(phase,width) {
+  const size=fwidth(phase)
+  const close=mix(engrave(phase.mul(4),width),engrave(phase.mul(2),width),stroke(size,.07,.16))
+  const far=mix(engrave(phase,width),engrave(phase.mul(.5),width),stroke(size,.31,.57))
+  return mix(close,far,stroke(size,.158,.31))
+}
+
 function textile(grade,cloth,boot=false) {
-  // Swept cuts bend around knuckles, fingers and boot toes. Project through
-  // the part's local volume so the marks travel with the glove when it turns.
   const p=positionGeometry
-  const base=p.dot(boot ? vec3(46,-168,233) : vec3(65,-89,235))
-    .add(sin(p.dot(vec3(83,60,49))).mul(.43))
-  const phase=base.add(sin(base.mul(1.37)).mul(.14))
-  const shine=normalView.dot(vec3(-.49,.72,.49))
-  const taper=stroke(shine,.71,.991).mul(mix(.64,.43,cloth)).add(grade.mul(.071))
-  const cuts=engrave(phase,taper)
-  const hatching=cuts.mul(stroke(shine,.68,.84)).mul(.86)
-  const crease=stroke(sun,.974,.993).mul(mix(.84,.47,cloth))
-  const rim=reverse(facing,.09,.23).mul(stroke(sun,-.6,.61))
-  const glint=stroke(reflected.y,.87,.968).mul(stroke(sun,.07,.38))
-  return hatching.max(crease).max(rim.mul(.84)).max(glint.mul(.32))
-    .mul(grade.mul(.41).add(.65)).add(.025)
+  // The main run curves over the volume of each knuckle. Short, oblique
+  // return strokes break up the shaded ends of the cuts.
+  const bow=p.x.mul(p.x).sub(p.y.mul(p.y).mul(.61)).mul(2370)
+  const warp=sin(p.dot(vec3(117,94,68)))
+  const phase=p.dot(boot ? vec3(159,-313,302) : vec3(103,-124,437)).add(bow).add(warp.mul(.62))
+  const folds=sin(p.dot(vec3(94,53,241)).add(warp.mul(2))).mul(.024)
+  const shine=normalView.dot(vec3(-.49,.72,.49)).add(folds)
+  const pool=stroke(shine,.765,1.015)
+  const taper=pool.mul(.53).add(.054)
+  const cuts=filaments(phase,taper)
+  const cross=engrave(p.dot(vec3(-311,170,212)).add(warp),pool.mul(.34))
+  const wash=pool.mul(.407).add(cuts.mul(.211)).add(cross.mul(.058))
+  const leather=wash.mul(mix(1,.72,cloth)).mul(stroke(shine,.69,.88))
+  // Leave short unprinted flashes at changes of curvature. Interrupt the
+  // inner rim on the shadow side, leaving a solid black outside contour.
+  const crease=stroke(sun.add(folds.mul(.47)),.967,1.008).mul(mix(.86,.58,cloth))
+  const rim=reverse(facing,.085,.202).mul(stroke(sun,-.57,.61))
+  const glint=stroke(reflected.y.add(folds),.926,.994).mul(stroke(sun,.04,.47))
+  return leather.max(crease).max(rim.mul(.84)).max(glint.mul(.51))
+    .mul(grade.mul(.41).add(.65)).add(.018)
 }
 
 function plate(grade) {

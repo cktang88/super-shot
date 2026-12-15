@@ -97,10 +97,10 @@ function sculpt(kind) {
       prev = band
     })
   }
-  const width = heavy ? 225 : fast ? 167 : 185
+  const width = heavy ? 233 : fast ? 178 : 198
   const neck = heavy ? 74 : fast ? 58 : 62
   const bulk = heavy ? 1.21 : fast ? .94 : 1
-  const waist = heavy ? 187 : fast ? 148 : 162
+  const waist = heavy ? 194 : fast ? 153 : 166
 
   // Sections in mm around a 1.80 m figure. Widths follow adult proportions
   // with extra ease at the shoulders, seat, cuffs and trouser hems.
@@ -126,7 +126,13 @@ function sculpt(kind) {
   for(const s of [-1,1]) {
     const j=s===-1?0:SIDE
     const sleeve = rows=>{
-      const sections=rows.map(([y,x,z,u=0,v=0])=>[y,x*bulk,z*bulk,u,v])
+      // Give the fabric enough slack to bunch around the elbow. Keep
+      // the narrow white cuff fitted to the gloved wrist.
+      const sections=rows.map(([y,x,z,u=0,v=0])=>{
+        const fullness=pivot===WRIST+j ? .04+.31*min(1,max(0,(y+292)/128)) : .175
+        const scale=bulk*(1+fullness)
+        return [y,x*scale,z*scale,u,v]
+      })
       cut(sections,14,1,.47)
       if(pivot===ARM+j) creases(sections,'sleeve',s,ribbon)
       if(pivot===WRIST+j) creases(sections,'cuff',s,ribbon)
@@ -160,7 +166,12 @@ function sculpt(kind) {
     cut([[-16,11,15,20,-39*s],[5,18,23,25,-38*s],[28,19,23,26,-35*s],
       [40,15,26,15,-29*s],[47,9,19,4,-25*s]],10,3,.26)
     const leg = rows=>{
-      const sections=rows.map(([y,x,z,a=0,b=0])=>[y,x*(heavy?1.15:1),z*(heavy?1.13:1),a,b*s])
+      const sections=rows.map(([y,x,z,a=0,b=0])=>{
+        const thigh=pivot===THIGH+j
+        const fullness=thigh ? .02+.26*min(1,max(0,(-y-39)/278)) : .29
+        const scale=(1+fullness)*(heavy?1.11:1)
+        return [y,x*scale,z*scale,a,b*s]
+      })
       cut(sections,15,.973,.44)
       creases(sections,pivot===THIGH+j?'thigh':'calf',s,ribbon)
     }
@@ -172,7 +183,7 @@ function sculpt(kind) {
     leg([[-415,53,59],[-398,57,65],[-374,52,60],[-344,49,57,-5],[-259,51,62,-9],
       [-199,57,68,-13],[-145,64,72,-14],[-106,64,72,-12],[-61,58,63,-7],[-39,61,69,1],
       [-14,57,66,5],[22,50,56,4],[43,39,45,2]])
-    cut([[-403,56,64],[-397,60,67],[-380,58,64]],16,6,.18)
+    cut([[-411,71,80],[-400,77,87],[-386,75,83]],16,6,.18)
     pivot = BOOT+j
     cut([[-99,58,144,64],[-94,62,147,65],[-82,62,147,65],[-78,59,144,64],
       [-62,60,142,64],[-47,58,133,56],[-37,56,110,37],[-16,53,85,20],
@@ -252,10 +263,10 @@ function tailoring(joints, motion, impact) {
     const fingers = vec3(palm.mul(.044),index.sub(1.5).mul(.011),index.mul(.003).add(.054)).mul(reach)
     const wind = motion.x.mul(5).sub(t.mul(8))
     const flap = vec3(
-      wind.sin().mul(.024).sub(motion.z.mul(.093))
-        .add(positionGeometry.x.mul(.32).mul(motion.y)),
-      wind.cos().mul(.021).add(motion.y.mul(.08)),
-      wind.mul(1.45).sin().mul(-.022).sub(motion.y.mul(.078)),
+      wind.sin().mul(.035).sub(motion.z.mul(.093))
+        .add(positionGeometry.x.mul(.14).mul(motion.y)),
+      wind.cos().mul(.032).add(motion.y.mul(.062)),
+      wind.mul(1.45).sin().mul(-.036).sub(motion.y.mul(.098)),
     )
     // Every triangle retains a center and seed. During the final fraction
     // of a fall the shapes fly apart, then contract into the debris burst.
@@ -267,7 +278,8 @@ function tailoring(joints, motion, impact) {
     return local.add(drift.mul(split))
   })()
 
-  material.colorNode = suitColor(worldNormal,impact)
+  const reach = varying(bone.mul(vec4(positionGeometry,1)).z)
+  material.colorNode = suitColor(worldNormal,impact,reach)
   return material
 }
 
@@ -448,7 +460,10 @@ export function createSentinel(kind = 'ranger') {
       if (foot) {
         boot.position.set(foot.x,foot.y,foot.z)
         boot.rotation.set(foot.pitch,foot.yaw,foot.roll,'YXZ')
-        pole.set(sin(foot.yaw)*.7+side*.17,0,1)
+        // Keep the knee over the second toe on a forward stride. Let it
+        // open toward the outside boot on a lateral transfer.
+        const spread=close ? .17 : .08+.11*Math.abs(strafe)-.14*travel
+        pole.set(sin(foot.yaw)*.6+side*spread,0,1)
       } else {
         // Isolated pose studies have no path or floor contacts.
         boot.position.set(side*width + travel*.18*strafe, .1 + lift*(.224-.094*step),
@@ -473,9 +488,9 @@ export function createSentinel(kind = 'ranger') {
         if (i===0) {
           const angle = (compact?.115:.47) + .08*move + .057*balance + .13*strafe-.26*leadStep
           const dip = (compact?.46:.33) + .1*move - aim*.54-.46*heightStep
-          offset.set(-.064+.019*sway+.011*balance+.022*strafe,
-            .353+.012*breath-.045*move+.45*heightStep-.013*sway,
-            (compact?.427:.383)+.21*leadStep-.019*move+.012*breath)
+          offset.set((compact?-.034:-.064)+.011*sway+.011*balance+.022*strafe,
+            (compact ? .412 : .365)+.012*breath-.019*move+.26*heightStep-.011*sway,
+            (compact ? .395 : .383)+.09*leadStep-.019*move+.012*breath)
           localYaw.setFromAxisAngle(upAxis,look*.62+turn*.061)
           offset.applyQuaternion(localYaw)
           hand.rotation.set(dip,angle,-.137+.105*strafe+.07*sway,'YXZ')
@@ -580,8 +595,8 @@ export function createSentinel(kind = 'ranger') {
       const reachUp=ramp((reach.y-.35)/.39)
       const reachOut=ramp((reach.z-.17)/.39)
       const swingBack=path ? path.elbowZ*stride*carry : 0
-      arm.position.set(side*((heavy ? .232 : fast ? .179 : .194)-.012*reachOut),
-        .486+.024*reachUp+.018*reachOut-.006*side*balance+
+      arm.position.set(side*((heavy ? .239 : fast ? .186 : .205)-.012*reachOut),
+        .499+.024*reachUp+.018*reachOut-.006*side*balance+
           side*(.008*carry*sway+(close ? 0 : .012*(1-focus))),
         -.006+.041*reachOut+.107*swingBack)
         .applyQuaternion(torso.quaternion).add(torso.position)
@@ -589,8 +604,8 @@ export function createSentinel(kind = 'ranger') {
       // when the hand drops and out as it rises above the shoulder.
       localYaw.copy(torso.quaternion).invert()
       offset.subVectors(hand.position,arm.position).applyQuaternion(localYaw)
-      const out=(close ? (maul ? .197 : .112) : i===0 ? .227 : .178)+
-        .117*bendFocus+.385*reachUp+.12*dip
+      const out=(close ? (maul ? .197 : .112) : i===0 ? .296 : .24)+
+        .108*bendFocus+.385*reachUp+.12*dip
       pole.set(side*out,-max(.21,offset.z),min(-.06,offset.y))
       pole.applyQuaternion(torso.quaternion)
       collapse?.arm(pole,i)

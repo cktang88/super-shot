@@ -68,22 +68,29 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
     }
     // Wind lifts the double vent away from the belt. The inner lip is
     // inked, with a narrow triangular reflection on the opposite edge.
-    const depth = coat ? 431 : short ? 292 : 350
-    const flare = player ? 35 : short ? 59 : coat ? 129 : 142
+    const depth = coat ? 535 : short ? 409 : 463
+    const flare = player ? 35 : short ? 191 : coat ? 208 : 237
     const edge=[], seam=[], sheen=[], hemRidge=[], cloth=[]
     let previous
     for (let i=0;i<=8;i++) {
       const t=i/8, band=[]
       for (let j=0;j<=23;j++) {
         const u=j/23
-        const angle=.012+(PI-.012)*u+(.51+.39*t)*t*(1-u)+.038*sin(7*u)*t
-        const sweep=(sin(angle)**2)*t*t
-        const x=side*sin(angle)*(waist+3+flare*(.58*t+.42*t*t)+12*sin(11*u)*t)
-        const y=belt-depth*t+27*t*t*cos(2*angle)+flare*sweep*(.56+.14*side)
-        const z=cos(angle)*(121*bulk+(short?24:65)*t)+sin(7*angle)*t*14
+        const angle=.012+(PI-.012)*u+(.52+.24*t)*t*(1-u)+.064*sin(7*u)*t
+        const sweep=sin(angle)**2*t*t
+        // Two pleats at different angles keep the hem from reading as
+        // a cone. The vent rises on the side that catches the wind.
+        const peak=sin(u*13+side*.53)
+        const x=side*sin(angle)*(waist+4+flare*(.46*t+.54*t*t)+31*peak*t*t)
+        const y=belt-depth*t+22*t*t*cos(2*angle)+flare*sweep*(.75+.11*side-.13*peak)
+        const z=cos(angle)*(126*bulk+85*t)+sin(7*angle)*t*21-44*sweep
         band.push([x,y,z,t*t])
       }
-      if (previous) ribbon(band,previous,i===8 && coat ? .91 : 1,false)
+      if (previous) {
+        ribbon(band.slice(0,6),previous.slice(0,6),1,false)
+        ribbon(band.slice(5,8),previous.slice(5,8),6,false)
+        ribbon(band.slice(7),previous.slice(7),1,false)
+      }
       const [x,y,z,f]=band[0]
       edge.push([x,y,z+1,f])
       seam.push([x+side*(4+5*t),y,z+2,f])
@@ -94,7 +101,7 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
       cloth.push(band)
     }
     // Pen marks fan out from the pinched waist and run with the fabric.
-    for(const [from,to,reach,weight] of [[1,3,8,12],[3,7,7,5],[1,9,4,15],[2,6,5,8],[8,11,6,9],[16,13,7,11],[20,19,6,7]]) {
+    for(const [from,to,reach,weight] of [[1,3,8,20],[3,7,7,10],[1,9,4,32],[2,6,5,19],[8,11,6,21],[16,13,7,18],[20,19,6,16]]) {
       const upper=[], lower=[]
       for(let i=0;i<=reach;i++) {
         const t=i/reach
@@ -107,6 +114,9 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
       }
       ribbon(upper,lower,11,false)
     }
+    // A deep, black return under each split front panel.
+    const lining=edge.map(([x,y,z,f])=>[x+side*99*f,y+36*f,z-128*f,f])
+    ribbon(edge,lining,11,false)
     ribbon(edge,seam,11,false)
     ribbon(sheen,hemRidge,side<0 ? scarlet : wine,false)
     ribbon(previous,previous.map(([x,y,z,f])=>[x*.998,y-7,z*.996,f]),11,false)
@@ -139,11 +149,12 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
   if(!player) {
     // The loose end of the tie escapes behind the collar. The flutter
     // weights stay at zero at the knot and grow toward the narrow tail.
-    const path=[[36,593,-62,23],[82,606,-82,15],[118,620,-112,9],
-      [169,613,-144,13],[209,621,-166,17],[247,648,-188,24],
-      [291,660,-214,29],[328,650,-238,20],[363,668,-250,0]]
+    const path=[[36,593,-62,23],[93,606,-82,15],[142,620,-95,9],
+      [190,647,-113,6],[242,639,-138,12],[286,639,-161,19],
+      [326,653,-172,29],[373,682,-193,34],[415,703,-213,27],
+      [456,718,-230,14],[507,725,-241,0]]
     const row=sign=>path.map(([x,y,z,w],i)=>[
-      (short?-1:1)*x*(coat ? .88 : 1),y+sign*w,z+sign*w*.5,(i/8)**1.5])
+      (short?-1:1)*x*(coat ? .88 : 1),y+sign*w,z+sign*w*.5,(i/(path.length-1))**1.5])
     ribbon(row(-1),row(1),11,false)
   }
   for(const x of coat?[-61,61]:[0]) {

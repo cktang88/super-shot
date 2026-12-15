@@ -7,9 +7,9 @@ import {
 // Display values for the black, midtone and sunlit areas of each surface.
 // The final print pass supplies the paper tint. Only the jacket gets red.
 const inks = [
-  [0x150d0b,0xb81008,0xff2c12], // vermilion
+  [0x0b0807,0x9b0e05,0xfc2810], // vermilion
   [0x111111,0x242424,0x505050],
-  [0x392f2a,0xaba39a,0xe7e3d9], // skin
+  [0x1b1712,0x8f8982,0xc6c2bb], // skin
   [0x080808,0x141414,0x303030], // black
   [0x6a6a6a,0xe4e4e4,0xffffff], // linen
   [0x0b0b0b,0x212121,0x434343], // satin
@@ -36,7 +36,7 @@ export function paintSwatches(geometry, ids, markings) {
   }
 }
 
-export function suitColor(worldNormal,impact) {
+export function suitColor(worldNormal,impact,reach) {
   return Fn(()=>{
     const n = negateOnBackSide(worldNormal.normalize()).toVar()
     const sight = cameraPosition.sub(positionWorld)
@@ -55,10 +55,18 @@ export function suitColor(worldNormal,impact) {
     // boundary of a painted shadow gets the second layer of nib marks.
     const rake = p.dot(vec3(51,113,-38)).sin().mul(p.dot(vec3(-73,87,13)).sin())
     const grain = p.dot(vec3(227,633,-122)).add(rake.mul(1.32)).sin()
-    const tone = key.add(rake.mul(.039)).toVar()
-    const terminator = cloth.select(-.41,-.29)
+    // The advancing leg comes through the jacket's cast shadow. The
+    // retreating knee picks up the pool of black that sits below the belt.
+    const leg = costume.x.equal(6).or(costume.x.equal(7))
+      .or(costume.x.equal(12)).or(costume.x.equal(13))
+    const shadeLeg = smoothstep(-.03,.21,reach).oneMinus().mul(.52)
+    const underArm = smoothstep(.12,.34,p.y).oneMinus()
+      .mul(smoothstep(.026,.29,p.y)).mul(.36)
+    const shadow = leg.select(shadeLeg,costume.x.equal(1).select(underArm,0))
+    const tone = key.add(rake.mul(.048)).sub(shadow.mul(cloth.select(1,0))).toVar()
+    const terminator = cloth.select(-.105,id.equal(2).select(-.14,-.29))
     const fill = smoothstep(terminator,terminator.add(.072),tone)
-    const light = smoothstep(.16,.26,tone)
+    const light = smoothstep(.095,.19,tone)
     const shade = attribute('shade','vec4')
     const base = attribute('baseInk','vec4')
     const lit = attribute('lightInk','vec4')
@@ -91,7 +99,7 @@ export function suitColor(worldNormal,impact) {
     const rim = costume.x.equal(2).and(satin).select(.45,.31)
     const edge = smoothstep(rim.sub(.07),rim,facing).oneMinus()
     const backlight = cloth.select(impact.w.mul(.78),0)
-    const highlight = smoothstep(.18,.29,key).max(backlight)
+    const highlight = smoothstep(.1,.23,key).max(backlight)
     color.assign(mix(color,vec3(.98),edge.mul(highlight).mul(.93)))
     color.mulAssign(smoothstep(.085,.155,facing).mul(.94).add(.06))
     return sRGBTransferEOTF(mix(color,vec3(1,.96,.9),impact.x))
