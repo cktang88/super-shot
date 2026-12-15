@@ -233,6 +233,13 @@ body[data-panel=loading] h2{margin:.2em auto .25em}
   #relic div b{width:.25em}
 }
 @media(max-width:480px){#place{font-size:.78em}}
+@media(max-height:540px) and (min-width:580px){
+  body[data-panel=settings] #panel{width:min(91vw,580px);padding:12px 22px}
+  body[data-panel=settings] .back{float:right;margin:0}
+  body[data-panel=settings] h2{font-size:2em;margin:0 0 .48em}
+  body[data-panel=settings] #panel label{min-height:clamp(32px,7.7vh,40px)}
+  body[data-panel=settings] #panel p{margin-top:.55em}
+}
 @media(max-height:480px){
   #tip{top:3vmin;max-width:46vw;left:55%;white-space:normal;font-size:10px}
   #notice{font-size:1.75em}
