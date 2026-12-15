@@ -61,7 +61,7 @@ test('delayed groups wait for both the clock and the earlier group, then get all
   assert.deepEqual(g.enemies[1].pos,vec(4,0,0))
 })
 
-test('gold suits break on the first impact without staggering or surrendering their item',()=>{
+test('armored suits break on the first impact without staggering or surrendering their item',()=>{
   for (const action of ['throw','kick','punch','pierce']) {
     const {g,e}=trial()
     e.charge=.47
@@ -105,7 +105,7 @@ test('a scripted crossing faces its route, turns a corner and then acquires the 
   assert.ok(!e.patrol && g.bolts.some(b=>b.hostile))
 })
 
-test('replay retains the level, gold suits and seeded reinforcements',()=>{
+test('replay retains the level, armored suits and seeded reinforcements',()=>{
   const tape=new Take(3,1,false,true,2)
   const g=tape.create()
   for(let i=0;i<180;i++) tape.record(g,1/30,idle)

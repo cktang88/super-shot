@@ -291,7 +291,7 @@ export class Game {
     }
   }
 
-  // A gold suit absorbs one impact without interrupting the actor's
+  // An armored suit absorbs one impact without interrupting the actor's
   // current action. Once it breaks, every ordinary interaction is available.
   breakArmor(e,dir) {
     if (!e.armored) return false
@@ -539,7 +539,7 @@ export class Game {
     const {source,axis,depth,scale} = playerShot(this,kind)
     const shot = this.bolt(source,axis,kind)
     if (kind === 'scatter') {
-      // Count the entire spread as one attack against a gold suit.
+      // Count the entire spread as one attack against an armored suit.
       shot.armorHits=new Set()
       for (let i = 0; i < 8; i++) {
         const spread=forward(this.yaw + Math.sin(i * Math.PI / 4) * .137,

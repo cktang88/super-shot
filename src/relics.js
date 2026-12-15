@@ -4,94 +4,15 @@ import { Follow } from './motion.js'
 import { createKick } from './kick.js'
 import { objectProfiles } from './objects.js'
 import { neutralPose, tips } from './shot.js'
-import { attribute, normalView, positionViewDirection, vec3, texture, smoothstep, mix } from 'three/tsl'
+import { propInk } from './engraving.js'
 
 const { sin, cos, PI } = Math
 const half = PI / 2, tau = PI * 2
 const V = THREE.Vector3
 
-// A single tile contains pebbled leather, twill and fine satin streaks.
-// Mipmaps let the weave fade away smoothly on the distant silhouettes.
-function surfaceTile() {
-  const n = 128, data = new Uint8Array(n*n*4)
-  let seed = 1337
-  const random = () => (seed = Math.imul(seed,16807) >>> 0) / 4294967296
-  for (let i=0; i<n; i++) {
-    const line = random()
-    for (let j=0; j<n; j++) {
-      const k = (n*i+j)*4
-      const grit = random()
-      const pebble = cos(i*PI/4+sin(j*PI/8))*cos(j*PI/4+sin(i*PI/16))
-      data[k] = 45+grit*158+pebble*44
-      data[k+1] = 101+52*cos((j-i)*PI/2)+41*cos((j+i)*PI/4)+grit*55
-      data[k+2] = line*136 + grit*117
-      data[k+3] = 255
-    }
-  }
-  const tile = new THREE.DataTexture(data,n,n)
-  tile.wrapS = tile.wrapT = THREE.RepeatWrapping
-  tile.magFilter = THREE.LinearFilter
-  tile.minFilter = THREE.LinearMipmapLinearFilter
-  tile.generateMipmaps = true
-  tile.needsUpdate = true
-  return tile
-}
-const grain = surfaceTile()
 function surfaceMaterial(drop) {
   const mat = new THREE.MeshBasicNodeMaterial({ toneMapped: false, fog: !drop })
-  const reflectance = attribute('facet','float')
-  const textile = attribute('textile','float')
-  const soft = textile.greaterThan(.5), woven = textile.greaterThan(1.5)
-  const sample = texture(grain)
-  const fleck = mix(sample.b,mix(sample.r,sample.g,woven),soft).sub(.5)
-  const tooth = fleck.mul(mix(.34,.58,soft)).add(1)
-  const key = vec3(-.49,.84,.23)
-  const sun = normalView.dot(key)
-  const facing = normalView.dot(positionViewDirection).abs()
-  const edge = smoothstep(.025,.36,facing).oneMinus()
-  const diffuse = smoothstep(-.44,.52,sun).mul(.012)
-    .add(smoothstep(.35,.85,sun).mul(.027))
-    .add(smoothstep(.79,1,sun).mul(.032)).add(.0015)
-  const matte = vec3(.82,.86,.96).mul(diffuse).mul(tooth)
-
-  // Two elongated reflected light sources wrap the silhouette. The silk
-  // and leather break up these reflections more than the polished bevels.
-  const reflection = normalView.mul(facing.mul(2)).sub(positionViewDirection)
-  const slope = reflection.y.sub(reflection.x.mul(.4)).add(fleck.mul(.018))
-  const band = (lo,hi,width) => smoothstep(lo-width,lo,slope)
-    .mul(smoothstep(hi,hi+width,slope).oneMinus())
-  const gleam = band(.31,.4,.13).mul(.041).add(band(.34,.355,.022).mul(.1))
-    .add(band(-.49,-.39,.11).mul(.022))
-  const rim = edge.mul(smoothstep(-.16,.76,sun)).mul(mix(.13,.08,soft))
-  const cool = vec3(.61,.79,1).mul(gleam.mul(mix(1,.14,soft)).add(rim))
-  const halfVector = positionViewDirection.add(key).normalize()
-  const highlight = normalView.dot(halfVector).add(fleck.mul(.029))
-  const gloss = smoothstep(.86,.99,highlight).mul(.09)
-    .add(smoothstep(.971,.998,highlight).mul(.31))
-    .mul(mix(1,mix(.33,.12,woven),soft))
-  const warm = vec3(1,.81,.64).mul(gloss.add(band(.1,.19,.1).mul(.016)))
-  const light = matte.add(cool).add(warm)
-  const finish = light.mul(reflectance).mul(drop ? .56 : 1)
-  const brass = vec3(1,.51,.12).mul(light.mul(3.35).add(.17))
-    .add(vec3(.92,.72,.45).mul(smoothstep(.15,.33,gloss)))
-  const nickel = vec3(.49,.54,.61).mul(light.mul(2.4).add(.15))
-  const pearl = vec3(.74,.68,.56).mul(light.mul(2).add(.45))
-  const enamel = vec3(.13,.97,.78).mul(light.mul(3).add(.64))
-  const silver = reflectance.lessThan(-4).select(nickel,
-    reflectance.lessThan(-2).select(pearl,reflectance.lessThan(0).select(enamel,finish)))
-  // Bluing, smoked glass and a brushed warm inlay have independent
-  // highlight widths. Keep a dark body even under the roof skylight.
-  const satin = vec3(.47,.6,.73).mul(light.mul(1.45).add(.047)).add(cool.mul(.41))
-  const bronze = vec3(.94,.54,.23).mul(light.mul(2.23).add(.113))
-  const streak = sample.g.sub(.5).mul(.36).add(1)
-  const timber = vec3(.54,.165,.062).mul(matte.mul(3.2).add(.193)).mul(streak).add(warm.mul(.45))
-  const lens = mix(vec3(.013,.046,.054), vec3(.085,.39,.41), smoothstep(.17,.85,reflection.y))
-    .add(cool.mul(1.25)).add(warm.mul(.42))
-  const base = reflectance.lessThan(-8).select(brass,silver)
-  mat.colorNode = reflectance.lessThan(-27).select(lens,
-    reflectance.lessThan(-22).select(timber.mul(.43),
-      reflectance.lessThan(-18).select(timber,reflectance.lessThan(-14).select(bronze,
-        reflectance.lessThan(-11).select(satin,base)))))
+  mat.colorNode = propInk(drop ? .84 : 1)
   return mat
 }
 const material = surfaceMaterial(false)
@@ -217,17 +138,23 @@ function blade(m) {
   m.loft('graphite',16,[[-123,20,65,0,-8],[-110,25,72,0,-7],[-96,20,62,0,-5]],1)
   m.loft('carbon',4,[[-780,1,1,0,34],[-695,6,25,0,10],[-635,8,34,0,3],
     [-208,11,37],[-111,14,36]],.8,0)
-  m.loft('glass',4,[[-784,1,1,0,35],[-691,4,9,0,31],[-594,6,11,0,28],
+  m.loft('nickel',4,[[-784,1,1,0,35],[-691,4,9,0,31],[-594,6,11,0,28],
     [-210,9,14,0,29],[-119,7,10,0,26]],0,0)
 }
 function bat(m) {
   m.loft('graphite',16,[[-765,27],[-752,39],[-725,44],[-545,42],[-387,36],
     [-245,24],[-125,18],[73,19],[95,32],[111,28]],1.1)
+  // Double pinstripe on the club echoes the two bars on the soda can.
+  m.loft('pearl',16,[[-613,43.3],[-591,43]])
+  m.loft('pearl',16,[[-579,43],[-573,43]])
 }
 function bottle(m) {
   m.loft('glass',16,[[-246,15],[-159,16],[-139,21],[-104,38],
     [-74,41],[53,41],[68,37],[74,32]],.9)
   m.loft('carbon',16,[[-252,17],[-248,20],[-232,20],[-223,15]],.7)
+  m.loft('nickel',16,[[-228,19],[-224,19]])
+  m.loft('pearl',16,[[-82,41],[-69,41.6],[-56,41.6]])
+  m.loft('pearl',16,[[-50,41.6],[-46,41.6]])
 }
 function ring(m) {
   const count = 16
@@ -242,7 +169,9 @@ function ring(m) {
       const strip = (paint,r,h,s,k) =>
         m.face(point(a,r,h*side),point(a,s,k*side),point(b,s,k*side),paint,point(b,r,h*side))
       strip('graphite',49,7,61,12)
-      strip('carbon',61,12,104,10)
+      strip('carbon',61,12,89,10.7)
+      strip(i%4 ? 'pearl' : 'ink',89,10.7,95,10.4)
+      strip('carbon',95,10.4,104,10)
       strip('graphite',104,10,123,4)
       m.face(point(a,123,4*side),point(i+.84,144,0),point(b,123,4*side),'carbon')
     }

@@ -1,4 +1,5 @@
 import { graspTime, standTime } from './rearm.js'
+import { creases } from './creases.js'
 import { portrait } from './portrait.js'
 import { suiting } from './suiting.js'
 import { paintSwatches, suitColor } from './fabric.js'
@@ -23,20 +24,20 @@ const cache = new Map()
 function sculpt(kind) {
   const heavy = kind === 'warden', fast = kind === 'runner'
   const neighbours = new Map()
-  const pos = [], joint = [], flow = [], chips = [], tint = [], codes = [], gilded = []
+  const pos = [], joint = [], flow = [], chips = [], tint = [], codes = [], markings = []
   let pivot = HIP, finger = 0
   function tri(a,b,c,value=1,lapel=false) {
     if (a===b || b===c || a===c) return
     const seed = (pos.length * .468232739) % 1
     const mid = [0,1,2].map(i => (a[i]+b[i]+c[i])/3000)
-    // Gold facings and a sleeve band give the intact suit a second cue
+    // Ivory facings and scarlet bands give the intact suit a second cue
     // beyond its hue. Use whole strips so the trim deforms with the arm.
     const upper = pivot===ARM || pivot===ARM+SIDE
     const cuff = pivot===WRIST || pivot===WRIST+SIDE
-    const trim = lapel || (upper && mid[1] < -.115 && mid[1] > -.193) ||
+    const trim = (upper && mid[1] < -.105 && mid[1] > -.207 && value<1.5) ||
       (cuff && mid[1] < -.274 && value === (heavy ? 5 : 6))
     for (const point of [a,b,c]) {
-      gilded.push(trim)
+      markings.push(lapel ? 1 : trim ? 2 : 0)
       const [x,y,z,t=0] = point
       if (!neighbours.has(point)) neighbours.set(point,[])
       neighbours.get(point).push(joint.length)
@@ -45,7 +46,7 @@ function sculpt(kind) {
       pos.push(x/1000,y/1000,z/1000)
       flow.push(finger ? -finger : t)
       const code=value<1.5 ? 0 : Math.round(value)
-      // The player wears midnight blue with a pale silk lining.
+      // The player wears charcoal with a pale silk lining.
       codes.push(kind==='player' ? ({0:9,6:3,8:10}[code] ?? code) : code)
       // Broad contact shadows at the armholes and inside the cuffs keep
       // the two overlapping red sleeves legible from across the floor.
@@ -58,7 +59,7 @@ function sculpt(kind) {
         if (pivot===ARM || pivot===ARM+SIDE) shade=.94-.18*max(0,1-Math.abs(y+266)/49)
         if (pivot===WRIST || pivot===WRIST+SIDE) shade=.97-.21*max(0,1-Math.abs(y+33)/54)
       }
-      tint.push((value<1.5 ? value : 1)*(.965+.067*seed)*shade)
+      tint.push((value<1.5 ? value : 1)*(.985+.029*seed)*shade)
     }
   }
   const span = (u,v) => (u[0]-v[0])**2+(u[1]-v[1])**2+(u[2]-v[2])**2
@@ -124,7 +125,12 @@ function sculpt(kind) {
 
   for(const s of [-1,1]) {
     const j=s===-1?0:SIDE
-    const sleeve = rows=>cut(rows.map(([y,x,z,u=0,v=0])=>[y,x*bulk,z*bulk,u,v]),14,1,.47)
+    const sleeve = rows=>{
+      const sections=rows.map(([y,x,z,u=0,v=0])=>[y,x*bulk,z*bulk,u,v])
+      cut(sections,14,1,.47)
+      if(pivot===ARM+j) creases(sections,'sleeve',s,ribbon)
+      if(pivot===WRIST+j) creases(sections,'cuff',s,ribbon)
+    }
     pivot = ARM+j
     sleeve([[-354,28,35],[-338,45,49],[-312,52,54],[-289,57,54,3],[-267,53,53,4],
       [-244,55,58,4],[-194,63,67,7],[-149,65,70,7],[-112,65,70,5],
@@ -153,15 +159,19 @@ function sculpt(kind) {
     finger = 0
     cut([[-16,11,15,20,-39*s],[5,18,23,25,-38*s],[28,19,23,26,-35*s],
       [40,15,26,15,-29*s],[47,9,19,4,-25*s]],10,3,.26)
-    const leg = rows=>cut(rows.map(([y,x,z,a=0,b=0])=>[y,x*(heavy?1.15:1),z*(heavy?1.13:1),a,b*s]),15,.973,.44)
+    const leg = rows=>{
+      const sections=rows.map(([y,x,z,a=0,b=0])=>[y,x*(heavy?1.15:1),z*(heavy?1.13:1),a,b*s])
+      cut(sections,15,.973,.44)
+      creases(sections,pivot===THIGH+j?'thigh':'calf',s,ribbon)
+    }
     pivot = THIGH+j
-    leg([[-496,34,40],[-476,49,60,4],[-451,58,67,5],[-423,59,65,3],[-397,64,64],
+    leg([[-501,31,37],[-476,51,63,4],[-451,60,71,6],[-423,61,67,4],[-397,65,69],
       [-362,64,73,5],[-301,72,81,6],[-232,80,91,8],[-156,91,101,7],
       [-101,97,106,2,-5],[-48,102,109,-6,-12],[17,97,104,-10,-13],[65,79,84,-8,-10]])
     pivot = SHIN+j
     leg([[-415,53,59],[-398,57,65],[-374,52,60],[-344,49,57,-5],[-259,51,62,-9],
       [-199,57,68,-13],[-145,64,72,-14],[-106,64,72,-12],[-61,58,63,-7],[-39,61,69,1],
-      [-14,57,68,6],[22,52,59,5],[43,42,49,2]])
+      [-14,57,66,5],[22,50,56,4],[43,39,45,2]])
     cut([[-403,56,64],[-397,60,67],[-380,58,64]],16,6,.18)
     pivot = BOOT+j
     cut([[-99,58,144,64],[-94,62,147,65],[-82,62,147,65],[-78,59,144,64],
@@ -183,7 +193,7 @@ function sculpt(kind) {
   }
   geometry.setAttribute('costume',new THREE.BufferAttribute(costume,4))
   geometry.setAttribute('chip', new THREE.Float32BufferAttribute(chips,4))
-  paintSwatches(geometry,codes,gilded)
+  paintSwatches(geometry,codes,markings)
   geometry.computeVertexNormals()
   // A partially polished facet still has its own plane. Average the normals
   // across neighbouring cuts but stop at a sharp lip or a fold in the cloth.
@@ -198,7 +208,18 @@ function sculpt(kind) {
         other.fromBufferAttribute(orig,k)
         if (n.dot(other) > .48) sum.add(other)
       }
-      n.lerp(sum.normalize(),joint[i]===FACE ? .66 : .63).normalize()
+      n.lerp(sum.normalize(),joint[i]===FACE ? .79 : .88).normalize()
+      // Blend out the rounded cut at the top of a shin and bottom of a
+      // thigh. A band of shadow there would read as a horizontal gap.
+      if (codes[i]===0 || codes[i]===9) {
+        const j=joint[i], y=pos[3*i+1]
+        const thigh=j===THIGH || j===THIGH+SIDE
+        const shin=j===SHIN || j===SHIN+SIDE
+        if ((thigh && y<-.42) || (shin && y>-.055)) {
+          n.y*=.28
+          n.normalize()
+        }
+      }
       normals.setXYZ(i,n.x,n.y,n.z)
     }
   }
@@ -231,7 +252,8 @@ function tailoring(joints, motion, impact) {
     const fingers = vec3(palm.mul(.044),index.sub(1.5).mul(.011),index.mul(.003).add(.054)).mul(reach)
     const wind = motion.x.mul(5).sub(t.mul(8))
     const flap = vec3(
-      wind.sin().mul(.024).sub(motion.z.mul(.093)),
+      wind.sin().mul(.024).sub(motion.z.mul(.093))
+        .add(positionGeometry.x.mul(.32).mul(motion.y)),
       wind.cos().mul(.021).add(motion.y.mul(.08)),
       wind.mul(1.45).sin().mul(-.022).sub(motion.y.mul(.078)),
     )
@@ -245,7 +267,7 @@ function tailoring(joints, motion, impact) {
     return local.add(drift.mul(split))
   })()
 
-  material.colorNode = suitColor(worldNormal,motion,impact)
+  material.colorNode = suitColor(worldNormal,impact)
   return material
 }
 

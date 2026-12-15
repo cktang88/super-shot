@@ -1,11 +1,11 @@
 // Seam coordinates share the chest sculpt's local millimetre space. The
 // fourth coordinate weights the hem deformation in the vertex shader.
 export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
-  const coat=kind==='warden', short=kind==='runner'
+  const coat=kind==='warden', short=kind==='runner', player=kind==='player'
   const {sin,cos,PI,sqrt,max}=Math
   const white=4, black=3, silk=5, wine=6, gold=7, scarlet=8
   const shirt = short ? black : white
-  const facing = coat ? black : short ? wine : silk
+  const facing = coat ? black : short ? wine : scarlet
   const belt = coat ? 284 : short ? 315 : 233
   const profile = [[-40,waist+10,126*bulk],[80,waist+6,122*bulk],[260,waist+1,117*bulk],
     [324,width-14,121*bulk],[381,width-9,131*bulk+4],[433,width,139*bulk+6],
@@ -36,34 +36,80 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
     const ridge = seams.map(y=>point(side*(spread(y)+Math.min(9,(y-belt)*.1)),y,17))
     ribbon(line,ridge,short?scarlet:black,false)
     ribbon(ridge,fold,facing,false,true)
-    strip(fold,side*2,0,coat?wine:scarlet)
+    strip(fold,side*5,0,11)
     // Notch and upper collar curl past the shoulder towards the nape.
     const start = point(side*96,coat?495:511,18)
     tri(start,point(side*(apex-19),539,17),point(side*70,550,23),black)
     if(!short) {
-      const leaf = [[2,575,18],[52,602,14],[66,573,22],[48,511,24],[20,557,26]]
-        .map(([x,y,z])=>point(side*x,y,z))
-      for(let k=1;k<4;k++)tri(leaf[0],leaf[k],leaf[k+1],white)
+      // Raised linen collar with a black underside that outlines the two
+      // points even against a white shirt. Keep the collar below the jaw.
+      const leaf = [[9,602,114],[59,633,65],[73,575,98],[51,511,149],[31,550,148]]
+        .map(([x,y,z])=>[x*side,y,z*bulk])
+      const under = leaf.map(([x,y,z])=>[x*1.07,y-7,z-2])
+      for(let k=1;k<4;k++) {
+        tri(under[0],under[k],under[k+1],11)
+        tri(leaf[0],leaf[k],leaf[k+1],white)
+      }
+      ribbon(leaf,under,11)
+      const collar=[[59,634,75],[42,620,101],[14,603,119],[34,555,148],[51,511,151]]
+        .map(([x,y,z])=>[side*x,y,z*bulk])
+      strip(collar,side*5,0,11)
       strip(leaf.slice(2,4),-side*2,-2,silk)
+      // Fine nib marks carry the shadow of the leaf down the shirt.
+      const crease=(x,y,z=10)=>point(side*x,y,z)
+      tri(crease(22,551),crease(43,506),crease(27,452),11)
+      tri(crease(44,508),crease(51,510),crease(38,461),11)
+      tri(crease(36,471),crease(33,452),crease(35,426),silk)
+      tri(crease(43,418),crease(34,393),crease(22,385),11)
+      tri(crease(15,329),crease(29,379),crease(29,354),11)
+      tri(crease(92,402,20),crease(101,426,20),crease(89,462,23),wine)
+      tri(crease(142,386,16),crease(149,355,17),crease(77,308,16),11)
+      tri(crease(136,362,14),crease(138,348,19),crease(87,321,16),11)
     }
-    // Slightly flared double vent, with an oxblood lining that peeks out
-    // at the edges. The runner wears a short waist-length jacket.
-    const depth = coat ? 429 : short ? 300 : 345
+    // Wind lifts the double vent away from the belt. The inner lip is
+    // inked, with a narrow triangular reflection on the opposite edge.
+    const depth = coat ? 431 : short ? 292 : 350
+    const flare = player ? 35 : short ? 59 : coat ? 129 : 142
+    const edge=[], seam=[], sheen=[], hemRidge=[], cloth=[]
     let previous
     for (let i=0;i<=8;i++) {
       const t=i/8, band=[]
       for (let j=0;j<=23;j++) {
         const u=j/23
-        const angle=.012+(PI-.012)*u+.264*t*t*(1-u)+.038*sin(7*u)*t
-        const x=side*sin(angle)*(waist+3+(short?10:coat?59:44)*t)
-        const y=belt-depth*t+(short?17:33)*t*t*cos(2*angle)
-        const z=cos(angle)*(121*bulk+(short?6:52)*t)+sin(7*angle)*t*7
+        const angle=.012+(PI-.012)*u+(.51+.39*t)*t*(1-u)+.038*sin(7*u)*t
+        const sweep=(sin(angle)**2)*t*t
+        const x=side*sin(angle)*(waist+3+flare*(.58*t+.42*t*t)+12*sin(11*u)*t)
+        const y=belt-depth*t+27*t*t*cos(2*angle)+flare*sweep*(.56+.14*side)
+        const z=cos(angle)*(121*bulk+(short?24:65)*t)+sin(7*angle)*t*14
         band.push([x,y,z,t*t])
       }
       if (previous) ribbon(band,previous,i===8 && coat ? .91 : 1,false)
+      const [x,y,z,f]=band[0]
+      edge.push([x,y,z+1,f])
+      seam.push([x+side*(4+5*t),y,z+2,f])
+      const tip=band[3]
+      sheen.push([tip[0],tip[1],tip[2]+2,f])
+      hemRidge.push([tip[0]+side*(1+5*sin(PI*t)),tip[1]+2,tip[2]+1,f])
       previous=band
+      cloth.push(band)
     }
-    ribbon(previous,previous.map(([x,y,z,f])=>[x*.998,y-5,z*.996,f]),wine,false)
+    // Pen marks fan out from the pinched waist and run with the fabric.
+    for(const [from,to,reach,weight] of [[1,3,8,12],[3,7,7,5],[1,9,4,15],[2,6,5,8],[8,11,6,9],[16,13,7,11],[20,19,6,7]]) {
+      const upper=[], lower=[]
+      for(let i=0;i<=reach;i++) {
+        const t=i/reach
+        const index=from+(to-from)*(2*t-t*t)
+        const k=Math.floor(index)
+        const [x,y,z,f]=cloth[i][k].map((n,j)=>n+(cloth[i][k+1][j]-n)*(index-k))
+        const offset=weight*sin(PI*t)
+        upper.push([x*1.015,y,z*1.015,f])
+        lower.push([x*1.015+side*offset*.62,y-offset,z*1.015,f])
+      }
+      ribbon(upper,lower,11,false)
+    }
+    ribbon(edge,seam,11,false)
+    ribbon(sheen,hemRidge,side<0 ? scarlet : wine,false)
+    ribbon(previous,previous.map(([x,y,z,f])=>[x*.998,y-7,z*.996,f]),11,false)
     // Angled welt pockets on each side of the jacket.
     const pocket = [61,96,122,143].map((x,i)=>point(side*x,166-6*i,short?10:18))
     strip(pocket,0,-13,wine)
@@ -74,13 +120,31 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
       [654,neck+7,72,19]],19,black,.1)
     cut([[632,neck+11,76,18],[637,neck+11,76,18]],19,silk,.1)
   } else {
-    // Cloth knot, tie blade, and a pin lit by a small gold accent.
-    cut([[514,9,8,138*bulk],[530,17,16,134*bulk],[554,22,17,121*bulk],
-      [567,18,13,112*bulk]],12,black,.11)
+    // The knot casts a triangular shadow on the folded linen.
+    cut([[575,neck+15,81,8],[600,neck+16,81,14],[633,neck+9,78,15]],
+      18,white,.08)
+    cut([[631,neck+9,76,14],[636,neck+9,77,15]],18,11,.08)
+    cut([[514,9,8,138*bulk],[549,18,18,135*bulk],[586,24,17,121*bulk],
+      [601,16,15,111*bulk],[607,13,14,106*bulk]],12,11,.11)
     const edge = seams.filter(y=>y<=519).map(y=>[y,Math.min(spread(y)-2,13+(519-y)*.046)])
     const center=edge.map(([y])=>point(0,y,17))
     for (const s of [-1,1]) ribbon(center,edge.map(([y,x])=>point(s*x,y,12)),s<0?black:silk,false)
     strip([point(-19,414,22),point(16,417,22)],0,5,gold)
+  }
+  // Black waistband and a polished rectangular clasp visible in the vent.
+  cut([[71,waist+10,127*bulk],[83,waist+10,127*bulk],[101,waist+10,127*bulk]],20,11,.03)
+  const z=129*bulk
+  const clasp=[[-24,73,z],[24,73,z],[24,102,z],[-24,102,z]]
+  ribbon(clasp,clasp.map(([x,y])=>[x*.7,88+(y-88)*.6,z+1]),gold)
+  if(!player) {
+    // The loose end of the tie escapes behind the collar. The flutter
+    // weights stay at zero at the knot and grow toward the narrow tail.
+    const path=[[36,593,-62,23],[82,606,-82,15],[118,620,-112,9],
+      [169,613,-144,13],[209,621,-166,17],[247,648,-188,24],
+      [291,660,-214,29],[328,650,-238,20],[363,668,-250,0]]
+    const row=sign=>path.map(([x,y,z,w],i)=>[
+      (short?-1:1)*x*(coat ? .88 : 1),y+sign*w,z+sign*w*.5,(i/8)**1.5])
+    ribbon(row(-1),row(1),11,false)
   }
   for(const x of coat?[-61,61]:[0]) {
     for(const y of [belt-15,belt-98]) {

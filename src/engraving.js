@@ -1,0 +1,95 @@
+// Black plate for the player's clothing and the objects that can be held.
+// Values here describe the fraction of the paper to leave exposed. The
+// scene compositor supplies the paper colour and a common outer contour.
+import {
+  Fn, attribute, float, fwidth, mix, normalView, positionGeometry, positionViewDirection,
+  sin, smoothstep, uv, vec3,
+} from 'three/tsl'
+
+const key = vec3(-.57,.79,.2)
+const facing = normalView.dot(positionViewDirection).abs()
+const sun = normalView.dot(key)
+const reflected = normalView.mul(facing.mul(2)).sub(positionViewDirection)
+const stroke = (value, start, end) => smoothstep(start, end, value)
+const reverse = (value, start, end) => stroke(value,start,end).oneMinus()
+
+// Vary the width of each cut across the highlight. Below two pixels per
+// line, converge to mean coverage to avoid shimmering during catches.
+function engrave(phase, coverage) {
+  const footprint=fwidth(phase).max(.002)
+  const half=footprint.mul(.63)
+  const dist=phase.fract().sub(.5).abs().mul(2)
+  const cut=reverse(dist,coverage.sub(half),coverage.add(half))
+  return mix(cut,coverage,stroke(footprint,.26,.54))
+}
+
+function textile(grade,cloth,boot=false) {
+  // Swept cuts bend around knuckles, fingers and boot toes. Project through
+  // the part's local volume so the marks travel with the glove when it turns.
+  const p=positionGeometry
+  const base=p.dot(boot ? vec3(46,-168,233) : vec3(65,-89,235))
+    .add(sin(p.dot(vec3(83,60,49))).mul(.43))
+  const phase=base.add(sin(base.mul(1.37)).mul(.14))
+  const shine=normalView.dot(vec3(-.49,.72,.49))
+  const taper=stroke(shine,.71,.991).mul(mix(.64,.43,cloth)).add(grade.mul(.071))
+  const cuts=engrave(phase,taper)
+  const hatching=cuts.mul(stroke(shine,.68,.84)).mul(.86)
+  const crease=stroke(sun,.974,.993).mul(mix(.84,.47,cloth))
+  const rim=reverse(facing,.09,.23).mul(stroke(sun,-.6,.61))
+  const glint=stroke(reflected.y,.87,.968).mul(stroke(sun,.07,.38))
+  return hatching.max(crease).max(rim.mul(.84)).max(glint.mul(.32))
+    .mul(grade.mul(.41).add(.65)).add(.025)
+}
+
+function plate(grade) {
+  const band=reflected.y.sub(reflected.x.mul(.31))
+  const line=reverse(band.sub(.28).abs(),.035,.077)
+  const rim=reverse(facing,.06,.145).mul(stroke(sun,-.5,.48))
+  const polish=stroke(sun,.86,.93).max(line.mul(.78)).max(rim)
+  const gloss=stroke(normalView.dot(positionViewDirection.add(key).normalize()),.94,.974)
+  const flare=polish.max(gloss)
+  const shade=stroke(sun,.18,.72).mul(.26).add(stroke(sun,.71,.82).mul(.085))
+  // Long and fine lines on a polished plane, wider cuts across wood inlays.
+  const timber=grade.lessThan(-18).and(grade.greaterThan(-27))
+  const phase=uv().y.mul(mix(33,19,timber)).add(uv().x.mul(2.5))
+  const grain=engrave(phase,shade.mul(1.84).add(.03)).toVar()
+  const tone=shade.mul(.68).add(grain.mul(.19))
+  const shine=flare.mul(.91).max(tone)
+  const body=shine.mul(grade.max(0).min(1.16)).add(grade.mul(.013))
+  const edge=stroke(grade,1.9,2.4).mul(.54)
+  const bright=tone.mul(.82).add(.56).max(shine)
+  const wood=tone.mul(.77).add(grain.mul(.24)).max(flare.mul(.33))
+  // A reflected slash moves across the dark circular glass when it turns.
+  const pane=uv().y.sub(uv().x.mul(.56)).mul(2.2).add(band.mul(.41))
+  const slash=engrave(pane,float(.22)).toVar()
+  const glass=slash.mul(.58).max(shine.mul(.86))
+  // Separate the bands of the monochrome print even in deep shade. Handles
+  // have broad grain, glass carries a dark wash and raised details catch white.
+  const inlay=grade.lessThan(-22).select(wood.mul(.62),wood)
+  const trim=grade.lessThan(-4).select(bright,bright.add(.25))
+  const metal=grade.lessThan(-14).select(bright.mul(.73),shine)
+  const paint=grade.lessThan(-11).select(metal,trim)
+  const finish=grade.lessThan(-18).select(inlay,paint)
+  return grade.lessThan(-27).select(glass,grade.lessThan(0).select(finish,body.max(edge)))
+}
+
+// Convert the graphic tones back to linear light before compositing.
+function expose(value) {
+  const v=value.clamp(0,1)
+  return vec3(v.mul(v))
+}
+
+export const propInk=Fn(([drop])=>{
+  const grade=attribute('facet','float')
+  const surface=attribute('textile','float')
+  const cloth=textile(grade,surface.greaterThan(1.5)).toVar()
+  const hard=plate(grade).toVar()
+  const tone=surface.greaterThan(.5).select(cloth,hard)
+  return expose(tone.mul(drop))
+})
+
+export const bootInk=Fn(()=>{
+  const finish=attribute('finish','vec2')
+  const light=textile(finish.x,finish.y.lessThan(.3),true)
+  return expose(light.max(stroke(finish.x,1.1,1.46).mul(.75)))
+})

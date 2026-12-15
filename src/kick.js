@@ -1,8 +1,6 @@
 import * as T from 'three/webgpu'
 import { kickContact } from './motion.js'
-import {
-  attribute, normalView, positionViewDirection, vec3, texture, mix, smoothstep
-} from 'three/tsl'
+import { bootInk } from './engraving.js'
 
 const { cos, sin, PI, min, max } = Math
 const V = T.Vector3
@@ -14,38 +12,8 @@ const leather=[.71,.78], vamp=[.81,1], heel=[.32,.37], rubber=[.27,.055]
 const tongue=[.38,.17], cord=[.94,.12], stitch=[1.32,.16], eyelet=[1.48,1.7]
 
 function surface() {
-  // Project quiet diagonal twill across the trouser panels. Mipmaps keep the
-  // weave and leather grain from vibrating at the edge of the moving leg.
-  const size=128, pixels=new Uint8Array(size*size*4)
-  let state=149
-  for(let j=0;j<size;j++) for(let i=0;i<size;i++) {
-    state=Math.imul(16807,state)>>>0
-    const noise=state/4294967296
-    const p=4*(j*size+i)
-    pixels[p]=255*noise
-    pixels[p+1]=100+52*noise+55*cos((i-j)*PI/2)+23*sin((i+j)*PI/4)
-    pixels[p+2]=130+30*noise
-    pixels[p+3]=255
-  }
-  const tile=new T.DataTexture(pixels,size,size)
-  tile.wrapS=tile.wrapT=T.RepeatWrapping
-  tile.magFilter=T.LinearFilter
-  tile.minFilter=T.LinearMipmapLinearFilter
-  tile.generateMipmaps=tile.needsUpdate=true
-  const sample=texture(tile)
-  const ink=attribute('finish','vec2')
-  const sparkle=ink.y
-  const noise=mix(sample.g,sample.r,smoothstep(.18,.64,sparkle)).sub(.5)
-  const l=vec3(-.49,.84,.23).normalize()
-  const key=normalView.dot(l)
-  const face=normalView.dot(positionViewDirection).abs()
-  const gloss=normalView.dot(positionViewDirection.add(l).normalize())
-  const fill=smoothstep(-.7,.76,key).mul(.046).add(smoothstep(.68,1,key).mul(.054)).add(.0022)
-  const rim=smoothstep(.01,.31,face).oneMinus().mul(smoothstep(-.41,.56,key)).mul(.084)
-  const shine=smoothstep(.71,.995,gloss).mul(.09).add(smoothstep(.966,.998,gloss).mul(.24))
-  const light=fill.add(rim).mul(ink.x).add(shine.mul(sparkle)).mul(noise.mul(.48).add(1))
   const mat=new T.MeshBasicNodeMaterial({toneMapped:false, fog:false, side:T.DoubleSide})
-  mat.colorNode=vec3(.929,.974,1.054).mul(light)
+  mat.colorNode=bootInk()
   return mat
 }
 
