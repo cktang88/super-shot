@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { materialColor, normalView, positionViewDirection, positionWorld, texture, uv } from 'three/tsl'
 
 // World coordinates in metres. Cover dimensions are measured at the base.
 export const maps = [
@@ -13,7 +14,7 @@ export const maps = [
     props: [
       [-4.95,1.75,.08,3.3,2.52,'glass'],[4.95,1.75,.08,3.3,2.52,'glass'],
       [-1.9,-5.5,3.72,.08,2.7,'glass'],[1.9,-5.5,3.72,.08,2.7,'glass'],
-      [6.25,-2.6,.85,.85,1.26,'core'],[-7.8,-5.2,1.16,1.16,1.1,'crate'],
+      [6.25,-2.6,.64,.64,.92,'core'],[-7.8,-5.2,1.16,1.16,1.1,'crate'],
       [-3.05,-2.2,.65,.65,1.07,'vase',1.05],[8.1,9.1,.65,.65,1.07,'vase'],
     ],
     waves: [
@@ -35,7 +36,7 @@ export const maps = [
     props: [
       [-3.3,4,3.6,.08,2.5,'glass'],[3.3,4,3.6,.08,2.5,'glass'],
       [0,-3,3.4,.08,2.55,'glass'],[-5.3,-5.7,.08,4,2.55,'glass'],
-      [7.8,-4.7,.85,.85,1.22,'core'],[-8,7.6,.85,.85,1.22,'core'],
+      [7.8,-4.7,.64,.64,.92,'core'],[-8,7.6,.64,.64,.92,'core'],
       [5.9,1.75,1.1,1.1,1.1,'crate',1.05],[-6.2,1.9,.67,.67,1.15,'vase',1.05],
     ],
     waves: [
@@ -58,7 +59,7 @@ export const maps = [
     props: [
       [-7,3.5,2.6,.08,2.55,'glass'],[7,3.5,2.6,.08,2.55,'glass'],
       [0,-5.8,5.2,.08,2.55,'glass'],[-3.8,-8,.08,4.5,2.55,'glass'],[3.8,-8,.08,4.5,2.55,'glass'],
-      [7.2,.2,.85,.85,1.22,'core'],[-7,-3.15,.85,.85,1.22,'core'],
+      [7.2,.2,.64,.64,.92,'core'],[-7,-3.15,.64,.64,.92,'core'],
       [-10.8,-9.2,1.2,1.2,1.2,'crate'],[8.5,7.4,.68,.68,1.04,'vase',1.05],
     ],
     waves: [
@@ -198,6 +199,87 @@ function patina() {
   return texture
 }
 
+// Vite embeds the CC0 surface scans as data URLs, including in the offline
+// build. The simulation also imports this module in Node without a DOM.
+const finishUrls = import.meta.env?.MODE ? import.meta.glob('./textures/*.webp', {
+  eager: true, query: '?inline', import: 'default',
+}) : {}
+
+// Each scan repeats at its measured width in metres. Decode shared sources
+// once and release per-level GPU storage with the material which owns it.
+const surfaces = {
+  enamel: ['painted_concrete_02', 4, 768],
+  block: ['concrete_wall_004', 2, 512],
+  stone: ['marble_01', 1.5, 640],
+  slab: ['smooth_concrete_floor', 2, 640],
+}
+const brushScale = .343
+const scans = new Map()
+for (const [path,url] of Object.entries(finishUrls)) {
+  const source = new Image()
+  source.src = url
+  scans.set(path,source)
+}
+
+function surfaceMap(id) {
+  const [key,,size] = surfaces[id]
+  const source = scans.get('./textures/'+key+'.webp')
+  let map
+  if (source.complete && source.naturalWidth) {
+    map = new THREE.Texture(source)
+    map.needsUpdate = true
+  } else {
+    // Neutral data keeps the first frame lit while the browser decodes.
+    const ctx = paper(size)
+    ctx.fillStyle = '#808080'
+    ctx.fillRect(0,0,size,size)
+    map = new THREE.CanvasTexture(ctx.canvas)
+    source.addEventListener('load', () => {
+      ctx.drawImage(source,0,0)
+      map.needsUpdate = true
+    }, {once:true})
+  }
+  map.wrapS = map.wrapT = THREE.RepeatWrapping
+  map.anisotropy = 2
+  return map
+}
+
+// The broad lighting is already baked into the vertex colours and floor
+// painting. A single extra sample adds measured grain, a roughness response
+// at grazing angles and relief from the normal map projected onto the key.
+function finish(base, id, floor = false) {
+  const material = new THREE.MeshBasicNodeMaterial({
+    map:base.map, side:base.side, vertexColors:base.vertexColors,
+  })
+  material.color.copy(base.color)
+  const detail = surfaceMap(id)
+  const metres = floor ? positionWorld.xz : uv().div(brushScale)
+  const data = texture(detail, metres.div(surfaces[id][1])).rgb.sub(.502)
+  const rim = normalView.dot(positionViewDirection).abs().oneMinus().pow2()
+  const diffuse = data.r.mul(floor ? .4125 : .71).add(1)
+  const light = data.b.mul(floor ? .27 : .46)
+  const sheen = rim.mul(data.g.mul(floor ? -.315 : -.42).add(.045))
+  material.colorNode = materialColor.mul(diffuse.add(light).add(sheen))
+  material.addEventListener('dispose', () => detail.dispose())
+  base.dispose()
+  return material
+}
+
+// Every level paints a unique base deck and then batches its architecture.
+// Keep that painting, including markings and contact shadows, underneath
+// the floor finish. Decals, sky and windows retain their original materials.
+function architecturalFinish(parent, geom, base) {
+  const stone = parent.name === 'Northbank' || parent.name === 'Headquarters'
+  const industrial = parent.name === 'The Works'
+  const ground = parent.children.find(m => m.geometry?.type === 'PlaneGeometry' &&
+    m.rotation.x === -PI/2 && m.position.y === 0 && m.material?.map)
+  if (ground && !ground.material.isNodeMaterial) {
+    ground.material = finish(ground.material,stone ? 'stone' : 'slab',true)
+  }
+  geom.computeVertexNormals()
+  return finish(base, industrial || parent.name === 'Subway' ? 'block' : 'enamel')
+}
+
 // Static shapes are combined as they're drawn. Corner bevels, soft occlusion,
 // the warm sky light and the cold bounce are painted directly into vertices.
 class Masonry {
@@ -239,7 +321,7 @@ class Masonry {
     for (let i = 0; i < points.length; i++) {
       const f = lum * (i < 2 ? shade : 1)
       this.p.push(...this.world(points[i]))
-      this.uv.push(points[i][horizontal]*.343+this.frame[0]*.47,points[i][vertical]*.343+this.frame[2]*.33)
+      this.uv.push(points[i][horizontal]*brushScale+this.frame[0]*.47,points[i][vertical]*brushScale+this.frame[2]*.33)
       this.c.push(rgb.r*f*(.81+.19*f), rgb.g*f, rgb.b*f*(1.17-.17*f))
       if (i >= 2) this.indices.push(start, start + i - 1, start + i)
     }
@@ -336,7 +418,8 @@ class Masonry {
     geom.setIndex(this.indices)
     const material = new THREE.MeshBasicMaterial({vertexColors:true, map:texture, side:THREE.DoubleSide})
     if (texture) material.color.setRGB(1.24, 1.27, 1.36)
-    const mesh = new THREE.Mesh(geom, material)
+    const finish = texture && scans.size ? architecturalFinish(parent,geom,material) : material
+    const mesh = new THREE.Mesh(geom, finish)
     parent.add(mesh)
     return mesh
   }
@@ -916,14 +999,14 @@ function platform(parent,b,X) {
       b.box(i*4.1,2.1,-1.09,.27,4.21,.43,steel)
       b.box(i*4.1,3.84,0,.26,.5,3.32,steel)
     }
-    for(let i=-1;i<=1;i++) b.at(i*4.54,.81,0,0,()=>{
-      b.box(0,0,0,3.84,.23,.73,steel)
+    for(let i=-1;i<=1;i++) b.at(i*4.54,.53,0,0,()=>{
+      b.box(0,.02,0,3.84,.14,.66,steel)
       b.box(0,.47,-.29,3.84,.74,.115,steel)
       for (let k=-2;k<=2;k++) {
         b.box(k*.75,.47,-.19,.706,.64,.18,'#7496b4',.092)
         b.box(k*.75,.15,.039,.713,.139,.59,'#7496b4',.095)
       }
-      for (const s of [-1,1]) b.box(s*1.42,-.36,0,.12,.67,.45,steel)
+      for (const s of [-1,1]) b.box(s*1.42,-.125,0,.12,.25,.45,steel)
     })
   })
 }

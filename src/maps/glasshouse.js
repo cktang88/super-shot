@@ -31,12 +31,12 @@ export const map = {
   ],
   props:[
     [3.7,5.6,3.8,.07,2.6,'glass'], [5.56,3.9,.07,3.3,2.6,'glass'],
-    [-5.87,1.1,.07,4.1,2.6,'glass'], [-7.2,1.89,.82,.82,1.26,'core'],
+    [-5.87,1.1,.07,4.1,2.6,'glass'], [-7.2,1.89,.64,.64,.92,'core'],
     [-1.84,-.88,3.5,.07,2.74,'glass'], [1.84,-.88,3.5,.07,2.74,'glass'],
-    [10.05,-10.5,3.4,.07,2.7,'glass'], [4.4,-11.4,.84,.84,1.25,'core'],
+    [10.05,-10.5,3.4,.07,2.7,'glass'], [4.4,-11.4,.64,.64,.92,'core'],
     [5.9,6.99,.7,.7,1.1,'vase'], [-6.18,-10.8,1.1,1.1,1.12,'crate'],
     [-7.12,3.79,.07,4.1,2.3,'glass',gallery], [7.16,-6.67,.07,3.2,2.3,'glass',gallery],
-    [3.98,-2.99,.07,3.85,2.25,'glass',gallery], [-12,-3.8,.85,.85,1.25,'core',gallery],
+    [3.98,-2.99,.07,3.85,2.25,'glass',gallery], [-12,-3.8,.64,.64,.92,'core',gallery],
   ],
   spawns:[
     [-1.46,7.86], [-8.6,3.4,gallery], [4.05,3.34], [2.41,-2.42,gallery],
@@ -333,7 +333,7 @@ function floorStructure(b) {
     })
   }
   for (const [x,z,w,d,h,axis] of map.stairs) {
-    const count=18, rise=h/count, stride=d/count
+    const count=21, rise=h/count, stride=d/count
     b.at(x,0,z,axis==='z' ? PI : 0,()=>{
       for (let i=0;i<count;i++) {
         const y=(i+1)*rise

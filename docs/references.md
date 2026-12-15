@@ -21,3 +21,17 @@ I sampled frames from six official trailers and the short embedded loops on the 
 * **Orientation after a fast turn.** The art director's diagrams in [MCD Devlog 13](https://steamcommunity.com/games/690040/announcements/detail/1647632012678576682) show how changing wall heights and silhouettes distinguishes four sides of a room. Try a high corporate sign opposite a low bank of windows. Check whether a player can point back to the entry after a spin.
 * **Two floors in one view.** The [Mirror Update](https://steamcommunity.com/games/690040/announcements/detail/1586823910672127555) and [Whoof Update](https://steamcommunity.com/games/690040/announcements/detail/3074151724715665711) show stairs, elevated walkways and open interiors. For Last Shot, frame an upper gallery from the ground floor and keep the lower route visible from its landing. Let players spot an opponent on the stairs before it reaches the top.
 * **A predictable opening, then variation.** [MCD Devlog 16](https://steamcommunity.com/games/690040/announcements/detail/1694940102908299040) explains the team's scripted introductions and variable arenas. [Xbox Wire's hands-on SUPERHOT preview](https://news.xbox.com/en-us/2016/03/25/a-closer-look-at-superhot/) describes the escalating pressure. Stage one clear disarm and catch first. Then stagger arrivals from different heights, testing that each warning stays visible when movement speeds up time.
+
+## Field of view and motion
+
+I estimated the field of view using eight 16:9 promotional screenshots from the [SUPERHOT Steam gallery](https://store.steampowered.com/app/322500/SUPERHOT/). I detected long architectural lines, grouped them by their fit to three perpendicular vanishing directions and solved for camera orientation and vertical field of view. This assumes square pixels and a centered lens. The vertical estimates ranged from 59.15° to 60.21°, with a median of 59.92°. Those measurements do not establish the original game's internal settings.
+
+Last Shot uses 60° vertical for both passes. The horizontal angle is 91.49° at 16:9 and changes with the window aspect ratio. In the trailer's resting frame the leading end of the pistol appears near 59.5% of the width and 72% of the height, measured from the upper left. The Last Shot pose at five meters puts the center of the front face at 59.4% and 73.6%. It rises and shifts right on release, then settles with a small overshoot.
+
+The [framing tests](../test/framing.test.js) project the foreground and simulation onto the same viewport. They cover a camera turn between input and display, five steps of center-tracer travel, four aspect ratios, opponent releases above and below the player, close cover, and the wrist during an item exchange. The 0.01 pixel tolerance applies to the projected centerline before lens effects. The outer pellets of a spread follow their own paths.
+
+## Character proportions
+
+The [Penn State ANSUR II data](https://www.openlab.psu.edu/ansur2/) provide reference measurements for the figures and gloves. For example, a subset of 793 men between 1.78 and 1.82 m tall has a median head breadth of 154 mm, outside shoulder breadth of 516 mm and foot length of 277 mm. The full adult male sample provides a hand reference of about 193 × 88 mm, before glove thickness. These are reference points for the artwork. The cast varies by role and the animations exaggerate anticipation and follow-through for readability.
+
+See [scale checks](scale.md) for the city and [texture credits](textures.md) for material sources.

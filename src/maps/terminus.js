@@ -33,8 +33,8 @@ export const map = {
     [-3.8,8.78,3.4,.08,2.54,'glass'], [3.8,8.78,3.4,.08,2.54,'glass'],
     [-9.12,3,.08,3.8,2.3,'glass',level], [9.12,3,.08,3.8,2.3,'glass',level],
     [-3.85,1.26,3.42,.08,2.26,'glass',level], [3.85,1.26,3.42,.08,2.26,'glass',level],
-    [-5.32,-3.35,.84,.84,1.2,'core'], [3.86,5.45,.85,.85,1.2,'core'],
-    [-8.5,-8.62,1.18,1.18,1.18,'crate'], [11.17,-10.46,.85,.85,1.2,'core',level],
+    [-5.32,-3.35,.64,.64,.92,'core'], [3.86,5.45,.64,.64,.92,'core'],
+    [-8.5,-8.62,1.18,1.18,1.18,'crate'], [11.17,-10.46,.64,.64,.92,'core',level],
     [8.22,-.32,1.15,1.15,1.15,'crate',level], [-4.58,-14.25,.66,.66,1.1,'vase',level],
     [4.91,-11.18,4.3,.08,2.8,'glass'], [-4.91,-11.18,4.3,.08,2.8,'glass'],
   ],
@@ -427,12 +427,16 @@ function pillar(b,panels,x,z,w,d,h,y) {
 }
 
 function bench(b,w,d,h) {
-  b.box(0,.22,0,w-.19,.42,d*.78,iron,.07)
-  for(let i=0; i<5; i++) b.box(0,.434,d*(.41-i*.16),w,.072,d*.145,steel,.014)
-  for(let i=0; i<4; i++) b.box(0,h-.062-i*.13,-d*.409-i*.009,w,.117,.15,steel,.03)
+  const front=d*.48, back=front-.57
+  b.box(0,.22,0,w-.19,.42,d*.83,iron,.07)
+  for(let i=0; i<5; i++) b.box(0,.434,front-(i+.5)*.114,w,.072,.103,steel,.014)
+  for(let i=0; i<4; i++) b.box(0,h-.062-i*.13,back-.112+i*.009,w,.117,.15,steel,.03)
+  b.box(0,.493,(back-d*.5)/2,w,.145,back+d*.5,iron,.04)
   for (const s of [-1,0,1]) {
-    b.box(s*(w/2-.071),.568,0,.068,.261,d*.84,iron,.024)
-    b.box(s*(w/2-.071),.687,0,.104,.052,d*.84,concrete,.024)
+    const x=s*(w/2-.071)
+    b.box(x,.568,front-.3,.068,.261,.58,iron,.024)
+    b.box(x,.687,front-.3,.104,.052,.595,concrete,.024)
+    b.box(x,h/2,back-.22,.074,h-.08,.084,iron)
   }
 }
 
@@ -446,16 +450,17 @@ function structure(b,panels) {
     })
   }
   for(const [x,z,w,d,h] of map.stairs) {
-    for(let i=0;i<18;i++) {
-      const y=h*(i+1)/18
-      const front=z+d/2-d*i/18
-      b.box(x,y/2,front-d/36,w,y,d/18,steel)
-      b.box(x,y-.025,front-d/36,w,.05,d/18+.007,iron)
-      const accent=i===0||i===17?caution:silver
+    const count=21, tread=d/count
+    for(let i=0;i<count;i++) {
+      const y=h*(i+1)/count
+      const front=z+d/2-tread*i
+      b.box(x,y/2,front-tread/2,w,y,tread,steel)
+      b.box(x,y-.025,front-tread/2,w,.05,tread+.007,iron)
+      const accent=i===0||i===count-1?caution:silver
       b.box(x,y-.015,front-.018,w,.037,.056,accent)
       for (const s of sides) {
-        b.box(x+s*(w/2-.056),y+.032,front-d/36,.11,.09,d/18,dark)
-        if(i%5===1) b.box(x+s*(w/2-.056),y+.409,front-d/36,.041,1,.041,iron)
+        b.box(x+s*(w/2-.056),y+.032,front-tread/2,.11,.09,tread,dark)
+        if(i%5===1) b.box(x+s*(w/2-.056),y+.409,front-tread/2,.041,1,.041,iron)
       }
     }
     for(const s of sides) b.at(x+s*(w/2-.056),0,z,PI/2,()=>{
