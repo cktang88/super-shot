@@ -9,7 +9,7 @@ From the repository root, run `node --test` and `npm run build`. Record the actu
 
 ## Isolate a rule
 
-Create a fresh `Game` for each case. Use `maps` from `src/arena.js` with the matching arena index. Capture emitted events in order. Advance `update(dt, input)` with seconds and explicit movement axes. Compare world time, elapsed time, entity state and score before and after the action.
+Create a fresh `Game` for each case. Use `maps` from `src/levels.js` with the matching arena index. Capture emitted events in order. Advance `update(dt, input)` with seconds and explicit movement axes. Compare world time, elapsed time, entity state and score before and after the action.
 
 This smoke test places the player two meters from the first Clocktower sentinel and exercises a disarm followed by an airborne catch.
 
@@ -17,7 +17,7 @@ This smoke test places the player two meters from the first Clocktower sentinel 
 node --input-type=module <<'JS'
 import assert from 'node:assert/strict'
 import { Game } from './src/game.js'
-import { maps } from './src/arena.js'
+import { maps } from './src/levels.js'
 
 const events = []
 const game = new Game(maps[0], 0, 1, false, name => events.push(name))
