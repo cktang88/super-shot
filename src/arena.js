@@ -228,7 +228,7 @@ class Masonry {
       this.swatches.set(color, rgb)
     }
     // Each planar polygon gets a continuous local projection. Avoid visible
-    // distortion on bevels and the tapered crown of each spire.
+    // distortion on bevels and tapered faces.
     const [a,b,c] = points
     const ux = b[0]-a[0], uy = b[1]-a[1], uz = b[2]-a[2]
     const vx = c[0]-a[0], vy = c[1]-a[1], vz = c[2]-a[2]
@@ -642,7 +642,12 @@ function cover(b,map,pal,index,parent) {
           const ctx=paper(512,256)
           ctx.fillStyle='#f5f6ed'
           ctx.font='bold 141px sans-serif'
-          ctx.fillText('23 St',45,179)
+          ctx.textAlign='center'
+          ctx.fillText(z<0 ? (x>0 ? 'S' : 'N') : '23 St',256,179)
+          if (z>0) {
+            const yaw=x<0 ? PI/2 : -PI/2
+            decal(parent,ctx,x-Math.sign(x)*(w*.5+.017),2.02,z,w*.84,.7,yaw)
+          }
           decal(parent,ctx,x,2.02,z+d*.5+.017,w*.85,.7)
         }
       } else {
@@ -761,7 +766,7 @@ class Facades {
   paint(b,w,d,h,offset,tint) {
     for(let i=0;i<4;i++) b.at(0,0,0,i*PI*.5,()=>{
       const width=i%2 ? d : w, z=(i%2 ? w : d)*.5
-      const [,, , c,s]=b.frame
+      const [,,,c,s]=b.frame
       const brightness=.84-.26*s+.12*c
       for(const k of [0,1,2,0,2,3]) {
         const u=k===1||k===2 ? 1 : 0, v=k<2 ? 0 : 1
@@ -810,9 +815,13 @@ function rooftops(b,pal,index,rand,glows,parent) {
   const cladding=[new Facades(),new Facades()]
   const tower=(x,z,w,d,h,a,style,top=0)=>{
     const tint=new THREE.Color(['#e3e7f0','#eff4f8','#f6f0f0','#ccd6e4'][Math.floor(rand()*4)])
+    if (index===1 && Math.abs(z+20.61)<d*.5+3.2) {
+      z=-20.61+Math.sign(z+20.61)*(d*.5+4.1)
+    }
     b.at(x,h,z,a,()=>{
       const section=(u,v,height,y)=>{
-        b.at(0,y-height,0,0,()=>cladding[style].paint(b,u,v,height,rand(),tint))
+        if (parent) b.at(0,y-height,0,0,()=>cladding[style].paint(b,u,v,height,rand(),tint))
+        else b.box(0,y-height*.5,0,u,height,v,pal.city)
         b.box(0,y,0,u+.13,.18,v+.13,silver)
         for (const side of [-1,1]) {
           b.box(side*(u/2-.081),y-height/2,0,.15,height,v+.078,'#8d9eb0')
@@ -843,14 +852,14 @@ function rooftops(b,pal,index,rand,glows,parent) {
     })
   }
   // Deliberate setbacks leave an open patch of sky behind the first encounter.
-  tower(6.7,-55,11.5,9.7,14.6,.24,1,1)
+  tower([6.7,18,-7][index],-55,11.5,9.7,[14.6,21.6,14.6][index],.24,1,1)
   tower(23.5,-30,12.23,10.04,21.6,-.42,0)
-  tower(35.45,-18,11.7,14.8,33.8,-.16,1)
-  tower(-24.6,-27,11.2,11.7,9.4,.31,0,2)
+  tower(35.45,index===1 ? -32 : -18,11.7,14.8,33.8,-.16,1)
+  tower(-24.6,-31.8,11.2,11.7,9.4,.31,0,2)
   tower(-34.9,-32,8.8,9.3,24,.28,0)
   tower(-9,-42,8.6,11.05,6.3,.42,1)
-  tower(3.8,-30,13.2,10,3.8,.3,0)
-  tower(-3,-58.6,5.6,9,22.51,.14,0)
+  tower(3.8,-32,13.2,10,3.8,.3,0)
+  tower(-4.8,-66.6,5.6,9,22.51,.14,0)
   tower(-18.35,-53.5,12,14,13.4,.24,1)
   tower(32.4,-49.4,13.82,11.52,26.48,-.3,0)
   tower(15.3,-46.1,9.2,10,8.6,.21,1)
@@ -860,14 +869,79 @@ function rooftops(b,pal,index,rand,glows,parent) {
       tower(x,i*10.2+2,8.9+rand()*2,7.7+rand()*.52,4+rand()*18,rand()*.31,+(i%2===0),i===2 ? 2 : 0)
     }
     for(let j=0;j<8;j++) {
-      tower(side*(37+rand()*12),j*9.4-17,8+rand()*7,8+rand()*5,8+rand()*28,.35*rand(),j%2)
+      tower(side*(37+rand()*12),j*9.4-(index===1 ? 10 : 17),8+rand()*7,8+rand()*5,8+rand()*28,.35*rand(),j%2)
     }
   }
   for(let j=-2;j<=2;j++) {
     tower(j*10.36,31+rand()*9,9.4,10,rand()*18,.21,j%2===0 ? 0 : 1,j===1 ? 2 : 0)
     tower(j*12.12,48.81+rand()*10,11.7,12,8+rand()*35,-.11,j%2===0 ? 1 : 0)
   }
-  cladding.forEach((f,i)=>f.add(parent,i,rand))
+  if (parent) cladding.forEach((f,i)=>f.add(parent,i,rand))
+}
+
+// Off the traversable roof, an enclosed platform and a transit poster
+// catch the daylight at opposite sides of the station.
+function platform(parent,b,X) {
+  const ad=paper(1024,460)
+  ad.fillStyle=wash(ad,['#9eacc0','#697a8c','#5d6787'])
+  ad.fillRect(0,0,1024,460)
+  ad.fillStyle='#f5ddac'
+  ad.beginPath()
+  ad.arc(262,181,129,0,TAU)
+  ad.fill()
+  for (let j=0;j<3;j++) {
+    ad.fillStyle=['#9baebe','#6f829f','#374861'][j]
+    ad.beginPath()
+    ad.moveTo(0,156+j*78)
+    for(let i=0;i<=14;i++) ad.lineTo(81*i,154+64*j+58*sin(i*.76+j*.82))
+    ad.lineTo(1124,476)
+    ad.lineTo(0,476)
+    ad.fill()
+  }
+  ad.fillStyle='#fbf8f0'
+  ad.font='bold 89px sans-serif'
+  ad.fillText('MORROW',498,183)
+  ad.font='bold 29px sans-serif'
+  ad.fillText('H O T E L S    &    S P A',512,229)
+  b.at(-X-3.17,0,-2.3,PI/2,()=>{
+    b.box(0,3.26,0,8.35,3.91,.36,steel)
+    for(const s of [-1,1]) b.box(s*2.96,.3,0,.22,2.05,.39,steel)
+    decal(parent,ad,...b.world([0,3.26,.194]),8.15,3.66,PI/2)
+  })
+  b.at(X+1.85,0,-2.3,-PI/2,()=>{
+    b.box(0,4.43,0,17.44,.36,3.52,silver)
+    b.box(0,4.21,0,17.4,.148,3.5,steel)
+    b.box(0,4.11,1.32,16.91,.069,.168,ice)
+    for(let i=-2;i<=2;i++) {
+      b.box(i*4.1,2.1,-1.09,.27,4.21,.43,steel)
+      b.box(i*4.1,3.84,0,.26,.5,3.32,steel)
+    }
+    for(let i=-1;i<=1;i++) b.at(i*4.54,.81,0,0,()=>{
+      b.box(0,0,0,3.84,.23,.73,steel)
+      b.box(0,.47,-.29,3.84,.74,.115,steel)
+      for (let k=-2;k<=2;k++) {
+        b.box(k*.75,.47,-.19,.706,.64,.18,'#7496b4',.092)
+        b.box(k*.75,.15,.039,.713,.139,.59,'#7496b4',.095)
+      }
+      for (const s of [-1,1]) b.box(s*1.42,-.36,0,.12,.67,.45,steel)
+    })
+  })
+}
+
+function stockpile(b,X) {
+  for (const s of [-1,1]) b.at(s*(X+1.73),0,-3,-s*PI/2,()=>{
+    for (let i=0;i<3;i++) {
+      const y=i*.37+.48
+      for (const x of [-2.84,2.84]) b.box(x,y-.184,0,.29,.08,1.76,'#997e6f')
+      b.box(0,y,0,8.8,.293,1.62,silver)
+      b.panel(0,y,.827,8.8,.152,steel)
+    }
+    for(const x of [-2.66,2.66]) b.box(x,.86,0,.137,1.16,1.71,orange)
+    b.box(-5.23,1.28,0,1.17,2.1,1.38,'#8793a1')
+    b.box(-5.23,2.33,0,1.2,.12,1.37,steel)
+    b.panel(-5.23,1.77,.699,.65,.39,steel)
+    b.panel(-5.23,1.79,.704,.55,.26,orange)
+  })
 }
 
 function utilityRoom(parent,b,map,index) {
@@ -891,6 +965,17 @@ function utilityRoom(parent,b,map,index) {
     louvres(b,-3.77,1.64,2.842,2.28,1.71,9)
     b.box(-4,3.87,2.93,.12,7.75,.12,steel)
   })
+  if (index===1) {
+    platform(parent,b,X)
+    b.box(-X-1.84,-1,-2.3,3.32,2.56,10.14,steel)
+    b.box(X+1.84,-1,-2.3,3.32,2.56,17.44,silver)
+    return
+  }
+  if (index===2) {
+    stockpile(b,X)
+    for (const s of [-1,1]) b.box(s*(X+1.69),-1,-3,2.93,2.55,12,steel)
+    return
+  }
   for(const s of [-1,1]) b.at(s*(X+1.11),0,-3,-s*PI/2,()=>{
     b.box(0,-1,0,12,2.55,1.78,'#9ea9b3')
     for(const x of [-3.2,0,3.2]) {
@@ -966,27 +1051,184 @@ function viaduct(b,x,y,z,yaw,length) {
   })
 }
 
+// The elevated local passes behind the playable roof. The bays, girders,
+// safety rails and cable supports are static, the consist moves as one mesh.
 function elevatedRail(parent,b,animate) {
-  viaduct(b,0,4,-22,0,100)
+  const z=-20.61
+  viaduct(b,0,4,z,0,184)
+  b.at(0,4,z,0,()=>{
+    for (let i=-3;i<=3;i++) {
+      const x=(i+.5)*15
+      for(const s of [-1,1]) {
+        b.box(x+s*.48,-4.35,0,.53,8.2,3.78,steel)
+        b.bar(x,-3.64,x+3*s,-.54,2.09,.33,4.13,steel)
+        b.bar(x,-3.78,x+3*s,-.68,2.14,.09,.078,silver)
+        b.box(x,-.48,s*1.87,7.24,.28,.58,ink)
+      }
+      b.box(x,-.98,0,3.29,.76,4.77,silver)
+      b.box(x,2.99,-2.14,.181,6.14,.223,steel)
+      b.box(x,5.81,-1.07,.074,.141,3.64,steel)
+      b.at(x,0,0,0,()=>{
+        cable(b,15,5.94,5.94,.51,-1.93,.054)
+        cable(b,15,5.57,5.57,.72,-1.9,.029)
+      })
+    }
+    b.box(0,-.273,2.44,145,.103,.183,silver)
+    b.box(0,.637,2.21,145,.067,.081,silver)
+    b.box(0,1.145,2.21,145,.049,.064,silver)
+    for(let i=-48;i<=48;i++) {
+      b.box(i*1.5,.733,2.21,.052,.83,.064,steel)
+      b.box(i*1.5,0,2.48,.099,.71,.093,steel)
+    }
+  })
+
+  const ctx=paper(1024,204)
+  ctx.fillStyle='#293446'
+  ctx.fillRect(0,0,1024,204)
+  ctx.fillStyle='#e6ebef'
+  ctx.fillRect(0,0,1024,12)
+  ctx.font='bold 111px sans-serif'
+  ctx.fillText('23 Street',50,147)
+  ctx.fillStyle='#79a6cc'
+  ctx.beginPath()
+  ctx.arc(634,110,62,0,TAU)
+  ctx.fill()
+  ctx.fillStyle='#273243'
+  ctx.fillText('C',593,149)
+  stroke(ctx,'#f2f6fa',16,807,112,956,112,907,63)
+  stroke(ctx,'#f2f6fa',16,956,112,907,161)
+  decal(parent,ctx,0,3.61,z+2.62,6.08,1.21)
+  b.box(0,3.62,z+2.543,6.11,1.24,.12,ink)
+
+  const cars=new Masonry()
+  for (let i=0;i<5;i++) cars.at(-i*12.43,0,0,0,()=>{
+    const stainless='#becad1',glass='#38485e'
+    cars.box(0,.3,0,11.87,.54,2.41,ink,.09)
+    cars.box(0,2.01,0,12.12,2.95,2.96,stainless,.11)
+    cars.box(0,3.59,0,12.08,.31,2.98,silver,.113,.983)
+    cars.box(0,3.84,0,6.32,.31,1.88,steel,.053)
+    cars.panel(0,2.39,1.482,11.92,1.43,glass)
+    cars.panel(0,1.48,1.49,12.06,.216,'#355381')
+    for(let k=0;k<4;k++) cars.panel(0,.77+k*.129,1.49,12.04,.031,steel)
+    for(const s of [-1,1]) {
+      const door=s*3
+      cars.box(door,1.86,1.495,1.67,2.68,.054,ink)
+      for(const t of [-1,1]) {
+        cars.panel(door+t*.401,1.88,1.53,.771,2.59,stainless)
+        cars.panel(door+t*.4,2.41,1.54,.61,1.11,glass)
+      }
+      for(const x of [.56,1.61,4.39,5.4]) {
+        cars.panel(s*x,2.4,1.51,.884,1.1,'#879aa8',.44)
+        cars.panel(s*x,2.84,1.516,.82,.076,'#ffe5b3')
+      }
+      cars.box(s*4.1,.128,0,2.32,.26,2.57,ink)
+    }
+    if (i===0) {
+      cars.box(6.07,1.98,0,.164,2.78,2.75,ink,.071)
+      for(const s of [-1,1]) cars.box(6.172,1.05,s*1.08,.104,.184,.271,ice)
+    } else cars.box(6.228,1.82,0,.429,2.52,2.3,ink)
+  })
+  daylight(cars,'#b8c8dd',.15)
+  const train=cars.mesh(parent)
+  train.position.set(5,4.712,z)
+  animate.push(t=>{ train.position.x=(t*10.4+105)%261-100 })
 }
 
+// Exposed slabs and temporary safety rails sit beyond the finished deck.
+// The lift pivots at the trolley, so it keeps both cables under tension.
 function construction(parent,b,animate) {
-  b.box(0,0,-18,12,1,5,steel)
+  const ochre='#d49956', yellow='#ecb862'
+  const z=-20.8
+  b.at(-16.25,0,-20.2,.21,()=>{
+    for(let i=-1;i<=3;i++) {
+      const y=i*3.7+.62
+      b.box(0,y,0,11.11,.45,8.8,silver)
+      b.box(0,y-.31,0,10.95,.23,8.6,steel)
+      b.box(0,y+.78,4.32,11.12,.079,.088,orange)
+      b.box(0,y+1.31,4.32,11.12,.069,.089,orange)
+      for (const s of [-1,1]) {
+        for(let j=-1;j<=1;j++) {
+          const x=j*4.96
+          if (i!==3) b.box(x,y+1.85,s*3.7,.63,3.7,.72,silver)
+          else for(const t of [-1,1]) b.box(x+t*.19,y+.94,s*3.7,.046,1.77,.049,steel)
+          b.box(x+s*.381,y+.73,4.29,.069,1.24,.079,orange)
+        }
+        b.box(s*5.51,y+1.31,0,.08,.08,8.68,orange)
+        b.box(s*5.51,y+.76,0,.08,.08,8.68,orange)
+        for(let j=-1;j<=1;j++) b.box(s*5.51,y+.78,j*3.94,.11,1.19,.081,orange)
+      }
+    }
+    b.box(-1.5,3.44,0,4.22,22.48,4.8,'#b4b7be')
+    for (let i=0;i<11;i++) b.box(-3.29+.31*i,14.91,2.33,.061,1.49,.057,steel)
+    b.box(1.94,5.24,-1.52,2.85,1.38,2.96,steel)
+  })
+
+  // Lattice tower crane, with stays, enclosed cab and concrete ballast.
+  b.at(10,0,z,0,()=>{
+    const level=14.4
+    for(let i=0;i<4;i++) b.at(0,0,0,i*PI/2,()=>{
+      b.box(-.92,level-11.4,.92,.204,22.8,.204,ochre)
+      for (let j=0;j<12;j++) {
+        const y=level-j*1.9
+        b.box(0,y,.92,2,.136,.166,yellow)
+        const x=j%2 ? .92 : -.92
+        b.bar(x,y,-x,y-1.89,.981,.137,.127,ochre)
+      }
+    })
+    b.box(0,level,0,3.16,.48,2.86,steel)
+    for (let i=0;i<2;i++) {
+      const end=i===0 ? -.77 : .77
+      b.box(-12,level+.53,end,39.73,.264,.23,yellow)
+      b.box(-12,level+1.99,end,39.73,.179,.168,ochre)
+      for(let j=0;j<27;j++) {
+        const x=7.81-1.467*j
+        const low=level+.52,high=level+1.93
+        b.bar(x,j%2 ? high : low,x-1.467,j%2 ? low : high,end+.087,.124,.129,ochre)
+      }
+    }
+    b.box(-1.9,level-.39,.79,1.52,2.26,1.33,ice,.06)
+    b.box(-1.9,level-.184,.79,1.568,1.47,1.39,ink,.06)
+    b.box(4.5,level+1.25,0,6.24,1.38,1.63,ochre)
+    for (let j=0;j<4;j++) b.box(7.22-.52*j,level+.07,0,.48,2.7,2.1,steel)
+    for(const s of [-1,1]) {
+      b.bar(s*1.14,level+2.01,0,level+6.64,.31,.25,.56,ochre)
+      for(const x of [-29,-17,7.33]) b.bar(0,level+6.64,x,level+2.01,s*.699,.068,.055,ink)
+    }
+  })
+  const rig=new Masonry()
+  rig.box(0,0,0,1.89,.54,1.88,steel)
+  rig.box(0,-3.75,0,.61,.74,.45,ochre)
+  for (const s of [-1,1]) {
+    rig.bar(s*.35,0,s*.2,-3.72,0,.054,.064,ink)
+    rig.bar(0,-3.98,s*2.87,-6.1,.044,.069,.075,ink)
+    rig.box(0,-6.43+s*.314,0,8.41,.14,.78,steel)
+    rig.box(s*2.87,-6.43,0,.14,.8,.83,ochre)
+  }
+  rig.box(0,-6.43,0,8.38,.51,.14,ink)
+  const sling=rig.mesh(parent)
+  sling.position.set(-3.8,14.84,z)
+  animate.push(time=>{
+    sling.position.x=-3.8+3.7*sin(time*.25)
+    sling.rotation.z=.06*sin(time*1.32)
+    sling.rotation.y=.25*sin(time*.44)
+  })
 }
 
 function haze(parent, glows, pal, rand, animate) {
-  const ctx = paper(128)
-  smear(ctx,64,64,64,'#fff0c8',.185)
-  smear(ctx,64,64,29,'#f4e4c7',.13)
-  const material = new THREE.SpriteMaterial({
-    map:paint(ctx), blending:THREE.AdditiveBlending, transparent:true, depthWrite:false,
-  })
-  for (const loc of glows) {
-    const halo = new THREE.Sprite(material)
-    halo.position.set(...loc)
-    const size = loc[2]<-18 ? 7 : 2.6
-    halo.scale.set(size,size,1)
-    parent.add(halo)
+  if (glows.length) {
+    const ctx = paper(128)
+    smear(ctx,64,64,64,'#fff0c8',.185)
+    smear(ctx,64,64,29,'#f4e4c7',.13)
+    const material = new THREE.SpriteMaterial({
+      map:paint(ctx), blending:THREE.AdditiveBlending, transparent:true, depthWrite:false,
+    })
+    for (const loc of glows) {
+      const halo = new THREE.Sprite(material)
+      halo.position.set(...loc)
+      const size = loc[2]<-18 ? 7 : 2.6
+      halo.scale.set(size,size,1)
+      parent.add(halo)
+    }
   }
   const sparks = []
   for (let i=0; i<265;i++) sparks.push((rand()-.5)*34, rand()*11, (rand()-.5)*32)
