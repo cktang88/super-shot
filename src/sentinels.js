@@ -18,17 +18,22 @@ const cache = new Map()
 // long vertical strips. The silhouette and material are shared across poses.
 function sculpt(kind) {
   const heavy = kind === 'warden', fast = kind === 'runner'
+  const neighbours = new Map()
   const pos = [], joint = [], flow = [], chips = [], tint = []
   let pivot = HIP
   function tri(a,b,c,value=1) {
+    if (a===b || b===c || a===c) return
     const seed = (pos.length * .468232739) % 1
     const mid = [0,1,2].map(i => (a[i]+b[i]+c[i])/3000)
-    for (const [x,y,z,t=0] of [a,b,c]) {
+    for (const point of [a,b,c]) {
+      const [x,y,z,t=0] = point
+      if (!neighbours.has(point)) neighbours.set(point,[])
+      neighbours.get(point).push(joint.length)
       chips.push(...mid,seed)
       joint.push(pivot)
       pos.push(x/1000,y/1000,z/1000)
       flow.push(t)
-      tint.push(value*(.94+.11*seed))
+      tint.push(value*(.968+.058*seed))
     }
   }
   const span = (u,v) => (u[0]-v[0])**2+(u[1]-v[1])**2+(u[2]-v[2])**2
@@ -66,102 +71,157 @@ function sculpt(kind) {
       prev = band
     })
   }
-  const width = heavy ? 248 : fast ? 177 : 200
-  const neck = heavy ? 86 : 66
-  const bulk = heavy ? 1.23 : fast ? .905 : .98
-  const waist = heavy ? 193 : fast ? 147 : 157
+  const width = heavy ? 225 : fast ? 167 : 185
+  const neck = heavy ? 74 : fast ? 58 : 62
+  const bulk = heavy ? 1.21 : fast ? .94 : 1
+  const waist = heavy ? 187 : fast ? 148 : 162
 
-  cut([[-84,104,89],[-27,waist+10,117],[75,waist,113],[112,waist,104]],10,.89)
+  // Sections in mm around a 1.80 m figure. Widths follow adult proportions
+  // with extra ease at the shoulders, seat, cuffs and trouser hems.
+  cut([[-85,90,74],[-64,136,99],[-29,waist+11,114],[44,waist+9,117],
+    [81,waist,109],[112,waist-6,103]],16,.87)
   pivot = CHEST
-  // The broad straight cut of the heavy and the gathered waist of the runner
-  // use separate lower contours, with a common upper back and shoulders.
   const contours = heavy
-    ? [[-52,217,152],[92,211,146],[264,213,151],[428,245,175],[501,246,150]]
+    ? [[-54,209,144],[-22,201,141],[97,193,140],[200,190,142],[312,204,144]]
     : fast
-      ? [[27,145,103],[102,172,130],[163,168,117],[249,150,114],[416,width,138,8]]
-      : [[14,waist+5,113],[172,waist,123],[271,waist+11,120,-6],[416,width,138,8]]
-  cut([...contours,[532,width+18,122],[579,width-8,103,-9],
-    [618,neck+30,89]],12)
-  cut([[535,neck+39,88],[621,neck+13,73,15],[687,neck,70,31],[749,neck,71,54]],10,.87)
+      ? [[17,149,102],[50,156,117],[78,154,112],[101,169,122],[163,164,118],[249,150,111],[310,155,112]]
+      : [[14,waist+5,113],[115,waist,116],[209,waist-6,114],[278,waist,112,-3],[324,166,119]]
+  cut([...contours,[381,width-9,128*bulk,4],[433,width,136*bulk,6],
+    [486,width+7,133*bulk,4],[529,width+20,119*bulk,-3],[559,width+15,103,-7],
+    [581,width-5,90,-12],[595,width-37,83,-16],[610,neck+32,76,-15],
+    [626,neck+5,70,-3]],20,1,.32)
+  cut([[575,neck+29,78,-9],[611,neck+12,74,4],[641,neck-2,68,16],
+    [681,neck-7,62,27],[712,neck-4,61,39],[747,neck+1,62,47]],18,.83,.16)
   if (!heavy && !fast) {
-    // Two quiet lapel folds and a split hem identify the fitted jacket.
     for(const side of [-1,1]) {
-      const low=[side*5,213,135], lapel=[side*149,486,117]
-      const notch=[side*99,515,150], collar=[side*80,609,76]
-      tri(low,lapel,notch,.89)
-      tri(low,notch,[side*42,469,162],1.06)
-      tri(notch,collar,[side*42,469,162],.94)
-      tri(collar,[side*151,539,106],notch)
+      // A folded shirt collar wraps under the neck. Keep its V in relief
+      // under the lapel so the suit still reads entirely in one pigment.
+      const top=[], bottom=[], edge=[]
+      for (let j=0;j<=12;j++) {
+        const a=j*PI/12, k=Math.exp(-a*a*2)
+        top.push([side*72*sin(a),650-59*k,14+83*cos(a)])
+        bottom.push([side*96*sin(a),587-34*k,5+(84+23*k)*cos(a)])
+        edge.push([side*76*sin(a),642-59*k,15+85*cos(a)])
+      }
+      bottom[1]=[side*45,512,135]
+      bottom[0]=[side*3,561,116]
+      ribbon(top,edge,1.06,false)
+      ribbon(edge,bottom,.86,false)
+      // Turned notched lapel follows the chest up to the nape.
+      const section = (x,y,z) => [side*x,y,z]
+      const seam = [section(3,229,120),section(18,348,132),section(37,433,147),
+        section(48,486,145),section(57,539,124),section(65,578,82),section(68,612,46)]
+      const fold = [seam[0],section(69,344,121),section(111,427,122),
+        section(138,490,109),section(92,508,132),section(124,538,101),section(92,600,51)]
+      const ridge = [seam[0],section(26,345,139),section(52,434,154),
+        section(62,486,151),section(70,534,133),section(76,577,91),section(72,613,50)]
+      ribbon(seam,ridge,.94,false)
+      ribbon(ridge,fold,1.02,false)
       let prev
-      for (let i=0; i<3; i++) {
-        const t=i/2, band=[]
-        for(let j=0;j<=6;j++) {
-          const u = j/6
-          const a = .05 + (PI-.05)*u + .26*t*(1-u) - .13*(i%2)*sin(PI*u)
-          const x = side*sin(a)*(171+58*t)
-          const y = 219-335*t+39*t*t*cos(2*a)
-          const z = cos(a)*(140+39*t)
+      for (let i=0; i<=4; i++) {
+        const t=i/4, band=[]
+        for(let j=0;j<=11;j++) {
+          const u = j/11
+          const a = .013+(PI-.013)*u+.31*t*t*(1-u)-.04*sin(t*PI)*sin(PI*u)
+          const x = side*sin(a)*(164+46*t)
+          const y = 232-349*t+38*t*t*cos(2*a)
+          const z = cos(a)*(122+44*t)+sin(7*a)*t*6
           band.push([x,y,z,t*t])
         }
-        if (prev) ribbon(band,prev,.96,false)
+        if (prev) ribbon(band,prev,.94,false)
         prev=band
       }
     }
   } else if (fast) {
-    // High, soft fold of a track jacket behind the jaw.
-    cut([[493,99,74,-60],[561,153,112,-58],[638,135,101,-50],[705,98,81,-59]],9,.93)
+    cut([[481,92,62,-62],[538,132,88,-59],[576,146,101,-54],
+      [623,134,104,-52],[652,140,96,-49],[687,105,81,-57],[696,84,70,-62]],16,.91)
   } else {
-    cut([[523,120,119],[577,135,124],[673,105,95,-19]],9,.92)
+    cut([[527,123,113],[578,121,105],[628,106,94,-8],[660,98,87,-22],[672,92,84,-23]],15,.92)
   }
 
-  // The whole front of the head is an uninterrupted plane from brow to jaw.
-  // A staggered cheek line gives the planes a slight asymmetry in close-up.
+  // Continuous mask. Spine down the centre, short planes at the brow,
+  // zygomatic arch and chin, then a longer curve behind the temple.
   pivot = FACE
-  const scale = heavy ? 1.08 : fast ? .96 : 1
+  const scale = heavy ? 1.045 : fast ? .975 : 1
   const skull = [
-    [[-34,-135,86],[28,-138,87],[65,-109,41],[48,-91,-41],[-29,-88,-50],[-61,-111,37]],
-    [[-34,-91,115],[47,-84,112],[81,-65,57],[76,-48,-62],[-52,-43,-81],[-88,-68,40]],
-    [[-51,25,112],[48,-1,122],[94,5,48],[91,2,-56],[-74,11,-73],[-93,-9,63]],
-    [[-49,83,87],[61,64,96],[94,62,16],[65,69,-85],[-57,76,-95],[-95,51,9]],
-    [[-29,128,50],[42,120,54],[68,103,3],[38,114,-62],[-37,121,-65],[-69,94,-8]],
+    // y, front, bridge, inner cheek, cheekbone, temple, ear, back, jaw rise
+    [-119, 77, 74, 69, 65, 60, 27,  43,  9],
+    [-113, 91, 89, 80, 66, 46, 44,   5, 13],
+    [-102, 96, 94, 83, 65, 36, 57, -22, 20],
+    [ -84, 96, 95, 87, 67, 26, 65, -44, 19],
+    [ -65,100, 98, 88, 68, 26, 65, -68, 14],
+    [ -48,101, 98, 87, 68, 31, 66, -83,  9],
+    [ -32,109,100, 90, 74, 39, 70, -93,  6],
+    [ -17,108, 99, 94, 80, 47, 74,-100,  2],
+    [   0,104, 99, 93, 80, 47, 75,-104,  0],
+    [  15,105,103, 97, 82, 50, 76,-105,  0],
+    [  27,104,103, 98, 83, 52, 78,-103,  0],
+    [  47,100, 99, 95, 81, 51, 79,-100,  0],
+    [  65, 94, 93, 87, 76, 46, 78, -94,  0],
+    [  82, 84, 83, 77, 66, 42, 74, -87,  0],
+    [ 100, 68, 67, 62, 53, 33, 65, -75,  0],
+    [ 116, 46, 45, 42, 33, 20, 48, -56,  0],
+    [ 125, 26, 25, 23, 16, 10, 29, -36,  0],
+    [ 129,  8,  8,  7,  5,  2, 12, -18,  0],
   ]
-  const back = [[-3,-104,-34],[7,-83,-91],[-1,12,-117],[3,69,-109],[4,108,-79]]
   let prev
-  for(let i=0;i<skull.length;i++) {
-    skull[i].splice(4,0,back[i])
-    const row=skull[i].map(v=>v.map(a=>a*scale))
-    if(prev) ribbon(prev,row,1)
-    if(!prev || i===skull.length-1) {
-      const band=prev ? row : row.slice().reverse()
-      const center=(prev ? [5,141,-14] : [0,-128,47]).map(a=>a*scale)
-      for(let j=0;j<band.length;j++) tri(band[j],band[(j+1)%band.length],center)
+  for (const [y,front,bridge,cheek,arch,temple,r,back,rise] of skull) {
+    const mid = y < -90 ? (temple+back)*.54 : -4
+    const half = [[0,front],[.18,bridge],[.42,cheek],[.71,arch],[.92,temple],
+      [1,mid],[.965,mid+(back-mid)*.36],[.81,mid+(back-mid)*.65],
+      [.61,mid+(back-mid)*.83],[.33,mid+(back-mid)*.956],[0,back]]
+    const band = [...half,...half.slice(1,-1).reverse().map(([u,z])=>[-u,z])].map(([u,z])=>
+      [u*r*scale,(y+rise*Math.abs(u)**2)*scale,z*scale])
+    if(prev) ribbon(prev,band)
+    if(!prev || y===129) {
+      const cap=prev ? band : band.slice().reverse()
+      const centre=(prev ? [0,130,-6] : [0,-120,59]).map(v=>v*scale)
+      for(let j=0;j<cap.length;j++) tri(cap[j],cap[(j+1)%cap.length],centre)
     }
-    prev=row
+    prev=band
+  }
+  for(const s of [-1,1]) {
+    // Low relief at the ear, leaving the broad front surface uninterrupted.
+    cut([[-43,4,6,-3,69*s*scale],[-34,8,11,-5,72*s*scale],[-6,9,16,-8,75*s*scale],
+      [12,8,14,-10,76*s*scale],[18,4,9,-11,74*s*scale]],10,.95,.3)
   }
 
   for(const s of [-1,1]) {
     const j=s===-1?0:SIDE
-    const sleeve = rows=>cut(rows.map(([y,x,z,u=0,v=0])=>[y,x*bulk,z*bulk,u,v]))
+    const sleeve = rows=>cut(rows.map(([y,x,z,u=0,v=0])=>[y,x*bulk,z*bulk,u,v]),14,1,.47)
     pivot = ARM+j
-    sleeve([[-357,45,48],[-310,63,66],[-257,64,58,4],[-156,78,78,11],[-62,85,77],[46,69,71]])
+    sleeve([[-354,28,35],[-338,45,49],[-312,52,54],[-289,57,54,3],[-267,53,53,4],
+      [-244,55,58,4],[-194,63,67,7],[-149,65,70,7],[-112,65,70,5],
+      [-68,68,71,4],[-38,71,76,1],[-4,75,80],[23,72,74],[46,61,64],[64,42,46],[75,22,26]])
     pivot = CAP+(s===-1?0:1)
-    sleeve([[-118,66,72],[-39,85,91],[12,88,94],[52,70,75,-4,-8*s],[79,47,64,-6,-36*s]])
+    // The inner seam holds the top of the jacket against the clavicle
+    // while the continuous sleeve turns around it.
+    sleeve([[-44,27,32,-2,-23*s],[-7,47,57,-3,-19*s],[26,49,61,-4,-19*s],
+      [49,43,55,-6,-24*s],[65,32,47,-7,-32*s],[71,22,32,-8,-42*s]])
     pivot = WRIST+j
-    sleeve([[-321,37,42],[-264,48,51],[-155,65,63],[-71,71,77],[-24,76,71],[43,52,53]])
+    sleeve([[-318,34,33],[-299,36,37],[-295,40,40],[-264,41,43],[-234,40,42],
+      [-188,46,50],[-121,55,57],[-77,61,62],[-42,60,59],[-30,55,53],[-17,57,55],[21,48,49],[39,32,35]])
     pivot = HAND+j
-    cut([[-57,33,38],[-43,49,51],[29,52,54],[57,38,45]],8,.96)
+    cut([[-45,27,29],[-34,40,41],[8,47,46],[35,46,45],[47,31,39]],12,.95,.27)
     for(let i=0;i<4;i++) {
-      const y=i*24-49
-      cut([[y,37,15,43],[y+9,44,22,45,3*s],[y+24,39,18,42,3*s]],8,.96,.27)
+      const y=i*21-43, r=37+i*1.8, d=i===0?36:40
+      cut([[y,r-7,10,d],[y+4,r,15,d],[y+10,r+2,18,d],[y+17,r,17,d],[y+22,r-6,12,d]],10,.98,.24)
     }
-    cut([[-21,17,22,18,-42*s],[14,24,26,34,-41*s],[44,18,20,22,-37*s]],7)
-    const leg = rows=>cut(rows.map(([y,x,z,a=0])=>[y,x*(heavy?1.18:1),z*(heavy?1.18:1),a]),10,.97)
+    cut([[-16,11,15,20,-39*s],[5,18,23,25,-38*s],[28,19,23,26,-35*s],
+      [40,15,26,15,-29*s],[47,9,19,4,-25*s]],10,.98,.26)
+    const leg = rows=>cut(rows.map(([y,x,z,a=0,b=0])=>[y,x*(heavy?1.15:1),z*(heavy?1.13:1),a,b*s]),15,.973,.44)
     pivot = THIGH+j
-    leg([[-502,44,57],[-449,71,78,7],[-361,73,78,8],[-228,87,94,6],[-74,105,101],[62,87,90]])
+    leg([[-496,34,40],[-476,49,60,4],[-451,58,67,5],[-423,59,65,3],[-397,64,64],
+      [-362,64,73,5],[-301,72,81,6],[-232,80,91,8],[-156,91,101,7],
+      [-101,97,106,2,-5],[-48,102,109,-6,-12],[17,97,104,-10,-13],[65,79,84,-8,-10]])
     pivot = SHIN+j
-    leg([[-422,59,62],[-386,64,76],[-287,57,71,-7],[-173,73,80,-12],[-89,73,74,-7],[-25,70,76,6],[51,60,65]])
+    leg([[-415,53,59],[-398,57,65],[-374,52,60],[-344,49,57,-5],[-259,51,62,-9],
+      [-199,57,68,-13],[-145,64,72,-14],[-106,64,72,-12],[-61,58,63,-7],[-39,61,69,1],
+      [-14,57,68,6],[22,52,59,5],[43,42,49,2]])
     pivot = BOOT+j
-    cut([[-99,67,146,65],[-75,75,156,62],[-46,74,147,59],[-21,66,119,36],[33,58,68],[76,53,61]],10,.87,.51)
+    cut([[-99,58,144,64],[-94,62,147,65],[-82,62,147,65],[-78,59,144,64],
+      [-62,60,142,64],[-47,58,133,56],[-37,56,110,37],[-16,53,85,20],
+      [10,48,69,9],[37,45,57],[63,38,47]],16,.88,.21)
   }
 
   const geometry = new THREE.BufferGeometry()
@@ -171,6 +231,23 @@ function sculpt(kind) {
   geometry.setAttribute('cutValue', new THREE.Float32BufferAttribute(tint,1))
   geometry.setAttribute('chip', new THREE.Float32BufferAttribute(chips,4))
   geometry.computeVertexNormals()
+  // A partially polished facet still has its own plane. Average the normals
+  // across neighbouring cuts but stop at a sharp lip or a fold in the cloth.
+  const normals = geometry.attributes.normal
+  const orig = normals.clone()
+  const n = new V(), other = new V(), sum = new V()
+  for (const incident of neighbours.values()) {
+    for (const i of incident) {
+      n.fromBufferAttribute(orig,i)
+      sum.set(0,0,0)
+      for (const k of incident) {
+        other.fromBufferAttribute(orig,k)
+        if (n.dot(other) > .48) sum.add(other)
+      }
+      n.lerp(sum.normalize(),joint[i]===FACE ? .66 : .63).normalize()
+      normals.setXYZ(i,n.x,n.y,n.z)
+    }
+  }
   geometry.boundingSphere = new THREE.Sphere(new V(0,1,0),2)
   return geometry
 }
@@ -212,17 +289,30 @@ function tailoring(joints, motion, impact) {
     const key = n.dot(sun)
     const face = n.dot(eye).abs()
     const glint = n.dot(eye.add(sun).normalize())
-    const dark = vec3(.335,.004,.062)
-    const mid = vec3(.831,.012,.041)
-    const high = vec3(1.025,.164,.11)
-    const value = attribute('cutValue','float')
-    const c = mix(dark,mid,smoothstep(-.68,.155,key)).toVar()
-    c.assign(mix(c,high,smoothstep(.12,.745,key)))
-    c.mulAssign(value)
-    // A broad reflected window on the key side and ruby bounce on the other.
-    c.addAssign(vec3(.23,.29,.24).mul(smoothstep(.90,.995,glint)))
-    c.addAssign(vec3(.59,.08,.025).mul(smoothstep(.075,.35,face).oneMinus()))
-    c.addAssign(vec3(.35,.065,.028).mul(motion.w).mul(smoothstep(.07,.41,face).oneMinus()))
+    const dark = vec3(.275,.003,.055)
+    const mid = vec3(.853,.011,.034)
+    const high = vec3(1.028,.155,.066)
+    const c = mix(dark,mid,smoothstep(-.67,.177,key)).toVar()
+    c.assign(mix(c,high,smoothstep(.097,.746,key)))
+    c.mulAssign(attribute('cutValue','float'))
+    // Faint grain in each sculpted piece. Keep it in local space while the
+    // figure moves and fade it at a distance to avoid sparkling in motion.
+    const p = varying(positionGeometry)
+    const grain = p.dot(vec3(107,1747,238)).sin().mul(p.dot(vec3(685,-84,73)).sin())
+    const detail = smoothstep(1.1,3.2,cameraPosition.sub(positionWorld).length()).oneMinus()
+    c.mulAssign(grain.mul(.027).mul(detail).add(1))
+    // Broad warm bounce under a tight white gloss. The second, colder rim
+    // picks out the jaw, collar and knuckles on the shadowed side.
+    const reflected = n.mul(n.dot(eye).mul(2)).sub(eye)
+    c.addAssign(vec3(.19,.19,.16).mul(smoothstep(.887,.994,glint)))
+    const pane = smoothstep(.27,.44,reflected.y).mul(smoothstep(.62,.71,reflected.y).oneMinus())
+    c.addAssign(vec3(.49,.456,.389).mul(smoothstep(.952,.991,glint)).mul(pane))
+    const edge = smoothstep(.04,.419,face).oneMinus()
+    const sky = smoothstep(-.13,.37,reflected.y)
+    c.addAssign(vec3(.48,.21,.203).mul(edge).mul(sky.add(.23)))
+    const strip = smoothstep(.84,.993,reflected.dot(vec3(.72,.45,-.53).normalize()))
+    c.addAssign(vec3(.36,.28,.29).mul(strip))
+    c.addAssign(vec3(.31,.071,.028).mul(motion.w).mul(edge))
     return sRGBTransferEOTF(mix(c, vec3(1,.76,.58), impact.x))
   })()
   return material
@@ -271,7 +361,8 @@ export function createSentinel(kind = 'ranger') {
   const finish = tailoring(joints, motion, impact)
   const mesh = new THREE.Mesh(cache.get(kind), finish)
   root.name = kind
-  root.add(mesh, joints[HAND])
+  const feet = [new THREE.Object3D(),new THREE.Object3D()]
+  root.add(mesh, joints[HAND], ...feet)
 
   // Use the distance actually travelled to pace the feet. A sidestep,
   // retreat or stop against a wall should not look like running forwards.
@@ -398,6 +489,8 @@ export function createSentinel(kind = 'ranger') {
       boot.rotation.set(lift * (.62 - .52 * step), side * (.23 - .15 * move) + .45 * strafe, 0)
       react(BOOT+j)
       solve(thigh, shin, boot, pole.set(side * (.26 + .18 * bendFocus) + bendStrafe * .54, 0, 1), true)
+      feet[i].position.set(0,-.099,.064).applyQuaternion(boot.quaternion).add(boot.position)
+      feet[i].quaternion.copy(boot.quaternion)
 
       const arm = joints[ARM + j], wrist = joints[WRIST + j], hand = joints[HAND + j]
       arm.position.set(side * (heavy ? .249 : fast ? .19 : .207), .516, 0)
@@ -466,5 +559,5 @@ export function createSentinel(kind = 'ranger') {
     impact.value.set(max(stun ** 12 * .62, death ? .31 + .52 * death : 0), death)
   }
   animate()
-  return { root, socket, animate }
+  return { root, socket, animate, feet }
 }

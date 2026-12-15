@@ -1,42 +1,76 @@
 import * as THREE from 'three/webgpu'
 import { neutralPose, tips } from './shot.js'
-import { attribute, normalView, positionViewDirection, vec3, smoothstep } from 'three/tsl'
+import { attribute, normalView, positionViewDirection, vec3, texture, smoothstep, mix } from 'three/tsl'
 
 const { sin, cos, PI } = Math
 const half = PI / 2, tau = PI * 2
 const V = THREE.Vector3
 
-// One neutral material for every silhouette. Broad planes face a fixed studio
-// light while the narrow edge reflection follows the eye during a turn.
+// A single tile contains pebbled leather, twill and fine satin streaks.
+// Mipmaps let the weave fade away smoothly on the distant silhouettes.
+function surfaceTile() {
+  const n = 128, data = new Uint8Array(n*n*4)
+  let seed = 1337
+  const random = () => (seed = Math.imul(seed,16807) >>> 0) / 4294967296
+  for(let i=0; i<n; i++){
+    const line = random()
+    for(let j=0; j<n; j++){
+      const k = (n*i+j)*4
+      const grit = random()
+      data[k] = grit*245
+      data[k+1] = 101 + 59*cos((j-i)*PI/2) + 35*cos((j+i)*PI/4) + grit*50
+      data[k+2] = line*97 + grit*153
+      data[k+3] = 255
+    }
+  }
+  const tile = new THREE.DataTexture(data,n,n)
+  tile.wrapS = tile.wrapT = THREE.RepeatWrapping
+  tile.magFilter = THREE.LinearFilter
+  tile.minFilter = THREE.LinearMipmapLinearFilter
+  tile.generateMipmaps = tile.needsUpdate = true
+  return tile
+}
+const grain = surfaceTile()
 function surfaceMaterial(drop) {
   const mat = new THREE.MeshBasicNodeMaterial({ toneMapped: false, fog: !drop })
   const reflectance = attribute('facet', 'float')
+  const textile = attribute('textile','float')
+  const soft = textile.greaterThan(.5)
+  const sample = texture(grain)
+  const grainValue = mix(sample.b, mix(sample.r,sample.g,textile.greaterThan(1.5)),soft)
+  const tooth = grainValue.sub(.5).mul(mix(.42,.50,soft))
   const key = vec3(-.49, .84, .23)
   const sun = normalView.dot(key)
   const halfVector = positionViewDirection.add(key).normalize()
-  const glossy = smoothstep(.92, .982, normalView.dot(halfVector))
+  const highlight = normalView.dot(halfVector)
   const facing = normalView.dot(positionViewDirection).abs()
-  const edge = smoothstep(.025, .29, facing).oneMinus()
-  const diffuse = smoothstep(-.3,.52,sun).mul(.011)
-    .add(smoothstep(.39,.81,sun).mul(.038))
-    .add(smoothstep(.78,.96,sun).mul(.052))
-  const rim = edge.mul(smoothstep(.05,.8,sun)).mul(.18)
-  const light = diffuse.add(rim).add(glossy.mul(.075)).add(.00075)
+  const edge = smoothstep(.025,.32,facing).oneMinus()
+  const diffuse = smoothstep(-.42,.46,sun).mul(.015)
+    .add(smoothstep(.34,.83,sun).mul(.038))
+    .add(smoothstep(.75,.99,sun).mul(.043))
+  const rim = edge.mul(smoothstep(-.12,.75,sun)).mul(mix(.19,.074,soft))
+  const gloss = smoothstep(.85,.99,highlight).mul(.08)
+    .add(smoothstep(.971,.998,highlight).mul(.29)).mul(mix(1,.25,soft))
+  const light = diffuse.add(rim).add(gloss).add(.0014).mul(tooth.add(1))
   mat.colorNode = vec3(light.mul(reflectance).mul(drop ? .56 : 1))
   return mat
 }
 const material = surfaceMaterial(false)
 const dropMaterial = surfaceMaterial(true)
 const cache = new Map()
-const values = { ink: .19, carbon: .54, graphite: .95, glass: 1.56 }
-const corners = [[1,.68],[.63,1],[-.62,1],[-1,.67],[-1,-.76],[-.73,-1],[.76,-1],[1,-.74]]
+const values = { ink: .19, carbon: .54, graphite: .89, glass: 1.56, polish: 2.4, hide: .82, suede: .48, twill: .63, seam: 1.15 }
+const corners = [[1,.69],[.96,.79],[.8,.96],[.68,1],[-.68,1],[-.8,.96],[-.96,.79],[-1,.69],
+  [-1,-.75],[-.96,-.84],[-.85,-.97],[-.75,-1],[.75,-1],[.85,-.97],[.96,-.84],[1,-.75]]
 
-// Model-space triangles share one draw call per rigid part. Each cut gets
-// its own reflectance, so even the larger flat surfaces show distinct facets.
+// Each ring shares a shading normal across the curved faces. Caps and
+// abrupt changes in profile keep a defined edge, with a thin reflected line.
 class Shape {
   constructor() {
     this.positions = []
     this.facets = []
+    this.textiles = []
+    this.uv = []
+    this.cuts = []
     this.frame = new THREE.Matrix4()
   }
   at(x, y, z, rx, ry, rz, build) {
@@ -46,20 +80,25 @@ class Shape {
     build(this)
     this.frame = saved
   }
-  face(a, b, c, paint, d) {
-    const triangle = (u,v,w) => {
-      const center = (u.x+v.x+w.x)*.014 + (u.y+v.y+w.y)*.021 + (u.z+v.z+w.z)*.009
-      const value = paint ? values[paint] * (.75+.43*sin(center)) : 0
-      this.facets.push(value, value, value)
-      this.positions.push(u.x,u.y,u.z, v.x,v.y,v.z, w.x,w.y,w.z)
+  face(a,b,c,paint,d) {
+    const normal = b.clone().sub(a).cross(c.clone().sub(a)).normalize()
+    const textile = paint==='twill' ? 2 : (paint==='hide' || paint==='suede' || paint==='seam') ? 1 : 0
+    const side = Math.abs(normal.x) > Math.abs(normal.y)
+    const cap = Math.abs(normal.z) > .73
+    for (const p of d ? [a,b,c,c,d,a] : [a,b,c]) {
+      this.facets.push(paint ? values[paint] * (.95+.075*sin(p.x*.049+p.y*.05+p.z*.024)) : 0)
+      this.textiles.push(textile)
+      this.positions.push(p.x,p.y,p.z)
+      this.uv.push((cap ? p.x : p.z)/78, (side || cap ? p.y : p.x)/65)
+      if (!p.normals) p.normals = []
+      p.normals.push(normal)
+      this.cuts.push({point:p,normal,textile})
     }
-    triangle(a, b, c)
-    if (d) triangle(c, d, a)
   }
   // Cross sections ordered along local +Z.
   // [z, radiusX, radiusY, centerX, centerY]
   shell(paint, rings, outline = 0) {
-    this.loft(paint,8,rings,outline,0,true)
+    this.loft(paint,corners.length,rings,outline,0,true)
   }
   loft(paint, sides, rings, outline = 0, angle = PI / sides, bevel = false) {
     const vertex = (x, y, z) => new V(x, y, z).applyMatrix4(this.frame)
@@ -98,7 +137,16 @@ class Shape {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
     geo.scale(.001, .001, .001)
     geo.setAttribute('facet', new THREE.Float32BufferAttribute(this.facets, 1))
-    geo.computeVertexNormals()
+    geo.setAttribute('textile', new THREE.Float32BufferAttribute(this.textiles, 1))
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2))
+    const normals = [], mean = new V()
+    for(const {point,normal,textile} of this.cuts){
+      mean.set(0,0,0)
+      for(const n of point.normals) if (n.dot(normal) > .55) mean.add(n)
+      mean.normalize().lerp(normal,textile ? .055 : .44).normalize()
+      normals.push(mean.x,mean.y,mean.z)
+    }
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals,3))
     geo.computeBoundingSphere()
     return geo
   }
@@ -130,7 +178,15 @@ function frame(m, kind) {
       [-85,w-2,18,0,-20],[16,w-3,21,0,-25],[rear-11,w-8,13,0,-18]], 1)
     m.shell('graphite', [[front,w-5,h-5],[front+11,w,h],[-75,w-1,h-2],
       [rear-15,w+1,h+1],[rear,w-5,h-6]], 1.4)
+    // A tapered polished arris gives the long bevel a single moving glint.
+    for (const side of [-1,1]) {
+      m.loft('polish',8,[[front+13,.28,.26,side*w*.8,h*.96],
+        [-105,.89,.93,side*(w-.7)*.8,(h-1.5)*.96],[-75,.88,.95,side*(w-1)*.8,(h-2)*.96],
+        [rear-19,.68,.76,side*(w+.9)*.8,(h+.8)*.96],[rear-15,.16,.12,side*(w+1)*.8,(h+1)*.96]])
+    }
     m.shell('carbon',[[rear-9,w-5,h-3],[rear+3,w-6,h-8]],.75)
+    m.shell('graphite',[[rear+2,w-8,h-10],[rear+4,w-9,h-11]])
+    m.shell('ink',[[rear+3,w-10,h-12],[rear+4.5,w-11,h-13]])
     if (!long) {
       m.shell('carbon', [[rear-47,w*.63,1,0,h],[rear-31,w*.7,6,0,h+4],
         [rear-11,w*.65,6,0,h+4],[rear-7,w*.58,5,0,h+3]], .65)
@@ -147,7 +203,7 @@ function frame(m, kind) {
     } else if (wide) {
       for (const side of [-1,1]) {
         m.at(18*side,6,0,0,0,0, () => {
-          m.loft('graphite',8,[[-565,15],[-554,20],[-353,19],[-188,21]],1)
+          m.loft('graphite',16,[[-565,15],[-554,20],[-353,19],[-188,21]],1)
         })
       }
       m.shell('carbon',[[-384,30,16,0,-14],[-354,42,22,0,-14],
@@ -155,12 +211,12 @@ function frame(m, kind) {
       m.shell('ink',[[-222,36,27],[-199,41,31],[-180,38,28]],.5)
     } else if (long) {
       m.shell('carbon',[[-416,22,21],[-273,32,25],[-179,36,28]],.9)
-      m.loft('graphite',8,[[-768,14],[-754,20],[-692,20],[-680,15],[-409,17],[-366,22]],.8)
+      m.loft('graphite',16,[[-768,14],[-754,20],[-692,20],[-680,15],[-409,17],[-366,22]],.8)
       m.shell('ink',[[-183,20,18,0,31],[-33,19,22,0,29]],.9)
       m.at(0,66,0,0,0,0, () => {
-        m.loft('graphite',10,[[-248,29],[-236,34],[-190,31],[-149,18],
+        m.loft('graphite',16,[[-248,29],[-236,34],[-190,31],[-149,18],
           [-65,18],[-43,27],[15,28],[26,24]],1.2)
-        m.loft('ink',10,[[25,22],[29,22]])
+        m.loft('ink',16,[[25,22],[29,22]])
       })
     }
     if (wide || long) {
@@ -171,21 +227,21 @@ function frame(m, kind) {
 }
 
 function blade(m) {
-  m.loft('carbon',8,[[-111,18,26],[-47,21,26],[65,18,23],[94,23,30],[105,20,27]],1)
-  m.loft('graphite',8,[[-123,20,65,0,-8],[-110,25,72,0,-7],[-96,20,62,0,-5]],1)
+  m.loft('carbon',16,[[-111,18,26],[-47,21,26],[65,18,23],[94,23,30],[105,20,27]],1)
+  m.loft('graphite',16,[[-123,20,65,0,-8],[-110,25,72,0,-7],[-96,20,62,0,-5]],1)
   m.loft('carbon',4,[[-780,1,1,0,34],[-695,6,25,0,10],[-635,8,34,0,3],
     [-208,11,37],[-111,14,36]],.8,0)
   m.loft('glass',4,[[-784,1,1,0,35],[-691,4,9,0,31],[-594,6,11,0,28],
     [-210,9,14,0,29],[-119,7,10,0,26]],0,0)
 }
 function bat(m) {
-  m.loft('graphite',9,[[-765,27],[-752,39],[-725,44],[-545,42],[-387,36],
+  m.loft('graphite',16,[[-765,27],[-752,39],[-725,44],[-545,42],[-387,36],
     [-245,24],[-125,18],[73,19],[95,32],[111,28]],1.1)
 }
 function bottle(m) {
-  m.loft('glass',9,[[-246,15],[-159,16],[-139,21],[-104,38],
+  m.loft('glass',16,[[-246,15],[-159,16],[-139,21],[-104,38],
     [-74,41],[53,41],[68,37],[74,32]],.9)
-  m.loft('carbon',9,[[-252,17],[-248,20],[-232,20],[-223,15]],.7)
+  m.loft('carbon',16,[[-252,17],[-248,20],[-232,20],[-223,15]],.7)
 }
 function ring(m) {
   const count = 16
@@ -224,42 +280,65 @@ export function makeRelic(kind, isDrop = false) {
   return root
 }
 
-// The palm tapers to a narrow wrist. Separate knuckle ridges, varying
-// fingertip lengths and a bent thumb keep the closed fist readable in profile.
+// Adult gloved proportions. The middle knuckle is slightly forward and
+// the little finger tucks in toward the palm as the fingers close.
+const fingerY = [33,10,-13,-34]
 function glove(m) {
-  m.loft('graphite',8,[[-38,16,41,19,-5],[-15,24,56,22],
-    [15,28,53,17,-2],[43,30,46,11,-4],[66,30,36,6,-6]],1)
+  m.loft('hide',14,[[-39,13,38,19,-3],[-26,21,46,23],[-10,23,49,22],
+    [12,25,47,17,-1],[34,27,44,12,-4],[53,27,39,8,-5],[69,25,34,6,-6]],.75)
   for (let i=0;i<4;i++) {
-    const y = 35-i*24, x = i === 3 ? 31 : 35
-    m.loft('graphite',6,[[-38+i*2,7,8,x-3,y],[-22+i*2,14,13,x,y],
-      [-5,11,11,x+1,y],[15,4,6,x,y]],.6)
+    const y = fingerY[i], x = [34,36,35,31][i], z=[-1,-4,0,5][i]
+    m.loft('hide',11,[[-39+z,6,7,x-3,y],[-28+z,11,10,x,y],
+      [-20+z,12,11,x,y],[-8,9,10,x+1,y],[13,4,5,x,y*.9]],.42)
+    m.loft('suede',8,[[-15,2,3,x+8,y],[2,3,6,x+5,y*.94],[29,2,2,x+1,y*.75]])
   }
-  m.loft('carbon',7,[[-5,11,14,-12,25],[19,18,23,-14,19],[52,15,22,-2,11]],.6)
+  m.loft('suede',13,[[-5,10,13,-12,25],[12,16,20,-13,19],
+    [30,17,23,-10,17],[50,13,17,-4,9]],.5)
+  m.loft('suede',14,[[35,28,42,10,-4],[42,30,43,9,-5],[65,26,35,6,-6]],.5)
 }
 function thumb(m) {
-  m.loft('graphite',7,[[-70,7,7,-3,13],[-62,12,12,-6,15],[-45,15,14,-11,12],
-    [-31,14,14,-14,7],[-10,18,17,-11,1],[10,12,14,0,-3]],.9)
+  m.loft('hide',13,[[-70,4,5,-3,13],[-67,9,9,-5,14],[-61,12,12,-7,15],
+    [-48,13,13,-11,12],[-39,12,12,-12,11],[-30,14,14,-13,7],
+    [-17,16,15,-12,3],[-5,16,16,-9,1],[11,10,12,0,-3]],.55)
+  m.loft('suede',14,[[-69,6,6,-6,13],[-63,10,11,-10,15],[-56,12,12,-10,14],
+    [-51,12,12,-12,13],[-48,11,11,-12,13]])
+  m.loft('seam',12,[[-39,12,13,-12,11],[-37,13,13,-12,10],[-36,12,12,-12,10]])
+  m.loft('suede',10,[[-28,4,9,-24,7],[-20,6,10,-23,5],[-7,5,9,-19,2],[4,2,5,-13,-1]])
 }
 function fingers(m, segment) {
   for (let i=0;i<4;i++) {
-    const y = 35-i*24, x = i === 3 ? -2 : 0
+    const y=fingerY[i], x=i===3?-2:0, w=[11,11.3,10.7,9.5][i]
     if (segment===0) {
-      m.loft('graphite',7,[[-37,10,9,x,y],[-23,14,11.8,x,y],
-        [-5,14,11.5,x,y],[9,12,10,x,y]],.75)
+      m.loft('hide',12,[[-38,w*.72,w*.72,x,y],[-32,w,w*.94,x,y],[-22,w*1.08,w,x,y],
+        [-10,w*1.12,w,x,y],[-2,w*1.14,w,x,y],[10,w,w*.83,x,y]],.55)
+      m.loft('suede',10,[[-29,w*.9,w*.95,x,y],[-25,w*1.13,w*1.02,x,y],[-14,w*1.14,w*1.02,x,y],[-10,w*.98,w,x,y]])
     } else if (segment===1) {
-      m.loft('graphite',7,[[-29,10,8,x,y],[-19,13,11,x,y],
-        [-6,13,11.4,x,y],[6,10,9,x,y]],.6)
+      m.loft('hide',12,[[-30,w*.8,w*.69,x,y],[-25,w,w*.87,x,y],[-18,w*1.05,w*.94,x,y],
+        [-9,w*1.07,w*.94,x,y],[-2,w*1.1,w*.98,x,y],[7,w*.87,w*.8,x,y]],.46)
+      m.loft('suede',10,[[-23,w*.94,w*.9,x,y],[-21,w*1.09,w*.96,x,y],[-19,w,w*.89,x,y]])
     } else {
-      const z = [-22,-27,-24,-16][i]
-      m.loft('graphite',7,[[z,6,6,x,y],[z+7,11,10.4,x,y],[4,10,9.4,x,y]],.6)
+      const z = [-22,-26,-23,-15][i]
+      m.loft('hide',12,[[z,4,5,x,y],[z+3,w*.78,w*.75,x,y],[z+7,w*.96,w*.92,x,y],[-3,w,w*.89,x,y],[5,w*.84,w*.78,x,y]],.4)
+      m.loft('suede',10,[[z+1,3,5,x-4,y],[z+6,5,w*.84,x-6,y],[-3,4,w*.76,x-7,y],[1,2,3,x-6,y]])
     }
   }
 }
 function sleeve(m,side) {
-  m.loft('carbon',8,[[-23,32,36],[12,38,41],[59,41,42],[114,48,49,1,-1],
-    [164,56,53,1,-5],[216,60,60],[278,62,59]],1)
-  m.loft('carbon',8,[[131,54,54],[148,65,66],[197,65,63,3*side,2],
-    [241,75,74],[281,81,78,6*side,-1],[329,72,75],[387,78,75]],1)
+  // A ribbed cuff overlaps the wrist. Folds roll across the forearm on
+  // different axes so the silhouette changes through each hand-off.
+  m.loft('suede',16,[[-21,26,32],[-10,29,35],[12,31,36],[36,32,37],[49,33,38]],.65)
+  m.loft('hide',16,[[-2,30,36],[2,32,38],[19,33,39],[24,31,37]],.55)
+  for(const z of [4,17]) m.loft('seam',16,[[z-1,32,38],[z,33,39],[z+1,32,38]])
+  m.loft('twill',16,[[24,32,37],[34,37,41],[60,39,43],[90,42,43,1,-1],
+    [127,46,47,1,-2],[160,51,50,2,-3],[216,55,54],[278,62,59],
+    [314,59,61,4*side],[366,67,67],[387,66,64]],.9)
+  for(const [z,r,angle,cant] of [[36,40,.16,-.15],[58,42,-.19,.19],[105,46,.32,.11],
+    [143,50,-.28,-.19],[218,56,.26,.28],[249,61,-.29,-.14],[306,63,.37,.19]]){
+    m.at(0,0,z,angle,cant*side,0,()=>{
+      m.loft('twill',15,[[-15,r-7,r-5],[-8,r-1,r+1],[-4,r+3,r+4,1,-1],
+        [1,r+3,r+4,1,-1],[9,r-1,r+1],[18,r-5,r-4]],.36)
+    })
+  }
 }
 function hand(root, side) {
   const pivot = new THREE.Group(), body = part('glove', glove)

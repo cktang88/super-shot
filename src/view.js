@@ -25,11 +25,6 @@ const shadow = () => {
   m.scale.set(1.52,1.02,1)
   return m
 }
-const basic = (color,opacity=1) => new T.MeshBasicMaterial({
-  color, transparent: opacity < 1, opacity, depthWrite:opacity === 1, side:T.DoubleSide,
-})
-const ring = new T.RingGeometry(.326,.344,44,1,.65,4.8)
-const ringMat = basic(0x127c83,.65)
 const marker = new T.SpriteNodeMaterial({ transparent:true, depthWrite:false, fog:false })
 // A mint enamel kite with a dark surround stays legible against silver architecture.
 const kite = uv().sub(.5).abs()
@@ -56,11 +51,9 @@ function makeDrop(d,release) {
   model.position.sub(center)
   if (release) release.position.add(center.multiply(release.scale).applyQuaternion(release.rotation))
   pivot.add(model)
-  const arc = new T.Mesh(ring,ringMat)
-  arc.rotation.x = Math.PI/2
   const shade = shadow()
   const badge = new T.Sprite(marker)
-  group.add(pivot,arc,shade,badge)
+  group.add(pivot,shade,badge)
   return { root:group, model, update(time,target,g) {
     group.position.copy(d.pos)
     const chosen = d === target, dist = g.eye.distanceTo(d.pos)
@@ -101,11 +94,13 @@ function makeDrop(d,release) {
     badge.visible = !d.swapped && !d.thrown && !chosen
     badge.position.y = pivot.position.y + .4 + .035 * wave
     badge.scale.setScalar(clamp(.024*dist,.105,.26))
-    shade.position.y = arc.position.y = d.ground ? -.222 : -d.pos.y + .017
-    arc.position.y += .012
-    shade.scale.set(.94,.77,1)
-    arc.visible = d.ground && chosen
-    arc.scale.setScalar(.88)
+    shade.visible = d.ground
+    if (d.ground) {
+      shade.position.y = -.222
+      const long = ['saber','lance','maul','scatter'].includes(d.kind)
+      shade.scale.set(long ? .36 : .48,long ? 1.4 : .68,1)
+      shade.rotation.set(-Math.PI/2,pivot.rotation.y,0,'YXZ')
+    }
   } }
 }
 
@@ -115,7 +110,8 @@ function actor(e) {
   const item = makeRelic(e.kind)
   sentinel.socket.add(item)
   const shade = shadow(), light = boltSprite(true)
-  group.add(shade)
+  const prints = sentinel.feet.map(shadow)
+  group.add(shade,...prints)
   sentinel.socket.add(light)
   return {root:group, dispose(){ group.children[0].material.dispose() }, update(time, target, g) {
     group.position.copy(e.pos)
@@ -130,7 +126,13 @@ function actor(e) {
     light.visible = focus > .16 && !e.dead && !gear[e.kind].range
     if (light.visible) light.position.fromArray(tips[e.kind])
     light.scale.setScalar(focus * 1.12)
-    shade.scale.set(1.66 * (1-e.death),1.08 * (1-e.death),1)
+    shade.scale.set(1.29*(1-e.death),.74*(1-e.death),1)
+    for (let i=0; i<prints.length; i++) {
+      const foot=sentinel.feet[i].position
+      const contact=(1-e.death)*clamp(1-foot.y*4)
+      prints[i].position.set(foot.x,.019,foot.z)
+      prints[i].scale.set(.35*contact,.55*contact,1)
+    }
   }}
 }
 

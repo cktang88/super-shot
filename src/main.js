@@ -356,7 +356,7 @@ function updateHud(dt,target) {
   const prompt = $('#prompt')
   if (target) {
     const el = target.obj.pos.clone()
-    el.y += target.action==='Disarm' ? .81 : target.action==='Take' ? .59 : .43
+    el.y += target.action==='Disarm' ? .81 : target.action==='Take' ? .54 : .43
     el.project(view.camera)
     const visible = el.z<1 && el.z>-1 && Math.abs(el.x)<1 && Math.abs(el.y)<1
     const margin = touch ? 40 : 80
