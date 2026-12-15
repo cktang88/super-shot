@@ -9,8 +9,8 @@ export const tips = {
   disc: [0,0,0], shard: [0,0,-.252], fists: [0,0,-.055],
 }
 const grips = {
-  pulse: [.138,-.272,-.455], stream: [.153,-.238,-.396],
-  scatter: [.16,-.285,-.427], lance: [.17,-.289,-.485],
+  pulse: [.147,-.246,-.478], stream: [.152,-.210,-.412],
+  scatter: [.169,-.24,-.442], lance: [.175,-.239,-.473],
 }
 const forward = vec(0,0,-1)
 

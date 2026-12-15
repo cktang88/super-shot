@@ -14,14 +14,15 @@ function surfaceTile() {
   const n = 128, data = new Uint8Array(n*n*4)
   let seed = 1337
   const random = () => (seed = Math.imul(seed,16807) >>> 0) / 4294967296
-  for(let i=0; i<n; i++){
+  for (let i=0; i<n; i++) {
     const line = random()
-    for(let j=0; j<n; j++){
+    for (let j=0; j<n; j++) {
       const k = (n*i+j)*4
       const grit = random()
-      data[k] = grit*245
-      data[k+1] = 101 + 59*cos((j-i)*PI/2) + 35*cos((j+i)*PI/4) + grit*50
-      data[k+2] = line*97 + grit*153
+      const pebble = cos(i*PI/4+sin(j*PI/8))*cos(j*PI/4+sin(i*PI/16))
+      data[k] = 45+grit*158+pebble*44
+      data[k+1] = 101+52*cos((j-i)*PI/2)+41*cos((j+i)*PI/4)+grit*55
+      data[k+2] = line*136 + grit*117
       data[k+3] = 255
     }
   }
@@ -29,40 +30,59 @@ function surfaceTile() {
   tile.wrapS = tile.wrapT = THREE.RepeatWrapping
   tile.magFilter = THREE.LinearFilter
   tile.minFilter = THREE.LinearMipmapLinearFilter
-  tile.generateMipmaps = tile.needsUpdate = true
+  tile.generateMipmaps = true
+  tile.needsUpdate = true
   return tile
 }
 const grain = surfaceTile()
 function surfaceMaterial(drop) {
   const mat = new THREE.MeshBasicNodeMaterial({ toneMapped: false, fog: !drop })
-  const reflectance = attribute('facet', 'float')
+  const reflectance = attribute('facet','float')
   const textile = attribute('textile','float')
-  const soft = textile.greaterThan(.5)
+  const soft = textile.greaterThan(.5), woven = textile.greaterThan(1.5)
   const sample = texture(grain)
-  const grainValue = mix(sample.b, mix(sample.r,sample.g,textile.greaterThan(1.5)),soft)
-  const tooth = grainValue.sub(.5).mul(mix(.42,.50,soft))
-  const key = vec3(-.49, .84, .23)
+  const fleck = mix(sample.b,mix(sample.r,sample.g,woven),soft).sub(.5)
+  const tooth = fleck.mul(mix(.34,.58,soft)).add(1)
+  const key = vec3(-.49,.84,.23)
   const sun = normalView.dot(key)
-  const halfVector = positionViewDirection.add(key).normalize()
-  const highlight = normalView.dot(halfVector)
   const facing = normalView.dot(positionViewDirection).abs()
-  const edge = smoothstep(.025,.32,facing).oneMinus()
-  const diffuse = smoothstep(-.42,.46,sun).mul(.015)
-    .add(smoothstep(.34,.83,sun).mul(.038))
-    .add(smoothstep(.75,.99,sun).mul(.043))
-  const rim = edge.mul(smoothstep(-.12,.75,sun)).mul(mix(.19,.074,soft))
-  const gloss = smoothstep(.85,.99,highlight).mul(.08)
-    .add(smoothstep(.971,.998,highlight).mul(.29)).mul(mix(1,.25,soft))
-  const light = diffuse.add(rim).add(gloss).add(.0014).mul(tooth.add(1))
-  mat.colorNode = reflectance.lessThan(0).select(
-    vec3(.13,.97,.78).mul(light.mul(3).add(.64)),
-    vec3(light.mul(reflectance).mul(drop ? .56 : 1)))
+  const edge = smoothstep(.025,.36,facing).oneMinus()
+  const diffuse = smoothstep(-.44,.52,sun).mul(.012)
+    .add(smoothstep(.35,.85,sun).mul(.027))
+    .add(smoothstep(.79,1,sun).mul(.032)).add(.0015)
+  const matte = vec3(.82,.86,.96).mul(diffuse).mul(tooth)
+
+  // Two elongated reflected light sources wrap the silhouette. The silk
+  // and leather break up these reflections more than the polished bevels.
+  const reflection = normalView.mul(facing.mul(2)).sub(positionViewDirection)
+  const slope = reflection.y.sub(reflection.x.mul(.4)).add(fleck.mul(.018))
+  const band = (lo,hi,width) => smoothstep(lo-width,lo,slope)
+    .mul(smoothstep(hi,hi+width,slope).oneMinus())
+  const gleam = band(.31,.4,.13).mul(.041).add(band(.34,.355,.022).mul(.1))
+    .add(band(-.49,-.39,.11).mul(.022))
+  const rim = edge.mul(smoothstep(-.16,.76,sun)).mul(mix(.13,.08,soft))
+  const cool = vec3(.61,.79,1).mul(gleam.mul(mix(1,.14,soft)).add(rim))
+  const halfVector = positionViewDirection.add(key).normalize()
+  const highlight = normalView.dot(halfVector).add(fleck.mul(.029))
+  const gloss = smoothstep(.86,.99,highlight).mul(.09)
+    .add(smoothstep(.971,.998,highlight).mul(.31))
+    .mul(mix(1,mix(.33,.12,woven),soft))
+  const warm = vec3(1,.81,.64).mul(gloss.add(band(.1,.19,.1).mul(.016)))
+  const light = matte.add(cool).add(warm)
+  const finish = light.mul(reflectance).mul(drop ? .56 : 1)
+  const pearl = vec3(.74,.68,.56).mul(light.mul(2).add(.45))
+  const enamel = vec3(.13,.97,.78).mul(light.mul(3).add(.64))
+  mat.colorNode = reflectance.lessThan(-2).select(pearl,
+    reflectance.lessThan(0).select(enamel,finish))
   return mat
 }
 const material = surfaceMaterial(false)
 const dropMaterial = surfaceMaterial(true)
 const cache = new Map()
-const values = { mint: -1, ink: .19, carbon: .54, graphite: .89, glass: 1.56, polish: 2.4, hide: .82, suede: .48, twill: .63, seam: 1.15 }
+const values = {
+  pearl: -3, mint: -1, ink: .16, carbon: .43, graphite: .87, glass: 1.46,
+  polish: 2.7, hide: .86, suede: .39, twill: .58, seam: 1.15,
+}
 const corners = [[1,.69],[.96,.79],[.8,.96],[.68,1],[-.68,1],[-.8,.96],[-.96,.79],[-1,.69],
   [-1,-.75],[-.96,-.84],[-.85,-.97],[-.75,-1],[.75,-1],[.85,-.97],[.96,-.84],[1,-.75]]
 
@@ -188,12 +208,57 @@ function frame(m, kind) {
         [-105,.89,.93,side*(w-.7)*.8,(h-1.5)*.96],[-75,.88,.95,side*(w-1)*.8,(h-2)*.96],
         [rear-19,.68,.76,side*(w+.9)*.8,(h+.8)*.96],[rear-15,.16,.12,side*(w+1)*.8,(h+1)*.96]])
     }
+    // Suede shoulder panels with a narrow overcast seam on both edges.
+    const edge = rear-27, hem = small ? .35 : wide ? .43 : .48
+    for (const s of [-1,1]) {
+      m.shell('carbon',[[front+27,1,h*.56,s*(w-.4)],[front+44,1.35,h*.6,s*(w-.1)],
+        [-68,1.23,h*.58,s*(w-.75)],[edge-12,1.26,h*.59,s*(w+.55)],
+        [edge,.8,h*.45,s*(w+.35)]])
+      m.loft('glass',6,[[front+40,.35,.28,s*(w+1),h*hem],
+        [-68,.78,.56,s*(w+.64),h*(hem-.14)],[edge-15,.6,.52,s*(w+1.76),h*hem]])
+    }
+    // An inset in satin, bordered by two different finishes. Its proportions
+    // and silhouette change with the width of each design.
+    const inlay = compact ? w*.54 : wide ? w*.31 : w*.42
+    const start = compact ? -157 : front+36
+    m.shell('ink',[[start,inlay*.63,1,0,h-.3],[start+14,inlay,1.7,0,h-.7],
+      [-74,inlay,1.7,0,h-1.8],[edge-19,inlay*.86,1.8,0,h+.15],[edge,inlay*.6,1,0,h+.66]])
+    m.shell(wide ? 'hide' : 'graphite',[[start+6,inlay*.49,1,0,h],
+      [start+19,inlay-2,1.6,0,h-.1],[-74,inlay-2,1.48,0,h-1],
+      [edge-23,inlay*.72,1.8,0,h+.95],[edge-6,inlay*.46,.95,0,h+1.27]])
+    for (const s of [-1,1]) {
+      m.loft('polish',6,[[start+16,.14,.2,s*inlay*.76,h+1],
+        [-74,.47,.45,s*(inlay-1.7),h+.39],
+        [edge-23,.42,.4,s*inlay*.75,h+2.51],[edge-7,.12,.2,s*inlay*.55,h+2.12]])
+    }
+
+    // Deep black inset and stepped bevel at the near end. The small diagonal
+    // motif is repeated on the cloth and enamel trims.
     m.shell('carbon',[[rear-9,w-5,h-3],[rear+3,w-6,h-8]],.75)
-    m.shell('graphite',[[rear+2,w-8,h-10],[rear+4,w-9,h-11]])
-    m.shell('ink',[[rear+3,w-10,h-12],[rear+4.5,w-11,h-13]])
+    m.shell('polish',[[rear+1,w-7,h-9],[rear+2.25,w-7.85,h-9.9]])
+    m.shell('ink',[[rear+2,w-8.5,h-10],[rear+3,w-9.2,h-11]])
+    m.shell('graphite',[[rear+2.8,w-10,h-12],[rear+3.6,w-11,h-13]])
+    m.shell('suede',[[rear+3.4,w-12,h-14],[rear+4,w-12.5,h-14.5]])
+    if (!wide && !long) {
+      for (let i=0; i<(small?2:3); i++) {
+        m.at((i-(small ? .5 : 1))*5,0,rear+4.23,0,0,-.38,()=>{
+          m.loft(i===0 ? 'pearl' : 'polish',4,[[-.3,1.65,6],[.27,1.42,5.6]])
+        })
+      }
+    }
     if (!long) {
-      m.shell('carbon', [[rear-47,w*.63,1,0,h],[rear-31,w*.7,6,0,h+4],
-        [rear-11,w*.65,6,0,h+4],[rear-7,w*.58,5,0,h+3]], .65)
+      const wings = compact ? .84 : wide ? .76 : .66
+      m.shell('ink',[[rear-47,w*.61,1,0,h],[rear-31,w*wings,6,0,h+3],
+        [rear-11,w*wings,5,0,h+3],[rear-7,w*.58,4,0,h+2]],.65)
+      for (const s of [-1,1]) {
+        const width = w * (compact ? .26 : .21)
+        const x = s*w*(wings-.24)
+        m.shell('graphite',[[rear-37,width*.5,2,x,h+3],[rear-28,width,4,x,h+6],
+          [rear-12,width,4,x,h+6],[rear-9,width*.85,3,x,h+5]],.56)
+        m.loft('pearl',8,[[rear-9.4,1.56,1.28,x,h+5],[rear-8.6,1.48,1.2,x,h+5]])
+      }
+      m.shell(compact ? 'suede' : 'glass', [[rear-29,w*.33,1,0,h+7],
+        [rear-13,w*.32,1.7,0,h+8],[rear-10,w*.29,1.2,0,h+7]])
     }
     if (small) {
       m.shell('carbon', [[front+6,4,1,0,h-1],[front+15,5,5,0,h+2],[front+22,4,4,0,h+2]],.4)
@@ -204,10 +269,20 @@ function frame(m, kind) {
       m.at(0,-67,-106,1.84,0,0, () => {
         m.shell('carbon',[[-41,17,28],[52,18,29],[94,19,31,0,6],[105,16,29,0,8]],1.1)
       })
+      for (const z of [-137,-125,-113]) {
+        m.shell('carbon',[[z,15,1,0,h-1],[z+4,16,2,0,h+1],[z+7,15,1,0,h]])
+      }
+      for (const s of [-1,1]) m.at(s*w,0,-38,-.44,0,0,()=>{
+        m.loft('polish',4,[[0,1.4,h*.67],[2,1.52,h*.68]])
+        m.loft('carbon',4,[[3,1.4,h*.67],[9,1.5,h*.68]])
+      })
     } else if (wide) {
       for (const side of [-1,1]) {
         m.at(18*side,6,0,0,0,0, () => {
           m.loft('graphite',16,[[-565,15],[-554,20],[-353,19],[-188,21]],1)
+          m.loft('glass',8,[[-537,.32,.4,0,19.2],[-438,1.1,.74,0,19.25],[-238,.35,.32,0,20.4]])
+          m.loft('ink',16,[[-274,20.7],[-256,21.3],[-251,20.5]])
+          m.loft('polish',16,[[-273,20.89],[-271,21.1]])
         })
       }
       m.shell('carbon',[[-384,30,16,0,-14],[-354,42,22,0,-14],
@@ -220,12 +295,26 @@ function frame(m, kind) {
       m.at(0,66,0,0,0,0, () => {
         m.loft('graphite',16,[[-248,29],[-236,34],[-190,31],[-149,18],
           [-65,18],[-43,27],[15,28],[26,24]],1.2)
-        m.loft('ink',16,[[25,22],[29,22]])
+        m.loft('carbon',20,[[-229,34],[-203,33.3],[-196,32]])
+        m.loft('polish',20,[[-206,33.7],[-203,33.85]])
+        m.loft('suede',24,[[-29,27],[-23,28.4],[3,28.6],[9,27.9]])
+        m.loft('polish',24,[[9,27.9],[11,28.25]])
+        m.loft('carbon',24,[[11,28],[22,27.6],[27,24.2]])
+        m.loft('polish',24,[[25,24],[27.4,23]])
+        m.loft('ink',24,[[26,22.8],[28,21.3]])
+        m.loft('glass',24,[[27.9,19.7],[28.4,14],[28.85,8],[29,2]])
+        m.at(-8,10,28.38,0,0,-.53,()=>{
+          m.loft('pearl',10,[[-.5,5.7,1.26],[.28,4.3,.76]])
+        })
       })
     }
     if (wide || long) {
       m.shell('carbon',[[49,28,22,0,-6],[111,25,19,0,-23],
         [189,25,37,0,-43],[201,21,34,0,-44]],1)
+      m.shell('hide',[[72,26,20,0,-12],[110,25,19,0,-21],
+        [163,24,26,0,-30],[187,19,27,0,-34]])
+      m.loft('polish',6,[[92,.3,.4,-16,-.6],[112,.86,.83,-16,-1.9],
+        [153,.86,.83,-15,-4.8],[183,.26,.37,-13,-6.3]])
     }
   })
 }
@@ -310,9 +399,8 @@ function thumb(m) {
   m.loft('seam',12,[[-39,12,13,-12,11],[-37,13,13,-12,10],[-36,12,12,-12,10]])
   m.loft('suede',10,[[-28,4,9,-24,7],[-20,6,10,-23,5],[-7,5,9,-19,2],[4,2,5,-13,-1]])
 }
-function fingers(m, segment) {
-  for (let i=0;i<4;i++) {
-    const y=fingerY[i], x=i===3?-2:0, w=[11,11.3,10.7,9.5][i]
+function digit(m, segment, i) {
+    const y=0, x=i===3?-2:0, w=[11,11.3,10.7,9.5][i]
     if (segment===0) {
       m.loft('hide',12,[[-38,w*.72,w*.72,x,y],[-32,w,w*.94,x,y],[-22,w*1.08,w,x,y],
         [-10,w*1.12,w,x,y],[-2,w*1.14,w,x,y],[10,w,w*.83,x,y]],.55)
@@ -326,7 +414,6 @@ function fingers(m, segment) {
       m.loft('hide',12,[[z,4,5,x,y],[z+3,w*.78,w*.75,x,y],[z+7,w*.96,w*.92,x,y],[-3,w,w*.89,x,y],[5,w*.84,w*.78,x,y]],.4)
       m.loft('suede',10,[[z+1,3,5,x-4,y],[z+6,5,w*.84,x-6,y],[-3,4,w*.76,x-7,y],[1,2,3,x-6,y]])
     }
-  }
 }
 function sleeve(m,side) {
   // A ribbed cuff overlaps the wrist. Folds roll across the forearm on
@@ -334,10 +421,13 @@ function sleeve(m,side) {
   m.loft('suede',16,[[-21,26,32],[-10,29,35],[12,31,36],[36,32,37],[49,33,38]],.65)
   m.loft('hide',16,[[-2,30,36],[2,32,38],[19,33,39],[24,31,37]],.55)
   for(const z of [4,17]) m.loft('seam',16,[[z-1,32,38],[z,33,39],[z+1,32,38]])
-  m.loft('twill',16,[[24,32,37],[34,37,41],[60,39,43],[90,42,43,1,-1],
+  // A sliver of ivory shirt between fitted leather and charcoal tailoring.
+  m.loft('pearl',24,[[20,31,36],[22,34,39],[35,36,40],[47,36,40]],.45)
+  m.loft('ink',24,[[33,36,40],[35,38,43],[39,39,44],[52,38,43]],.4)
+  m.loft('twill',24,[[37,39,44],[39,40,45],[45,40,44],[60,39,43],[90,42,43,1,-1],
     [127,46,47,1,-2],[160,51,50,2,-3],[216,55,54],[278,62,59],
     [314,59,61,4*side],[366,67,67],[387,66,64]],.9)
-  for(const [z,r,angle,cant] of [[36,40,.16,-.15],[58,42,-.19,.19],[105,46,.32,.11],
+  for(const [z,r,angle,cant] of [[62,41,-.12,.11],[105,46,.32,.11],
     [143,50,-.28,-.19],[218,56,.26,.28],[249,61,-.29,-.14],[306,63,.37,.19]]){
     m.at(0,0,z,angle,cant*side,0,()=>{
       m.loft('twill',15,[[-15,r-7,r-5],[-8,r-1,r+1],[-4,r+3,r+4,1,-1],
@@ -345,6 +435,12 @@ function sleeve(m,side) {
     })
   }
 }
+// Independent metacarpal spread and three phalanges per finger. The
+// silhouette stays asymmetrical even when the two palms overlap.
+const fan = [.155,.047,-.056,-.207]
+const closed = [
+  [1.00,1.22,1.08], [1.19,1.22,1.10], [1.25,1.14,1.17], [1.30,1.09,1.21],
+]
 function hand(root, side) {
   const pivot = new THREE.Group(), body = part('glove', glove)
   pivot.add(body)
@@ -352,14 +448,19 @@ function hand(root, side) {
   const thumbBone = part('thumb', thumb)
   body.add(thumbBone)
   thumbBone.position.set(-.021, .018, .024)
-  const bones = [0, 1, 2].map(i => part('fingers' + i, m => fingers(m, i)))
-  body.add(bones[0])
-  bones[0].position.set(.025, 0, -.029)
-  bones[0].add(bones[1])
-  bones[1].position.z = -.034
-  bones[1].add(bones[2])
-  bones[2].position.z = -.025
+  const digits = fingerY.map((y,i)=>{
+    const chain = [0,1,2].map(j=>part('digit'+i+j, m=>digit(m,j,i)))
+    body.add(chain[0])
+    chain[0].position.set(i===3?.022:.026,y*.001,[-.028,-.032,-.028,-.021][i])
+    chain[0].add(chain[1])
+    chain[1].position.z = i===3 ? -.029 : -.034
+    chain[1].add(chain[2])
+    chain[2].position.z = i===3 ? -.021 : -.025
+    return chain
+  })
   const arm = part('sleeve' + side, m => sleeve(m, side))
+  pivot.name = side===1 ? 'right palm' : 'left palm'
+  arm.name = side===1 ? 'right sleeve' : 'left sleeve'
   root.add(pivot, arm)
   const elbow = new V(.396*side, -.492, -.023)
   const wrist = new V(.005*side, -.006, .06)
@@ -368,14 +469,21 @@ function hand(root, side) {
     pivot,
     update(spread, twist = 0, brace = 0) {
       body.rotation.y = twist
-      const curl = 1 - spread
-      bones[0].rotation.y = .12 + 1.05*curl
-      bones[1].rotation.y = .07 + 1.13*curl
-      bones[2].rotation.y = .14 + .98*curl
-      thumbBone.rotation.y = -.08 + .96*spread
-      thumbBone.rotation.x = -.22 + .66*spread
+      for (let i=0;i<4;i++) {
+        const [proximal, middle, distal]=digits[i]
+        const reach = Math.min(1, spread * (1.12-i*.072))
+        const [a,b,c]=closed[i]
+        proximal.rotation.set(fan[i]*reach, a+(.075-a)*reach, -.035*i, 'YXZ')
+        middle.rotation.y=b+(.095-b)*reach
+        distal.rotation.y=c+(.11-c)*reach
+      }
+      thumbBone.rotation.y = -.11 + .96*spread
+      thumbBone.rotation.x = -.24 + .66*spread
+      thumbBone.rotation.z = -.12 + .53*spread
       arm.position.copy(wrist).applyQuaternion(body.quaternion).applyQuaternion(pivot.quaternion).add(pivot.position)
-      elbow.x = .396*side + .46*brace
+      elbow.x = .396*side + .061*brace + pivot.position.x*.14
+      elbow.y = -.48 + brace*.083 + (pivot.position.y+.18)*.24
+      elbow.z = -.023 + brace*.036
       direction.subVectors(elbow, arm.position)
       arm.scale.z = Math.max(.88, direction.length()/.378)
       arm.quaternion.setFromUnitVectors(axis, direction.normalize())
@@ -472,7 +580,7 @@ export function createHands() {
     const recoil = strength * (beat(a.fire, .052, recoilTime) - .075*beat(a.fire, recoilTime, recoilTime*1.28)) + .13*beat(a.dry, .025, .14)
     const profile = objectProfiles[kind]
     const melee = kind === 'saber' || kind === 'maul', throwing = profile || kind === 'shard' || kind === 'disc'
-    const both = isRanged(kind) && kind !== 'pulse'
+    const both = isRanged(kind)
     const swing = a.swing/(kind === 'maul' ? 1.35 : 1)
     const bracing = beat(swing, .065, .128)
     const slash = beat(swing, .196, .51)
@@ -625,12 +733,15 @@ export function createHands() {
       r.position.copy(source).applyMatrix4(inv).divideScalar(scale).sub(aim.fromArray(tips[kind]).applyQuaternion(r.quaternion))
     }
     if (both) {
-      const grip = leftTarget.set(-.033, kind === 'lance' ? .048 : .038, kind === 'stream' ? -.21 : -.278)
-        .applyQuaternion(r.quaternion).add(r.position)
-      brace = 1 - Math.max(guard, punch, sprint, liftBack, kick)
-      place(l, brace, grip.x, grip.y, grip.z,
-        1.23 + r.rotation.x, -.19 + r.rotation.y, .39 + r.rotation.z)
-      support = .20 + guard*.61 + liftBack*.49
+      const compact = kind==='pulse'
+      const grip = compact ? leftTarget.set(-.039,-.014,-.008)
+        : leftTarget.set(-.033,kind==='lance'?.043:.036,kind==='stream'?-.199:-.275)
+      grip.applyQuaternion(r.quaternion).add(r.position)
+      brace = 1 - Math.max(guard, punch, sprint, liftBack, kick, reach)
+      l.position.lerp(grip,brace)
+      relative.setFromEuler(compact ? clasp : carry)
+      l.quaternion.slerp(relative.premultiply(r.quaternion),brace)
+      support = THREE.MathUtils.lerp(support,compact?.18:.24,brace)
     }
     if (transition) {
       const {action,wrists,incoming}=transition
@@ -656,6 +767,9 @@ export function createHands() {
     right.update(open,twist*(1-wrist))
     left.update(Math.min(1, support), 0, brace)
   }
+  const clasp = new THREE.Euler(.40,-.25,-.19,'YXZ')
+  const carry = new THREE.Euler(1.21,-.19,.36,'YXZ')
+  const relative = new THREE.Quaternion()
   const castEnd = new V(.10,-.05,-.648)
   const leftTarget = new V(), axis = new V(0,0,-1), aim = new V()
   equip('fists')
