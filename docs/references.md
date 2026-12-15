@@ -16,6 +16,12 @@ In [a 2018 Steam reply](https://steamcommunity.com/app/322500/discussions/1/1727
 
 Last Shot uses its own idle rate of 10% from the opening frame. A two-second wait advances the simulation by 200 milliseconds. The [replay test](../test/replay.test.js) checks that the opening projectile and runner move at 30, 60 and 120 Hz and arrive at the same positions on replay. Pause halts the simulation.
 
+## Throwing and catching
+
+The phase diagram in [Seroyer et al., *The Kinetic Chain in Overhand Pitching*](https://pmc.ncbi.nlm.nih.gov/articles/PMC3445080/) separates acceleration, release and deceleration. Animation Mentor’s notes on [anticipation](https://www.animationmentor.com/blog/anticipation-the-12-basic-principles-of-animation/) and [overlapping action](https://www.animationmentor.com/blog/follow-through-and-overlapping-action-the-12-basic-principles-of-animation/) helped translate that sequence to a first-person view. The free hand comes up as the throwing arm draws back. The elbow leads the forward motion, the wrist turns late, and the open hand travels across the screen after release.
+
+The [timings](../src/motion.js) are tuned for play. A can leaves the hand after 106 ms, a mug after 128 ms and a brick after 164 ms. The windup runs on the player clock. At release, the renderer samples the last grip pose and the object starts turning and falling on the world clock. The [action tests](../test/actions.test.js) check release and impact separately and replay the Rooftop catch and kick.
+
 ## Art direction
 
 * [Arcane production interviews and breakdown clips](https://www.netflix.com/tudum/features/arcane-season-two-behind-the-scenes) — cool silhouettes against a warm pool of light, diagonal staging, and small sharp highlights on dark costumes. Give each location its own dominant light and reserve hot red for danger.
