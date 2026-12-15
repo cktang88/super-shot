@@ -1,0 +1,48 @@
+# Last Shot
+
+A first-person city thriller played in slow motion. Stop moving to watch the paths of incoming shots. Move to accelerate time, dash through a glass partition, or knock an item loose and catch it before it lands.
+
+![The opening encounter on Rooftop, captured in the game](docs/gameplay.webp)
+
+## Play
+
+Run `npm ci` and `npm run dev` with Node.js 22.12 or later, then open [localhost on port 3000](http://localhost:3000/). A current browser with WebGPU or WebGL2 is required. Use `npm run package` to create a self-contained `dist/Last-Shot.html` with the game, fonts, previews and license notices embedded. That command also builds the static site in `dist/`.
+
+**Play** starts on Rooftop. **Locations** lets you start anywhere and choose a mode. Scripted has three hand-staged waves per location with timed reinforcements. Shuffle changes entrances, roles and timing. Endless keeps adding waves and restores one life after every third clear. Scores are saved locally by location, mode and difficulty.
+
+| Location | What to look for |
+| --- | --- |
+| Rooftop | A shot already in flight, glass windbreaks and a nearby blade |
+| High Line | A passing train and two glass screens across the approach |
+| The Works | Concrete columns, open construction bays and a returning disc |
+| Headquarters | An office atrium with three routes up to the crossing |
+| Northbank | Teller windows, a central staircase and a wraparound mezzanine |
+| Canal Street | A subway concourse, platform stairs and an overhead footbridge |
+
+[View gameplay from all six locations](docs/locations.webp)
+
+## Controls
+
+| Action | Keyboard and mouse |
+| --- | --- |
+| Move and look | WASD and mouse, or arrow keys to look |
+| Fire or strike | Left click or Enter |
+| Disarm, take or catch | E |
+| Throw | Right click or Q |
+| Punch or reflect a shot | F |
+| Dash, jump, crouch | Shift, Space, C |
+| Retry or pause | R to retry, Esc or P to pause |
+
+On a touchscreen, drag the left stick to move and swipe to look. Use the labeled buttons for actions. On desktop, try **E** up close to disarm a figure and **E** again to make an airborne catch. The crimson trails show incoming shots. Black objects with a mint marker can be picked up.
+
+After a run, **Watch replay** resimulates the same inputs and random seed with pauses compressed. Replay is available for the most recent run up to 60,000 captured frames. Press Space or Esc to skip.
+
+## Rendering and development
+
+![The live title scene, rendered with the same character rig as gameplay](docs/title.webp)
+
+- [Simulation](src/game.js) runs movement, projectiles, encounters and breakables on separate player and world clocks. [Collision and routing](src/space.js) cover stairs, raised floors and the space beneath them.
+- [Title](src/title.js), [characters](src/sentinels.js), [hands and props](src/relics.js) and [locations](src/levels.js) use procedural geometry. The title tracks the pointer and respects reduced motion. [Audio](src/audio.js) is synthesized with Web Audio.
+- [Three.js r187](https://threejs.org/) uses WebGPU with a WebGL2 fallback. The [TSL pipeline](src/pipeline.js) combines painted surfaces, screen-space bounce light and ray-marched floor reflections. High adds denoised [GT-VBAO](https://github.com/norio/three-gtvbao), sun shafts and FXAA. Screen-space lighting can only sample surfaces in the camera view. Low skips the expensive screen effects.
+- `npm test` runs the simulation and replay tests. These include an input-driven clear on all three difficulty settings for every location. `npm run build` produces the static site and replaces the contents of `dist/`.
+- [Reference notes](docs/references.md) cover motion, color and level studies. [Project skills](.agents/skills) and [Codex agents](.codex/agents) cover shader development, animation review and gameplay QA.
