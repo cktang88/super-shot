@@ -6,6 +6,9 @@ export const flat = v => vec(v.x, 0, v.z)
 export const up = (v, y) => vec(v.x, v.y + y, v.z)
 
 const HEIGHT = 1.84, ROOF = 16, STEP = .25, EPS = 1e-6
+// A centre exactly against a wall is legal. Keep the collision radius
+// on every path segment and leave a numerical margin at tangencies.
+const BODY = .365 - EPS
 const ramp = box => typeof box[5] === 'string'
 const base = box => (ramp(box) ? box[6] : box[5]) ?? 0
 const alongX = box => box[5] === 'x' || box[5] === '-x'
@@ -60,17 +63,23 @@ export function clip(a, dx, dy, dz, box, r = 0) {
 }
 
 export class Space {
-  constructor({ bounds, boxes, stairs = [] }) {
+  constructor({ bounds, boxes, stairs = [] }, obstacles = []) {
     this.bounds = bounds
     this.boxes = boxes
     this.stairs = stairs
     this.solids = boxes.concat(stairs)
     this.layered = stairs.length > 0 || boxes.some(b => base(b) > 0)
+    // Destructible props which block a walking character need detours, but
+    // must not become floors, ceilings, or permanent line-of-sight blockers.
+    this.obstacles = obstacles
+    const corners = this.solids.concat(obstacles.map(o => o.box))
     this.nodes = []
-    if (this.layered) this.addLandings()
-    else for (const [x, z, w, d] of boxes) {
+    if (this.layered) this.addLandings(corners)
+    else for (const [x, z, w, d] of corners) {
       for (const i of [-1, 1]) for (const j of [-1, 1]) {
-        this.nodes.push(vec(x + (w / 2 + .54) * i, 0, z + (d / 2 + .54) * j))
+        const p=vec(x + (w / 2 + .54) * i, 0, z + (d / 2 + .54) * j)
+        if (Math.abs(p.x) <= bounds[0]-.39 && Math.abs(p.z) <= bounds[1]-.39 &&
+            this.walkable(p,p,.39)) this.nodes.push(p)
       }
     }
 
@@ -85,7 +94,7 @@ export class Space {
     }
   }
 
-  addLandings() {
+  addLandings(corners) {
     // Each navigation probe sees only the solids in its 2 m column, with
     // enough padding for a sentinel's radius, including through the ceiling.
     const [halfX, halfZ] = this.bounds
@@ -121,7 +130,7 @@ export class Space {
         }
       }
     }
-    for (const box of this.solids) {
+    for (const box of corners) {
       const [x,z,w,d,h] = box
       for (const i of [-1,1]) for (const j of [-1,1]) {
         // Outer corners route around supports. Inner corners let paths
@@ -142,8 +151,19 @@ export class Space {
   // walking surface at intervals shorter than a footstep, rejecting gaps,
   // steep side entries onto a flight, and routes through low ceilings.
   walkable(a, b, r) {
-    if (!this.layered) return this.clear(a,b,r)
     const dx = b.x - a.x, dz = b.z - a.z
+    for (const obstacle of this.obstacles) {
+      // Removing a prop only opens space. The existing graph remains
+      // valid, and visible endpoints can shortcut through the new opening.
+      if (obstacle.intact && clip(a,dx,b.y-a.y,dz,obstacle.box,r) <= 1) return false
+    }
+    if (!this.layered) return this.clear(a,b,r)
+    // Sampling the floor alone can cut a few centimetres through a
+    // diagonal corner. Reject that graze before sampling the ramp.
+    if (a.y === b.y) for (const box of this.boxes) {
+      if (base(box) < a.y+HEIGHT && base(box)+box[4] > a.y+STEP &&
+          clip(a,dx,0,dz,box,r) <= 1) return false
+    }
     const length = Math.hypot(dx,dz)
     if (Math.abs(b.y-a.y) > .75*length + STEP) return false
     const steps = Math.max(1, Math.ceil(length / .21))
@@ -171,11 +191,26 @@ export class Space {
   waypoint(a, b) {
     // Project a jumping player's destination onto its support level.
     if (this.layered) b = vec(b.x,this.floor(b,.33),b.z)
+    // The player can stand 3.5 cm closer to a wall than a sentinel.
+    // Route to the near edge of that spot instead of rejecting every
+    // approach and falling back to walking directly into the wall.
+    if (!this.walkable(b,b,BODY)) {
+      // The first ring clears a wall contact, the second also reaches
+      // solid ground when a player balances on a gallery edge.
+      for (const radius of [.06,.84]) for (let i=0;i<8;i++) {
+        const angle=i*Math.PI/4
+        const p=vec(b.x+Math.cos(angle)*radius,b.y,b.z+Math.sin(angle)*radius)
+        if (Math.abs(p.x)>this.bounds[0]-BODY || Math.abs(p.z)>this.bounds[1]-BODY ||
+            !this.walkable(p,p,BODY) || !this.clear(up(p,1),up(b,1))) continue
+        const path=this.route(a,p)
+        if (Number.isFinite(path.distance)) return path.next
+      }
+    }
     return this.route(a,b).next
   }
 
   route(a,b) {
-    if (this.walkable(a, b, .37)) return {next:b,distance:a.distanceTo(b)}
+    if (this.walkable(a, b, BODY)) return {next:b,distance:a.distanceTo(b)}
     // Straight-line lengths are lower bounds. Only check an endpoint's
     // visibility when its route could actually improve on the best so far.
     const tail = this.nodes.map(n => n.distanceTo(b))
@@ -183,13 +218,13 @@ export class Space {
     let min = Infinity, goal = b
     for (let i = 0; i < this.nodes.length; i++) {
       const n = this.nodes[i], start = a.distanceTo(n)
-      if (start < .12 || start + n.distanceTo(b) > min || !this.walkable(a, n, .355)) continue
+      if (start < .005 || start + n.distanceTo(b) > min || !this.walkable(a, n, BODY)) continue
       for (let j = 0; j < tail.length; j++) {
         const length = start + this.dist[i][j] + tail[j]
         if (length < min - .001) {
           if (!checked[j]) {
             checked[j] = true
-            if (!this.walkable(this.nodes[j], b, .31)) { tail[j] = Infinity; continue }
+            if (!this.walkable(this.nodes[j], b, BODY)) { tail[j] = Infinity; continue }
           }
           min = length
           goal = n

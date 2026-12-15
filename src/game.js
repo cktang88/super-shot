@@ -1,3 +1,4 @@
+import { steerEnemy } from './navigation.js'
 import { recoverItem } from './rearm.js'
 import { Gait } from './gait.js'
 import { Space, vec, clamp, up, flat } from './space.js'
@@ -37,9 +38,9 @@ const forward = (y, p = 0) => vec(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math
 const armed = kind => ({ kind, ammo: gear[kind].ammo ?? Infinity })
 export class Game {
   constructor(map, index, difficulty, endless, emit = () => {}, shuffle = false, random = Math.random) {
-    this.space = new Space(map)
     this.map = map
     this.scenery = new Scenery(this)
+    this.space = new Space(map, this.scenery.objects.filter(o => o.kind === 'core'))
     this.index = index
     this.shuffle = shuffle
     this.random = random
@@ -554,28 +555,9 @@ export class Game {
     const valid = !e.seek && (e.lock || (los && distance <= range && Math.abs(ray.y) < (melee ? 1.55 : 10)))
     const ease = this.threat
     const chase = !valid || distance > (melee ? 1.25 : 8)
-    if (!e.seek && e.path <= 0) {
-      e.goal = this.space.waypoint(e.pos,this.pos)
-      e.path = .27
-    }
-    const stride = vec()
-    e.strafe = 0
-    if (chase) {
-      stride.copy(e.goal).sub(e.pos).setY(0).normalize()
-    } else if (!melee) {
-      e.strafe = e.side * Math.sin(this.time * 1.43 + e.id) * .72
-      stride.copy(delta).multiplyScalar(distance < 4 ? -.54 : .14)
-        .addScaledVector(vec(delta.z,0,-delta.x), e.strafe)
-    }
-    for (const other of this.enemies) {
-      if (e === other || other.dead) continue
-      const diff = e.pos.clone().sub(other.pos)
-      if (diff.lengthSq() < 1.44) stride.addScaledVector(diff.normalize(), .91)
-    }
-    if (!e.seek && distance < 1 && Math.abs(ray.y)<2.1) stride.addScaledVector(delta,-1.6)
     let speed = e.type === 'warden' ? 2.34 : melee ? 3.5 : 1.65
     speed *= (1 - .85 * e.charge) * (1 - .62 * e.attack) * ease
-    if (e.lock) { stride.set(0,0,0); e.strafe=0 }
+    const stride = steerEnemy(this,e,delta,distance,ray.y,chase,melee,speed,dt)
     e.speed = clamp(stride.length() * speed / 3.1)
     e.phase += e.speed * dt * 10.2
     const floor = this.space.move(e.pos,stride.clampLength(0,1).multiplyScalar(speed*dt),.365)
