@@ -55,6 +55,15 @@ export class Game {
       obj.grace = 0
     }
     this.spawnWave()
+    // Enter the Clocktower mid-encounter. Its first bolt will cross in front
+    // of a stationary player, teaching the time mechanic without a free hit.
+    if (index === 0) {
+      const source = up(this.enemies[2].pos, 1.36)
+      const dir = this.eye.add(vec(-1.37,.64,0)).sub(source).normalize()
+      const shot = this.bolt(source.clone().addScaledVector(dir,5.36),dir,8.8,'pulse',true)
+      shot.source = source
+      shot.age = 5.36 / shot.speed
+    }
   }
 
   get eye() { return up(this.pos, 1.62 - .75 * this.slide) }
@@ -298,8 +307,12 @@ export class Game {
     this.emit('fire',{ kind })
   }
 
-  stepEnemy(e, dt) {
-    if (e.dead) { e.death += dt / .24; return }
+  stepEnemy(e, dt, elapsed) {
+    if (e.dead) {
+      // Keep the first fracture moving through hit-stop, then hang in time.
+      e.death += Math.max(dt, this.stop ? 0 : elapsed * .53) / .24
+      return
+    }
     e.stun = dec(e.stun, dt * 1.5)
     e.attack = dec(e.attack, dt * 2.75)
     e.path -= dt
@@ -540,7 +553,7 @@ export class Game {
       this.pos.y = floor
       this.vy = this.air = 0
     } else this.air = 1
-    for (const e of this.enemies) this.stepEnemy(e,world)
+    for (const e of this.enemies) this.stepEnemy(e,world,dt)
     for (const b of this.bolts) if (!b.remove) this.stepBolt(b,world)
     for (const d of this.drops) this.stepDrop(d,world,dt)
     if (this.next === null && !this.remaining && !this.finished) {

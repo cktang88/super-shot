@@ -38,7 +38,7 @@ test('a live bolt almost freezes at rest, then resumes when the player moves', (
   game.look(0, -.35) // Above the first sentinel to measure a continuous flight.
   game.attack()
   game.update(.38, idle)
-  const [bolt] = game.bolts
+  const bolt = game.bolts.find(b => !b.hostile)
   const position = bolt.pos.clone()
   const slowTime = game.update(.4, idle)
   const slowDistance = bolt.pos.distanceTo(position)
@@ -71,7 +71,7 @@ test('caster cooldowns limit fire and only Stream repeats while held', () => {
     game.attack()
     game.attack()
     assert.equal(game.item.ammo, ammo - 1)
-    assert.equal(game.bolts.length, kind === 'scatter' ? 9 : 1)
+    assert.equal(game.bolts.filter(b => !b.hostile).length, kind === 'scatter' ? 9 : 1)
     game.update(.33, { ...idle, fire: true })
     assert.equal(game.item.ammo, ammo - (kind === 'stream' ? 4 : 1))
   }
@@ -107,7 +107,7 @@ test('dash, disarm a sentinel, catch the tumbling relic and finish the encounter
   game.evade(forward)
   game.evade(forward)
   game.update(.19, idle)
-  assert.deepEqual(events, ['dash'])
+  assert.deepEqual(events.filter(e => e !== 'near'), ['dash'])
   const disarm = game.target()
   assert.equal(disarm.action, 'Disarm')
   const kind = disarm.obj.kind
@@ -129,7 +129,7 @@ test('dash, disarm a sentinel, catch the tumbling relic and finish the encounter
   assert.ok(disarm.obj.dead)
   assert.equal(game.item.ammo, gear[kind].ammo - 1)
   assert.equal(game.kills, 1)
-  assert.deepEqual(events, ['dash', 'disarm', 'catch', 'fire', 'kill'])
+  assert.deepEqual(events.filter(e => e !== 'near'), ['dash', 'disarm', 'catch', 'fire', 'kill'])
 })
 
 test('throwing a caster disarms the opponent and leaves the player unarmed', () => {

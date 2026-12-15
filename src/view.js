@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { uv, length, smoothstep } from 'three/tsl'
+import { uv, length, positionView, smoothstep } from 'three/tsl'
 import { createArena } from './arena.js'
 import { Pipeline } from './pipeline.js'
 import { createSentinel } from './sentinels.js'
@@ -23,9 +23,16 @@ const shadow = () => {
 const basic = (color,opacity=1) => new T.MeshBasicMaterial({
   color, transparent: opacity < 1, opacity, depthWrite:opacity === 1, side:T.DoubleSide,
 })
-const traceMat = [basic(0x38ffed,.76),basic(0xff2204,.98)]
-const fadeMat = [basic(0x22eccd,.2),basic(0xff370a,.23)]
-const coreMat = basic(0xfff6c1)
+const streak = (color,alpha=1) => {
+  const material = new T.MeshBasicNodeMaterial({
+    color,transparent:true,depthWrite:false,side:T.FrontSide,
+  })
+  material.opacityNode = smoothstep(.14,.94,positionView.z.negate()).mul(alpha)
+  return material
+}
+const traceMat = [streak(0x08ead5,.92),streak(0xff1804)]
+const fadeMat = [streak(0x22eccd,.28),streak(0xff2605,.24)]
+const coreMat = streak(0xfff6c1)
 const ray = new T.CylinderGeometry(1,.016,1,7,1,true)
 const orb = new T.OctahedronGeometry(1,1)
 const ring = new T.RingGeometry(.322,.35,44)
@@ -37,7 +44,7 @@ const radius = kite.x.add(kite.y)
 marker.opacityNode = smoothstep(.46,.495,radius).oneMinus()
 marker.colorNode = radius.lessThan(.31).and(radius.greaterThan(.13))
   .select(new T.Color(0x47ffe0),new T.Color(0x051e2a))
-const jacketMat = [basic(0x003b44),basic(0x720319)]
+const jacketMat = [streak(0x003b44),streak(0x720319)]
 const vertical = vec(0,1,0)
 const maxDpr = { low:1, medium:1.38, high:2 }
 
@@ -87,6 +94,9 @@ function makeBolt(b) {
   const glow = new T.Mesh(ray,fadeMat[+b.hostile])
   let hostile = b.hostile, sprite = boltSprite(hostile)
   root.add(center,body,sprite,trail,glow)
+  trail.renderOrder = 1
+  body.renderOrder = 2
+  center.renderOrder = 3
   return {root,update() {
     if (hostile !== b.hostile) {
       root.remove(sprite)
@@ -263,7 +273,8 @@ export class View {
     this.kick *= Math.exp(-dt * 15)
     this.shake *= Math.exp(-dt * 21)
     this.flash = Math.max(0,this.flash - dt)
-    this.effects.update(world,camera)
+    const breaking = game.enemies.some(e => e.dead)
+    this.effects.update(breaking && !game.stop ? Math.max(world,dt * .47) : world,camera)
     this.pipeline.render(this.scene,camera,this.quality,this.front,this.lens)
   }
 }
