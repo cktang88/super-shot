@@ -226,7 +226,7 @@ export class View {
       const incoming=drop?.root.visible && transferPose(drop.model,this.camera.matrixWorldInverse)
       this.hands.equip(game.item.kind,name,incoming && incoming.position.z<-.35 ? incoming : null)
     }
-    if (name!=='disarm' || !data.thrown) this.hands.play(name === 'disarm' ? 'punch' : name)
+    if (name!=='disarm' || !(data.thrown || data.punched)) this.hands.play(name === 'disarm' ? 'punch' : name)
     switch (name) {
       case 'fire':
         this.launch = { ...data.shot, depth:data.depth, scale:data.scale }

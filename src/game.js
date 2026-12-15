@@ -197,7 +197,7 @@ export class Game {
   // Rank with both view angle and distance so a tumbling item can be caught
   // after it has passed below the crosshair. Cover always blocks the reach.
   target() {
-    if (this.throwing) return
+    if (this.throwing || this.kicking) return
     const eye = this.eye, dir = this.dir
     let best, value = -Infinity
     for (const d of this.drops) {
@@ -208,7 +208,7 @@ export class Game {
       if (dot < (dist < 1.95 ? -.55 : d.ground ? .57 : .45) || !this.space.clear(eye,d.pos) || this.scenery.obstructs(eye,d.pos)) continue
       // Favor the item under the cursor when the desk holds several objects.
       const precision = d.ground ? 1.8 * clamp((dot-.92)/.08) : 0
-      const rank = 2.3 * dot - .56 * dist + (d.ground ? precision : 3.25) - (d.stock ? .38 : 0)
+      const rank = 2.3 * dot - .56 * dist + (d.ground ? precision : d.playerThrown ? 2.25 : 3.25) - (d.stock ? .38 : 0)
       if (rank > value) { best = { action: d.ground ? 'Take' : 'Catch', obj:d }; value = rank }
     }
     for (const e of this.enemies) {
@@ -240,7 +240,12 @@ export class Game {
     obj.remove = true
     if (this.item.kind !== 'fists' && this.item.ammo) {
       const v = forward(this.yaw + 1.3).multiplyScalar(2)
-      this.drop(this.item, this.eye.addScaledVector(v,.25), v).swapped = true
+      // Drop a swapped item below the elbow, clear of the line of sight.
+      const origin = up(this.eye, -.61)
+      const offset = v.clone().multiplyScalar(.25)
+      origin.addScaledVector(offset, clamp(this.space.trace(origin,offset,.19)-.02))
+      v.y = -.85
+      this.drop(this.item, origin, v).swapped = true
     }
     this.item = { kind:obj.kind, ammo:obj.ammo }
     this.cool = .1
@@ -311,7 +316,7 @@ export class Game {
         this.score+=50
         this.focus=.28
       } else this.hit(target,dir,2,'Kick finish')
-      if (!target.dead) target.push=flat(dir).normalize().multiplyScalar(8)
+      if (!target.dead) target.push=flat(dir).normalize().multiplyScalar(5.35)
       this.emit('kickHit',{pos:up(target.pos,1.04),dir,disarmed:!finishing})
     } else {
       this.scenery.break(barrier.prop,barrier.point,dir)
@@ -378,7 +383,7 @@ export class Game {
           e.stun = 1
           e.charge = 0
           this.focus = .3
-          this.emit('disarm', e)
+          this.emit('disarm', {...e,punched:true})
         } else this.hit(e,dir,kind === 'maul' ? 2 : 1,punch ? 'Knockout' : 'Cleave')
         if (punch) break
       }
@@ -413,8 +418,8 @@ export class Game {
     e.attack = dec(e.attack, dt * 2.75)
     e.path -= dt
     if (e.push) {
-      const drag=Math.exp(-5.8*dt)
-      const floor=this.space.move(e.pos,e.push.clone().multiplyScalar((1-drag)/5.8),.365)
+      const damping=6.6, drag=Math.exp(-damping*dt)
+      const floor=this.space.move(e.pos,e.push.clone().multiplyScalar((1-drag)/damping),.365)
       this.scenery.resolve(e.pos,.365,1.84,e.push)
       e.push.multiplyScalar(drag)
       e.vy -= 22*dt
@@ -645,9 +650,9 @@ export class Game {
     if (input.fire && this.item.kind === 'stream' && this.item.ammo) this.attack()
     this.real += dt
     if (this.throwing && (this.throwing.left-=dt)<=1e-8) this.release()
-    if (this.kicking) {
-      this.kicking=dec(this.kicking,dt)
-      if (!this.kicking) this.kickImpact()
+    if (this.kicking && (this.kicking-=dt)<=1e-8) {
+      this.kicking=0
+      this.kickImpact()
     }
     const targetSlide = this.dash ? .68 : input.crouch ? 1 : 0
     this.slide += (targetSlide - this.slide) * (1 - Math.exp(-18 * dt))

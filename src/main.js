@@ -364,11 +364,18 @@ function updateHud(dt,target) {
     el.y += target.obj.stock ? (target.obj.surfaceOffset ?? 0)+.19 : target.action==='Disarm' ? .81 : target.action==='Take' ? .54 : .43
     el.project(view.camera)
     const visible = el.z<1 && el.z>-1 && Math.abs(el.x)<1 && Math.abs(el.y)<1
-    const margin = touch ? 40 : 80
-    const offset = target.obj.ground && !touch ? Math.sign(el.x)*54 : 0
-    const x = (el.x*.5+.5)*innerWidth+offset
-    prompt.style.left = clamp(x,margin,innerWidth-margin)+'px'
-    prompt.style.top = clamp(.5-el.y*.5,.18,.83)*100+'%'
+    const margin = touch ? 44 : 86
+    const y = clamp(.5-el.y*.5,.18,.83)*innerHeight
+    const inControls = touch && y > innerHeight*.76-180 && y < innerHeight*.77+18
+    const right = (inControls ? innerWidth*.96-190 : innerWidth)-margin
+    let x = (el.x*.5+.5)*innerWidth
+    // Leave the airborne object and the silhouette behind it unobstructed.
+    if (target.action==='Catch') {
+      const gap = margin + (touch ? 22 : 34)
+      x += x + gap <= right ? gap : -gap
+    } else if (target.obj.ground && !touch) x += Math.sign(el.x)*54
+    prompt.style.left = clamp(x,margin,right)+'px'
+    prompt.style.top = y+'px'
     const name = gear[target.obj.kind].name
     const label = touch ? name : `<kbd>E</kbd>${target.action}  ${name}`
     const node = visible ? label : ''
@@ -383,7 +390,7 @@ function updateHud(dt,target) {
   let tip = ''
   if (!ammo) tip=touch?'Toss empty weapon':'Right click   /   Throw empty weapon'
   else if (throwable && !touch) tip='Click or Q  ·  Throw'
-  else if (g.real < 5 && !g.kills && !touch) tip = 'WASD Move  ·  Click Attack  ·  E Grab'
+  else if (g.real < 5 && !g.kills && !touch) tip = 'WASD Move  ·  Click Attack  ·  E Grab  ·  V Kick'
   else if (g.real < 9 && g.kills===1 && !touch) tip = 'Stand still to slow time  ·  F Parry'
   else if (kind==='fists' && !target) tip=touch?'Strike to disarm':'Click Punch  ·  V Kick  ·  E Disarm'
   change($('#tip'),tip)
