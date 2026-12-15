@@ -29,7 +29,11 @@ Starting in level two, look for **gold suits**. The first hit breaks their armor
 
 [Starting views](docs/locations.webp) · [Pickup locations](docs/pickups.webp) · [Side routes](docs/routes.webp) · [Floorplans and sightlines](docs/sightlines.svg)
 
-[Compare the old and new character motion](docs/stride.mp4) side by side. The 30 fps clip isolates five movements on a plain stage so you can see foot contact, shoulder rotation and elbow movement. Both characters use the current prop designs.
+[Compare the old and new character motion](docs/stride.mp4) side by side. The 30 fps clip isolates five movements on a plain stage so you can see foot contact, shoulder rotation and elbow movement. Both characters use the same earlier prop designs.
+
+[Watch the fall and retry](docs/fall.mp4) · [Motion studies](docs/references.md#stumble-and-landing) · [Compare prop silhouettes](docs/profiles.jpg)
+
+On your last hit, the camera pulls back to show the stumble and landing. **Enter**, **Space** or **Esc** skips to results. Press **R** during the fall or select **Try again** to drop into the same level. The entrance clock starts when control returns. The system reduced-motion setting skips both camera moves. The clip cuts straight to retry and hides the interface.
 
 [Earlier footage of a slow throw, midair catch and enemy pickup on Rooftop](docs/recovery.mp4). This 30 fps capture uses the game renderer with the HUD hidden. Audio was rendered from the same gameplay events.
 
