@@ -319,7 +319,7 @@ export class Game {
     }
     this.item.ammo--
     this.beat = kind === 'stream' ? .09 : .225
-    const {source,axis,depth} = playerShot(this,kind)
+    const {source,axis,depth,scale} = playerShot(this,kind)
     const shot = this.bolt(source,axis,g.speed,kind)
     if (kind === 'scatter') {
       for (let i = 0; i < 8; i++) {
@@ -328,7 +328,7 @@ export class Game {
         this.bolt(shot.source.clone(),spread.sub(dir).add(axis).normalize(),g.speed,kind)
       }
     }
-    this.emit('fire',{ kind,shot,depth })
+    this.emit('fire',{ kind,shot,depth,scale })
   }
 
   stepEnemy(e, dt, elapsed) {

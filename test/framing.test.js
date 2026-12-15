@@ -127,3 +127,37 @@ test('catch preserves the pickup transform, settles into the hand and releases w
   hands.update(0,{})
   close(wrist.position.distanceTo(before),0)
 })
+
+test('close cover and actors shorten the launch without pushing the grip through the camera', () => {
+  const hands=createHands()
+  const camera=new PerspectiveCamera(verticalFov,16/9,.045,180)
+  const lens=new PerspectiveCamera(verticalFov,16/9,.01,6)
+  lens.add(hands.root)
+  for (const actor of [true,false]) {
+    let launch
+    const game=new Game(maps[0],0,1,false,(name,data)=>{
+      if (name==='fire') launch={...data.shot,scale:data.scale}
+    })
+    const p=game.pos.clone().addScaledVector(game.dir,.72)
+    if (actor) game.enemies[0].pos.copy(p)
+    else game.space.solids=[...game.space.solids,[p.x,p.z,3,.12,3]]
+    game.item={kind:'lance',ammo:2}
+    camera.position.copy(game.eye)
+    camera.updateMatrixWorld()
+    hands.equip('lance')
+    hands.update(1,{depth:focusDistance(game)})
+    const rest=hands.tip.getWorldPosition(vec()).project(lens)
+    game.attack()
+    hands.play('fire')
+    hands.update(1/60,{launch,camera})
+    const tip=hands.tip.getWorldPosition(vec())
+    const pixel=tip.clone().project(lens)
+    close(pixel.x,rest.x)
+    close(pixel.y,rest.y)
+    close(tip.applyMatrix4(camera.matrixWorld).distanceTo(launch.source),0)
+    assert.ok(launch.source.distanceTo(game.eye)<.66)
+    game.stepBolt(launch,1/144)
+    if (actor) assert.ok(launch.hit.has(game.enemies[0].id))
+    else assert.equal(launch.remove,true)
+  }
+})

@@ -38,10 +38,11 @@ export function focusDistance(game) {
     axis.addScaledVector(dir,-distance)
     if (Math.abs(axis.y)<1.08 && Math.hypot(axis.x,axis.z)<.5) depth=distance
   }
-  return Math.max(2.4,depth)
+  return depth
 }
 
 export function neutralPose(kind, depth, aspect = 16/9) {
+  depth = Math.max(2.4,depth)
   const position = new Vector3(...grips[kind])
   const width = Math.min(1,aspect/1.35)
   position.x *= width
@@ -53,20 +54,24 @@ export function neutralPose(kind, depth, aspect = 16/9) {
 }
 
 export function playerShot(game,kind) {
-  const depth=focusDistance(game)
+  const clearance=focusDistance(game)
+  const depth=Math.max(2.4,clearance)
   const {position,rotation}=neutralPose(kind,depth,game.aspect)
   const camera = new Quaternion().setFromEuler(new Euler(game.pitch,game.yaw,0,'YXZ'))
   const offset = vec(...tips[kind]).applyQuaternion(rotation).add(position).applyQuaternion(camera)
   const eye = game.eye
   const axis = forward.clone().applyQuaternion(rotation).applyQuaternion(camera)
-  // Keep the start on this line even when the model reaches into cover.
+  // Keep a long prop from reaching through a nearby surface or actor.
+  // Foreshorten the whole foreground pass along its projection rays.
   const first = game.scenery.first(eye,offset,.04)
-  const t = Math.min(1,game.space.trace(eye,offset,.04),first ? eye.distanceTo(first.point)/offset.length() : 1)
-  if (t < 1) {
-    offset.multiplyScalar(clamp(t-.01))
+  const limit = Math.min((clearance-.08)/offset.length(),game.space.trace(eye,offset,.04),
+    first ? eye.distanceTo(first.point)/offset.length() : 1)
+  const scale = limit<1 ? clamp(limit-.01,.06,1) : 1
+  if (scale < 1) {
+    offset.multiplyScalar(scale)
     axis.copy(game.dir).multiplyScalar(depth).sub(offset).normalize()
   }
-  return {source:eye.add(offset),axis,depth}
+  return {source:eye.add(offset),axis,depth,scale}
 }
 
 // Enemy joints are expressed in the character's frame, facing positive Z.

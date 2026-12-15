@@ -260,7 +260,7 @@ export class View {
     this.hands.play(name === 'disarm' ? 'punch' : name)
     switch (name) {
       case 'fire':
-        this.launch = { ...data.shot, depth:data.depth }
+        this.launch = { ...data.shot, depth:data.depth, scale:data.scale }
         this.burst.position.copy(data.shot.source)
         this.flash = .045
         this.impulse = data.kind === 'stream' ? .013 : data.kind === 'scatter' ? .059 : .031

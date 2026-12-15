@@ -371,7 +371,7 @@ export function createHands() {
     raised += dt
     // Blend inverse depth, so a focus change from a distant skyline to a
     // nearby figure doesn't jump visibly in one frame.
-    focus += (1/(pose.depth ?? 5) - focus)*smooth
+    focus += (1/Math.max(2.4,pose.depth ?? 5) - focus)*smooth
     const a = actions
     const lift = 1 - ease(raised/.29)
     const land = beat(raised, .27, .46)
@@ -497,11 +497,13 @@ export function createHands() {
     }
     // Sample the actual world-space launch before the wrist recoils. This
     // also accounts for camera movement between input and the first frame.
+    root.scale.setScalar(1)
     if (pose.launch && kind===pose.launch.kind) {
-      const {source,dir}=pose.launch
+      const {source,dir,scale=1}=pose.launch
+      root.scale.setScalar(scale)
       const inv=pose.camera.matrixWorldInverse
       r.quaternion.setFromUnitVectors(axis, aim.copy(dir).transformDirection(inv))
-      r.position.copy(source).applyMatrix4(inv).sub(aim.fromArray(tips[kind]).applyQuaternion(r.quaternion))
+      r.position.copy(source).applyMatrix4(inv).divideScalar(scale).sub(aim.fromArray(tips[kind]).applyQuaternion(r.quaternion))
     }
     if (both) {
       const grip = leftTarget.set(-.033, kind === 'lance' ? .048 : .038, kind === 'stream' ? -.21 : -.278)
