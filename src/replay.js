@@ -1,0 +1,61 @@
+import { Game } from './game.js'
+import { maps } from './levels.js'
+
+// An input replay preserves the original substep boundaries and the exact order
+// of mouse moves, throws and catches, even when several land on the same frame.
+export class Take {
+  constructor(level, difficulty, endless, shuffle) {
+    this.options = [maps[level],level,difficulty,endless]
+    this.shuffle = shuffle
+    this.seed = Math.floor(Math.random() * 4294967296)
+    this.frames = []
+    this.commands = []
+  }
+
+  create(emit) {
+    let seed = this.seed
+    const random = () => {
+      seed = (Math.imul(seed,1664525)+1013904223)>>>0
+      return seed/4294967296
+    }
+    return new Game(...this.options,emit,this.shuffle,random)
+  }
+
+  apply(game,method,...args) {
+    this.commands.push([method,args])
+    game[method](...args)
+  }
+
+  record(game,dt,input) {
+    if (!game.started && !input.x && !input.z && !input.fire && !input.crouch && !this.commands.length) return 0
+    // Stop retaining input for exceptionally long survival runs.
+    if (this.frames && this.frames.length<60000) {
+      this.frames.push({dt,input:{...input},commands:this.commands})
+    } else this.frames=null
+    this.commands=[]
+    return game.update(dt,input)
+  }
+
+  playback(emit) {
+    const game=this.create(emit)
+    let index=0, budget=0
+    const frames=this.frames
+    return {
+      game,
+      advance(dt) {
+        let world=0
+        budget+=dt
+        const limit=index+24
+        while (budget>0 && index<frames.length && index<limit) {
+          const frame=frames[index++]
+          for (const [method,args] of frame.commands) game[method](...args)
+          const passed=game.update(frame.dt,frame.input)
+          world+=passed
+          // Collapse planning time, retain readable anticipation on a catch.
+          budget-=Math.max(frame.dt*.16,passed)
+        }
+        return {world,input:frames[Math.max(index-1,0)].input,complete:index===frames.length}
+      }
+    }
+  }
+}

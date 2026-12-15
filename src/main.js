@@ -22,8 +22,9 @@ for (let i=0;i<52;i++) {
 }
 
 import { Soundscape } from './audio.js'
-import { Game, gear, dashCooldown } from './game.js'
-import { maps, arenas, loadouts } from './levels.js'
+import { Take } from './replay.js'
+import { gear, dashCooldown } from './game.js'
+import { arenas, loadouts } from './levels.js'
 import { View } from './view.js'
 import { clamp } from './space.js'
 
@@ -49,6 +50,7 @@ const save = () => {
 }
 save()
 let mode = 'menu', screen = '', level = 0, endless = false, shuffle = false
+let tape, playback, endHold=0
 let game,view,ready,last = 0, focus = -1, locked = false
 let messageEnd = 0, noticeEnd = 0, damage = 0, hit = 0
 const keys = new Set()
@@ -131,7 +133,7 @@ function show(name) {
         <div id="stats"><div>${game.kills}<small>Eliminations</small></div><div>×${game.bestCombo}<small>Best chain</small></div>
         <div>${game.catches}<small>Catches</small></div><div>${game.parries}<small>Parries</small></div></div>`+
         (won?primary('next',level===arenas.length-1?'Endless':'Next location')+action('retry','Play again'):primary('retry','Try again'))+
-        action('home','Main menu')
+        (tape.frames?.length?action('replay','Watch replay'):'')+action('home','Main menu')
       break
     }
   }
@@ -155,6 +157,7 @@ function pause() {
   show('pause')
 }
 function back() {
+  if (mode==='replay') return returnToResults()
   if (screen === 'gear') return show('controls')
   if (screen === 'pause') return act('resume')
   if (mode === 'menu') show('')
@@ -196,6 +199,18 @@ function act(id,el) {
       else level++
       start()
       break
+    case 'replay':
+      playback=tape.playback((name,data) => {
+        view.event(name,data,playback.game)
+        audio.play(name,data?.kind)
+      })
+      mode='replay'
+      endHold=0
+      view.start(playback.game,settings)
+      show('')
+      last=performance.now()
+      break
+    case 'skip': returnToResults(); break
     case 'resume':
       lock()
       mode = 'play'
@@ -269,7 +284,8 @@ function start() {
         ready = view.init()
       }
       await ready
-      game = new Game(maps[level],level,settings.difficulty,endless,event,shuffle)
+      tape = new Take(level,settings.difficulty,endless,shuffle)
+      game = tape.create(event)
       view.start(game,settings)
       view.render(game,.47,0,input,settings)
       $('#place').textContent = arenas[level]
@@ -286,6 +302,11 @@ function start() {
       show('error')
     }
   }))
+}
+function returnToResults() {
+  playback=null
+  mode=game.finished
+  show(mode)
 }
 function finish() {
   mode=game.finished
@@ -359,18 +380,18 @@ function updateHud(dt,target) {
 }
 function aim(dx,dy) {
   const k = (.22+settings.sensitivity/64) * (touch?.0058:.00245)
-  game.look(dx*k,dy*k)
+  tape.apply(game,'look',dx*k,dy*k)
   input.dx=clamp(dx/28,-1,1)
   input.dy=clamp(dy/28,-1,1)
 }
 function command(id) {
   if(mode!=='play') return
-  if(id==='fire') { input.fire=true;game.attack() }
-  if(id==='throw') game.toss()
-  if(id==='punch') game.attack(true)
-  if(id==='take') game.take()
-  if(id==='jump') game.jump()
-  if(id==='dash') game.evade(input)
+  if(id==='fire') { input.fire=true;tape.apply(game,'attack') }
+  if(id==='throw') tape.apply(game,'toss')
+  if(id==='punch') tape.apply(game,'attack',true)
+  if(id==='take') tape.apply(game,'take')
+  if(id==='jump') tape.apply(game,'jump')
+  if(id==='dash') tape.apply(game,'evade',{ x:input.x,z:input.z })
   if(id==='pause') pause()
 }
 function menuKey(e) {
@@ -392,6 +413,7 @@ function menuKey(e) {
   }
 }
 window.addEventListener('keydown',e=>{
+  if (mode==='replay') { if(['Escape','Space','Enter'].includes(e.code)) returnToResults();return }
   if (mode!=='play') { if(!e.repeat) menuKey(e);return }
   if(e.altKey || e.ctrlKey || e.metaKey) return
   if(e.code==='Tab') {e.preventDefault();return}
@@ -406,7 +428,7 @@ window.addEventListener('keyup',e=>{
   if (e.code==='Enter') input.fire=false
 })
 window.addEventListener('blur',()=>{ if(mode==='play') pause() })
-window.addEventListener('resize',()=>{ if(mode==='play') view.resize(settings) })
+window.addEventListener('resize',()=>{ if(mode==='play' || mode==='replay') view.resize(settings) })
 document.addEventListener('pointerlockchange',()=>{
   const had = locked
   locked = document.pointerLockElement === canvas
@@ -456,13 +478,20 @@ const axis = (a,b) => Number(keys.has(a))-Number(keys.has(b))
 function frame(now) {
   const dt = clamp((now-last)/1000,.0001,.085)
   last = now
-  audio.update(mode,game?.scale||0)
+  audio.update(mode==='replay'?'play':mode,mode==='replay'?1:game?.scale||0)
+  if (mode==='replay') {
+    const clip = playback.advance(dt)
+    view.render(playback.game,dt,clip.world,clip.input,settings)
+    if (clip.complete) endHold+=dt
+    if (endHold>.65) returnToResults()
+  }
   if (mode==='play') {
     input.x=axis('KeyD','KeyA')+dragX
     input.z=axis('KeyW','KeyS')+dragZ
     input.crouch=keys.has('KeyC')
-    game.look(axis('ArrowRight','ArrowLeft')*dt*1.9,axis('ArrowDown','ArrowUp')*dt*1.34)
-    const world=game.update(dt,input)
+    const turnX=axis('ArrowRight','ArrowLeft'),turnY=axis('ArrowDown','ArrowUp')
+    if(turnX || turnY) tape.apply(game,'look',turnX*dt*1.9,turnY*dt*1.34)
+    const world=tape.record(game,dt,input)
     const target=game.target()
     view.render(game,dt,world,input,settings,target)
     updateHud(dt,target)

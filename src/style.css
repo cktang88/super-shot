@@ -186,3 +186,7 @@ body[data-panel=loading] #panel{background:none;box-shadow:none;border:none;text
   #stages img{aspect-ratio:1.75}
   .row button{padding:.58em .73em}
 }
+#replay{display:none;position:absolute;inset:0;pointer-events:none;justify-content:space-between;align-items:start;padding:3vmin;border-block:4vmin solid #040911;text-transform:uppercase;letter-spacing:.14em;text-shadow:0 1px 5px #000}
+#replay span:before{content:"";display:inline-block;margin-right:.6em;background:var(--fire);width:.62em;height:.62em;border-radius:50%}
+#replay button{pointer-events:auto;background:#071520c9;color:var(--ivory);padding:.45em .94em}
+body[data-mode=replay] #replay{display:flex}
