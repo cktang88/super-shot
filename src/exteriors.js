@@ -350,13 +350,16 @@ function garden(b,rand) {
   }
   // Ceramic sockets along the light cable over the main aisle.
   const z=.45
-  const h=x=>4.64-.92*(1-(x/7.5)**2)
-  for(let i=0;i<26;i++){
-    const x=-7.5+i*15/26, end=x+15/26
-    b.bar(x,h(x),end,h(end),z,.024,0,ink)
-    b.box(x,h(x)-.069,z,.058,.155,.058,steel,.01)
-    b.box(x,h(x)-.17,z,.097,.118,.097,'#ffda84',.034,.71)
-    b.box(x-.009,h(x)-.17,z+.035,.057,.071,.048,'#fffbe3',.022)
+  const h=x=>4.64-.47*(1-(x/7.5)**2)
+  for(let i=0;i<24;i++){
+    const x=-7.5+i*15/24, end=x+15/24
+    b.bar(x,h(x),end,h(end),z,.031,.021,'#101010')
+    b.box(x,h(x)-.07,z,.055,.148,.055,'#0a0a0a',.008)
+    b.box(x,h(x)-.129,z,.078,.046,.078,'#0a0a0a',.021)
+    // Glass globe, dark lip and paper-white bulb.
+    const y=h(x)-.203
+    b.box(x,y,z,.116,.117,.115,'#ffffff',.034,.92)
+    for(const side of [-1,1]) b.ring(x,y,z+side*.06,.074,.014,'#050505',12)
   }
   // Coiled hose and a short loop on the wall, with a brass tap.
   b.at(7.5,0,1.424,0,()=>{

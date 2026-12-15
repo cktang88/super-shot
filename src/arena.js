@@ -1,6 +1,7 @@
 import { deckWear, exterior, furniture } from './exteriors.js'
+import { printSky, spire } from './skyline.js'
 import * as THREE from 'three/webgpu'
-import { materialColor, normalView, positionViewDirection, positionWorld, texture, uv } from 'three/tsl'
+import { cameraPosition, materialColor, normalView, positionViewDirection, positionWorld, texture, uv } from 'three/tsl'
 
 // Screens meet existing cover. Each footprint also drives the deck
 // shadows, the movement graph, and the visible trim on both faces.
@@ -506,98 +507,19 @@ class Masonry {
   }
 }
 
-// A hand-coloured panorama keeps the fine, distant city silhouette cheap.
-function panorama(parent, palette, index, rand) {
-  const W = 4096, H = 2048
-  const ctx = paper(W, H)
-  ctx.fillStyle = wash(ctx, palette.sky, 0, 440, 0, 1190)
-  ctx.fillRect(0, 0, W, H)
-
-  const sunX = W * [.573, .399, .589][index]
-  const sunY = [756, 787, 782][index]
-  parent.userData.sunPosition = new THREE.Vector3().setFromSphericalCoords(102, Math.PI * sunY / H, Math.PI * 2 * sunX / W)
-  const sun = index === 1 ? '#fff4ec' : '#fff8e0'
-  smear(ctx, sunX, sunY, 440, sun, .56)
-
-  // Angular, dry-brushed banks of cloud lit along one edge.
-  for (let i = 0; i < 175; i++) {
-    const x = rand() * W, y = 400 + rand()*590, w = 95 + rand()*420
-    const h = (10 + rand()*53) * (.45 + (1000-y)/560)
-    const left = sunX < x
-    const shape = []
-    for (let j = 0; j < 17; j++) {
-      shape.push([w * j/16, -h * Math.sqrt(sin(PI * j/16)) * (.63+rand()*.32)])
-    }
-    const bright = i % 3 === 0
-    for (const offset of [0, x+w > W ? -W : W]) {
-      ctx.save()
-      ctx.translate(x+offset,y)
-      ctx.globalAlpha = .14+rand()*.33
-      ctx.beginPath()
-      ctx.moveTo(0,0)
-      for (let k=0;k<shape.length-1;k++) {
-        const [u,v]=shape[k], [u1,v1]=shape[k+1]
-        ctx.quadraticCurveTo(u,v,(u+u1)/2,(v+v1)/2)
-      }
-      ctx.lineTo(w,0)
-      ctx.lineTo(w*.66, h*.12)
-      ctx.lineTo(w*.18, h*.24)
-      ctx.fillStyle = wash(ctx, [palette.cloud, bright ? palette.cloud : palette.shade], 0, -h, 0, 0)
-      ctx.fill()
-      ctx.globalAlpha = .12
-      for (let j = 0; j < 8; j++) {
-        const l = (.04+rand()*.55)*w
-        const start = (left ? -.15 : .48)*w + rand()*w*.35
-        ctx.fillStyle = palette.cloud
-        ctx.fillRect(start,rand()*h*.49, l, 1.5 + rand()*3)
-      }
-      ctx.restore()
-    }
-  }
-  smear(ctx, sunX, sunY, 205, sun, .78)
-  ctx.fillStyle = '#fff9dc'
-  ctx.beginPath()
-  ctx.arc(sunX, sunY, [48,38,63][index], 0, TAU)
-  ctx.fill()
-
-  // Distant roofscapes and aerials, painted at three depths.
-  for (let layer = 0; layer < 3; layer++) {
-    ctx.globalAlpha = .19 + layer*.085
-    ctx.fillStyle = wash(ctx, [palette.shade, '#315665', palette.mist], 0,670,0,1110)
-    let x = 0
-    ctx.beginPath()
-    while (x < W) {
-      const w = 13 + rand()*45
-      const h = 80 + rand() * 84 + rand()**6 * 155 - layer*27
-      const y = 1055-h
-      ctx.rect(x, y, w, h+180)
-      ctx.rect(x+w*.13, y-11, w*.74, 11)
-      if (rand() > .46) {
-        ctx.rect(x+w*.36,y-20,w*.28,11)
-        ctx.rect(x+w*.49,y-53,1.7,50)
-      } else {
-        ctx.rect(x+w*.11,y-21,w*.53,20)
-        ctx.rect(x+w*.19,y-33,w*.39,19)
-      }
-      x += w+rand()*9
-    }
-    ctx.fill()
-  }
-  ctx.globalAlpha = 1
-  ctx.fillStyle = wash(ctx, [palette.mist+'00', palette.mist], 0, 884, 0, 1100)
-  ctx.fillRect(0, 884, W, H-884)
-  if (index === 1) {
-    ctx.fillStyle = '#fff7ce'
-    for (let i = 0; i < 650; i++) ctx.fillRect(rand()*W,rand()*733,1+rand(),1+rand())
-  }
-
-  const geom = new THREE.SphereGeometry(102, 80, 42)
-  const mesh = new THREE.Mesh(geom, new THREE.MeshBasicMaterial({
-    map: paint(ctx), side: THREE.BackSide, fog: false, depthWrite: false,
+// A wrapped skyline stays behind the nearer, fully modelled towers.
+function panorama(parent, palette, index, rand, composition) {
+  const ctx = paper(4096,2048)
+  printSky(ctx,index,rand,composition)
+  const geom = new THREE.SphereGeometry(102,112,56)
+  const mesh = new THREE.Mesh(geom,new THREE.MeshBasicMaterial({
+    map:paint(ctx),side:THREE.BackSide,fog:false,depthWrite:false,
   }))
-  mesh.rotation.y = PI/2
-  mesh.renderOrder = -10
+  mesh.rotation.y=PI/2
+  if (!composition) mesh.position.set(0,1.62,maps[index].bounds[1]-3.2)
+  mesh.renderOrder=-10
   parent.add(mesh)
+  return mesh
 }
 
 // Broad stone tiles, edge wear and softly projected shadows baked on the deck.
@@ -607,7 +529,7 @@ function deck(parent, map, pal, index, rand) {
   const W = X*2, H = Z*2
   ctx.scale(2048/W,2048/H)
   ctx.translate(X,Z)
-  ctx.fillStyle = pal.stone
+  ctx.fillStyle = '#343434'
   ctx.fillRect(-X,-Z,W,H)
   const u = W/7,v = H/8
   for (let j=0; j<8; j++) {
@@ -678,8 +600,8 @@ function deck(parent, map, pal, index, rand) {
   const solids = [...map.boxes, [0,-Z,W,.1,1],[-X,0,.12,H,1],[0,Z,W,.1,1],[X,0,.12,H,1]]
   for (const [x,z,w,d,h] of solids) {
     const l=x-w*.5, r=x+w*.5, t=z-d*.5, b=z+d*.5
-    const dx=.82*h, dz=.37*h
-    ctx.fillStyle = wash(ctx,['#2e2b5087','#48487550'],x,z,x+dx+.6,z+dz+.6)
+    const dx=.76*h, dz=.59*h
+    ctx.fillStyle = wash(ctx,['#100e0be8','#181411de'],x,z,x+dx+.6,z+dz+.6)
     ctx.beginPath()
     for (const [a,c] of [[l,t],[r,t],[r+dx,t+dz],[r+dx,b+dz],[l+dx,b+dz],[l,b]]) ctx.lineTo(a,c)
     ctx.fill()
@@ -749,7 +671,7 @@ function louvres(b,x,y,z,w,h,count) {
   for (const s of [-1,1]) b.box(x+s*w*.5,y,z,.032,h+.057,.056,steel)
 }
 
-function cooler(b,w,d,h,tall) {
+function cooler(b,w,d,h,tall,serviceDoor=false) {
   b.box(0,.078,0,w,.156,d,steel,.024)
   b.box(0,.14+(h-.23)*.5,0,w-.026,h-.23,d-.026,silver,.037,1,.68)
   b.box(0,h-.091,0,w,.065,d,steel,.025)
@@ -759,7 +681,14 @@ function cooler(b,w,d,h,tall) {
     const width=i%2 ? d : w, edge=(i%2 ? w : d)*.5
     if (tall) {
       const ht=h*.32
-      louvres(b,0,h-ht/2-.194,edge-.007,width-.22,ht,11)
+      // A quiet sheet-metal access door frames the first arrival against
+      // the nursery. The intake vents continue around the three other faces.
+      if (serviceDoor && i===0) {
+        b.panel(0,h-ht/2-.194,edge-.007,width-.22,ht,ice)
+        for(const side of [-1,1]) {
+          b.panel(side*(width/2-.18),h-.57,edge,.04,.18,ink)
+        }
+      } else louvres(b,0,h-ht/2-.194,edge-.007,width-.22,ht,11)
       b.box(0,h-ht-.293,edge-.01,width-.053,.105,.044,steel)
       b.panel(0,.3,edge-.005,width-.11,.032,steel)
       b.panel(-width*.12,(h-ht)*.5,edge-.007,.019,h-ht-.36,steel)
@@ -801,12 +730,22 @@ function screen(b,[x,z,w,d,h],index,parent) {
       const face=depth*.5, width=long-.18
       if(index===0) {
         // Cedar slats over an opaque acoustic barrier.
-        const count=Math.ceil(width/.125), step=width/count
+        const count=Math.ceil(width/.15), step=width/count
+        const rings=randomGenerator(481+Math.floor((x+21)*222+z*351))
         for(let i=0;i<count;i++) {
           const u=(i+.5)*step-width*.5
-          b.box(u,h*.5,face-.018,step-.011,h-.22,.031,i%3 ? '#ad9078' : timber,.007)
+          b.box(u,h*.5,face-.018,step-.016,h-.22,.031,i%3 ? '#b79c88' : timber,.003)
+          // Long tapered fibres, with short ivory cuts and dry brush ends.
+          for(let j=0;j<12;j++){
+            const t=u+step*(rings()-.5)*.81, a=.17+rings()*.7*h
+            const length=Math.min(h-.15-a,rings()*.86+.08)
+            const inkWidth=.001+rings()*.005
+            const taper=(rings()-.5)*.014
+            b.face([[t,a,face],[t+inkWidth,a+length*.26,face],
+              [t+taper,a+length,face]],j%4 ? '#171511' : '#eee6cf')
+          }
         }
-        for(const v of [.38,h-.25]) b.panel(0,v,face,width,.057,steel)
+        for(const v of [.38,h-.25]) b.panel(0,v,face+.002,width,.057,ink)
       } else if(kiosk) {
         b.panel(0,h-.325,face-.02,width,.474,ink)
         b.panel(0,h-.56,face-.017,width,.051,orange)
@@ -889,7 +828,7 @@ function cover(b,map,pal,index,parent) {
     b.at(x,0,z,0,()=>{
       const tall=h>1.5
       if (index===0 || (index===1 && !tall)) {
-        cooler(b,w,d,h,tall)
+        cooler(b,w,d,h,tall,index===0 && tall && w>3)
         if (tall && parent) label(parent,b,'0'+(++id),w*.21,1.68,d*.5+.001,.67,.347)
       } else if (index===1) {
         // Box-section steel support with bolted flange plates.
@@ -978,7 +917,7 @@ function officeAtlas(style,random) {
   const c=paper(1024,1536)
   const concrete=style===1
   const row=64,col=32
-  c.fillStyle=wash(c,concrete ? ['#dae0e4','#a5b1be','#848c9c'] : ['#dbe2ec','#abbfd0','#788a9f'])
+  c.fillStyle=wash(c,concrete ? ['#bcbcbc','#969696','#cacaca'] : ['#dddddd','#848484','#bcbcbc'])
   c.fillRect(0,0,1024,1536)
   for (let i=0;i<9;i++) {
     const x=random()*1024, w=56+random()*173, y=176+random()*870
@@ -997,7 +936,7 @@ function officeAtlas(style,random) {
     for(let i=0;i<32;i++) {
       const x=i*col
       const r=random()
-      c.fillStyle=r<.11 ? '#ffebc3aa' : r<.51 ? '#3c465c24' : '#f1f4f226'
+      c.fillStyle=r<.11 ? '#ffffffda' : r<.51 ? '#16161678' : '#dedede55'
       c.fillRect(x,y,col,row)
       if (r>.74) {
         c.fillStyle='#f2e6d755'
@@ -1006,12 +945,12 @@ function officeAtlas(style,random) {
         c.fillStyle='#faf7e688'
         c.fillRect(x+4,y+35,col-9,2.5)
       }
-      c.fillStyle=concrete ? '#4759726a' : '#51638296'
+      c.fillStyle=concrete ? '#292929bc' : '#171717de'
       c.fillRect(x,y,3,row)
-      c.fillStyle=concrete ? '#c8c9cd' : '#f9fbf3aa'
+      c.fillStyle=concrete ? '#e5e5e5' : '#ffffffbc'
       c.fillRect(x+2,y,concrete ? 7 : 1.3,row)
     }
-    c.fillStyle=concrete ? '#c0c7ce' : '#485c7787'
+    c.fillStyle=concrete ? '#b2b2b2' : '#161616cf'
     c.fillRect(0,y,1024,concrete ? 21 : 6)
     c.fillStyle='#48536d96'
     c.fillRect(0,y+5,1024,2)
@@ -1031,13 +970,13 @@ class Facades {
     for(let i=0;i<4;i++) b.at(0,0,0,i*PI*.5,()=>{
       const width=i%2 ? d : w, z=(i%2 ? w : d)*.5
       const [,,,c,s]=b.frame
-      const brightness=.84-.26*s+.12*c
+      const brightness=.71-.37*s+.08*c
       for(const k of [0,1,2,0,2,3]) {
         const u=k===1||k===2 ? 1 : 0, v=k<2 ? 0 : 1
         const pt=b.world([(u-.5)*width,v*h,z])
         this.positions.push(...pt)
         this.uv.push(offset+u*Math.round(width/.98)/32,1+(v-1)*Math.round(h/2.65)/24)
-        const fade=brightness*(v ? 1 : .65)
+        const fade=brightness*(v ? .86 : 1.7)
         this.values.push(tint.r*fade,tint.g*fade,tint.b*fade)
       }
     })
@@ -1047,7 +986,7 @@ class Facades {
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3))
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.values,3))
     g.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2))
-    const mat=new THREE.MeshBasicMaterial({map:officeAtlas(style,rand),vertexColors:true,side:THREE.DoubleSide})
+    const mat=new THREE.MeshBasicMaterial({map:officeAtlas(style,rand),vertexColors:true,side:THREE.DoubleSide,fog:false})
     parent.add(new THREE.Mesh(g,mat))
   }
 }
@@ -1092,40 +1031,31 @@ function rooftops(b,pal,index,rand,glows,parent) {
         }
       }
       section(w,d,h+28,0)
-      if (top===1) {
-        // Tapered Manhattan office tower with a communications mast.
-        section(w*.78,d*.77,3.3,3.3)
-        section(w*.59,d*.6,3.21,6.51)
-        section(w*.42,d*.41,2.74,9.25)
-        b.box(0,10.4,0,w*.276,2.31,d*.28,silver)
-        b.box(0,13.27,0,1.05,4.35,1.02,steel)
-        b.box(0,17.88,0,.217,7.9,.221,steel)
-        b.box(0,21.67,0,.26,.26,.26,'#fff7df')
-      } else {
-        b.box(0,.65,0,w*.44,1.3,d*.55,'#9aadb9')
-        if (top===2) tank(b,-w*.19,0,0)
-        else {
-          b.box(0,1.49,0,w*.41,.38,d*.46,steel)
-          for(let i=0;i<4;i++) b.box(w*(-.27+.14*i),.474,d*.36,w*.115,.87,.79,'#8796a4')
-          if (rand()>.43) {
-            b.box(w*.29,2.61,0,.092,5.22,.092,steel)
-            b.box(w*.29,4.22,0,.88,.091,.083,steel)
-          }
+      b.box(0,.65,0,w*.44,1.3,d*.55,'#9aadb9')
+      if (top===2) tank(b,-w*.19,0,0)
+      else {
+        b.box(0,1.49,0,w*.41,.38,d*.46,steel)
+        for(let i=0;i<4;i++) b.box(w*(-.27+.14*i),.474,d*.36,w*.115,.87,.79,'#8796a4')
+        if (rand()>.43) {
+          b.box(w*.29,2.61,0,.092,5.22,.092,steel)
+          b.box(w*.29,4.22,0,.88,.091,.083,steel)
         }
       }
     })
   }
-  // Deliberate setbacks leave an open patch of sky behind the first encounter.
-  tower([6.7,18,-7][index],-55,11.5,9.7,[14.6,21.6,14.6][index],.24,1,1)
-  tower(23.5,-30,12.23,10.04,21.6,-.42,0)
+  // Keep this crown in front of the eclipse at the three entrances.
+  const landmark=parent ? new Masonry() : b
+  landmark.at([10.5,20.8,-11][index],[16.16,14.1,12.42][index],-55,.24,()=>spire(landmark))
+  if(parent) landmark.mesh(parent).material.fog=false
+  tower(30.5,-30,8.23,9.04,12.6,-.42,0)
   tower(35.45,index===1 ? -32 : -18,11.7,14.8,33.8,-.16,1)
-  tower(-24.6,-31.8,11.2,11.7,9.4,.31,0,2)
-  tower(-34.9,-32,8.8,9.3,24,.28,0)
-  tower(-9,-42,8.6,11.05,6.3,.42,1)
-  tower(3.8,-32,13.2,10,3.8,.3,0)
-  tower(-4.8,-66.6,5.6,9,22.51,.14,0)
-  tower(-18.35,-53.5,12,14,13.4,.24,1)
-  tower(32.4,-49.4,13.82,11.52,26.48,-.3,0)
+  tower(-26.6,-31.8,7.2,9.7,7.4,.31,0,2)
+  tower(-37.9,-32,8.8,9.3,18.8,.28,0)
+  tower(-9,-42,5.6,9.05,9.3,.42,1)
+  tower(3.8,-32,7.2,8,3.8,.3,0)
+  tower(-4.8,-66.6,4.6,7,18.51,.14,0)
+  tower(-18.35,-53.5,5,6.3,14.4,.24,1)
+  tower(37.4,-49.4,6.82,9.52,22.48,-.3,0)
   tower(15.3,-46.1,9.2,10,8.6,.21,1)
   for(let side of [-1,1]) {
     for(let i=-1;i<=2;i++) {
@@ -1254,7 +1184,7 @@ function flyover(parent,animate) {
   const heli=new THREE.Group()
   parent.add(heli)
   const b=new Masonry()
-  const paint='#5f7187'
+  const paint='#0c0c0c', ink='#050505'
   const contour=[
     [-2,.38,.33,.29],[-1.42,.18,.69,.75],[-.7,0,.99,1.02],
     [.76,-.045,1,.93],[1.49,-.1,.87,.79],[2.13,-.26,.49,.54],[2.37,-.37,.18,.18],
@@ -1267,7 +1197,7 @@ function flyover(parent,animate) {
     for (let k=0;k<10;k++) {
       const glass=i>=3 && (k<4 || k===9)
       b.face([point(i-1,k),point(i,k),point(i,k+1),point(i-1,k+1)],
-        glass ? '#39485e' : paint,.83+.24*sin((k+1)*TAU/10))
+        glass ? '#373737' : paint,.83+.24*sin((k+1)*TAU/10))
     }
   }
   b.box(-.56,.87,0,2.29,.62,1.32,paint,.23,.77)
@@ -1280,27 +1210,70 @@ function flyover(parent,animate) {
     b.bar(-1.51,-1.547,1.49,-1.547,s*.9,.076,.08,ink)
     b.bar(1.49,-1.547,1.76,-1.39,s*.9,.076,.08,ink)
     for(const i of [-1,1]) b.bar(.78*i,-1.54,.64*i,-.68,s*.88,.087,.092,ink)
-    b.bar(-1.09,-.55,1.41,-.55,s*.91,.133,.04,ice)
+    b.bar(-1.09,-.55,1.41,-.55,s*.91,.035,.04,'#909090')
+    b.bar(-1.33,.09,-1.28,.61,s*.79,.035,.024,'#888888')
+    b.bar(.51,.68,1.24,.62,s*.83,.028,.022,'#949494')
+    b.bar(1.26,.62,1.65,.21,s*.786,.034,.022,'#9a9a9a')
+    b.bar(-1.74,.83,-1.02,1.03,s*.55,.084,.11,paint)
     b.bar(.62,-.47,.53,.74,s*.938,.087,.06,paint)
   }
-  b.mesh(heli)
+  b.mesh(heli).material.fog=false
   const rotor=new Masonry()
-  rotor.box(0,0,0,10.85,.045,.125,ink)
-  rotor.box(0,0,0,.131,.045,10.85,ink)
+  rotor.box(0,0,0,10.85,.045,.19,ink)
+  rotor.box(0,0,0,.19,.045,10.85,ink)
+  // Tapered tip trails follow the rotor as it turns.
+  for (let i=0;i<4;i++) {
+    const streak=(a,r)=>[cos(a+i*PI/2)*r,0,sin(a+i*PI/2)*r]
+    for(const r of [5.04,5.39]) for(let j=0;j<9;j++) {
+      const a=j*.093, width=.056*(1-j/10)
+      rotor.face([streak(a,r),streak(a+.093,r),streak(a+.093,r+width),streak(a,r+width)],'#363636')
+    }
+  }
   const main=rotor.mesh(heli)
+  main.material.fog=false
   main.position.set(-.32,1.81,0)
   const tail=new Masonry()
   tail.bar(-.82,0,.82,0,0,.086,.068,ink)
   tail.bar(0,-.82,0,.82,0,.086,.068,ink)
   const rudder=tail.mesh(heli)
   rudder.position.set(-6.31,1.01,.26)
-  heli.scale.setScalar(.77)
+  heli.scale.setScalar(.94)
+  // Reuse the actual hull and rotor meshes as a moving ink silhouette.
+  // The deck clips the projection at its parapets and hides it from the
+  // reflected camera below. A small thickness keeps normal matrices valid.
+  const projection=new THREE.Matrix4().set(
+    1,.54,0,0,
+    0,.0001,0,.006,
+    0,1.53,1,0,
+    0,0,0,1,
+  )
+  // Compress the shadow around the aircraft origin, leaving the entry
+  // lane and moving actor silhouettes readable as the blades sweep by.
+  const cast=new THREE.Matrix4()
+  const footprint=new THREE.Vector3(.62,.53,.62)
+  const mask=new THREE.MeshBasicNodeMaterial({color:0x555555,side:THREE.DoubleSide,alphaTest:.5})
+  mask.opacityNode=positionWorld.x.abs().lessThan(maps[0].bounds[0])
+    .and(positionWorld.z.abs().lessThan(maps[0].bounds[1])).and(cameraPosition.y.greaterThan(0)).select(1,0)
+  const shadows=heli.children.map(part=>{
+    const mark=new THREE.Mesh(part.geometry,mask)
+    mark.matrixAutoUpdate=false
+    parent.add(mark)
+    return mark
+  })
   animate.push(time=>{
-    const a=time*.213-.59
-    heli.position.set(15*sin(a),10.8+.75*sin(a*2.5)+.063*sin(time*4),-20.44+2*cos(a))
+    const a=time*.213-.653
+    heli.position.set(15*sin(a),13.56+.75*sin(a*2.5)+.063*sin(time*4),-20.44+2*cos(a))
     heli.rotation.set(.039*sin(a),Math.atan2(2*sin(a),15*cos(a))+.12,-.043)
     main.rotation.y=time*27
     rudder.rotation.z=time*43
+    heli.updateMatrix()
+    cast.multiplyMatrices(projection,heli.matrix).scale(footprint)
+    shadows.forEach((mark,i)=>{
+      const part=heli.children[i]
+      part.updateMatrix()
+      mark.matrix.multiplyMatrices(cast,part.matrix)
+      mark.matrixWorldNeedsUpdate=true
+    })
   })
 }
 

@@ -1,7 +1,7 @@
 import { glazing } from './glazing.js'
 import * as T from 'three/webgpu'
 import { sideboard, satchel, looseForms, partitions, planter, paperTrail, print, supplyTray } from './workday.js'
-import { Masonry, paint, paper, patina, randomGenerator, stroke, brush, wash, haze } from './kit.js'
+import { Masonry, paint, paper, patina, randomGenerator, palettes, panorama, stroke, brush, wash, haze } from './kit.js'
 
 // Banking hall, customer desks and mezzanine. The upper floor spans three staircases.
 const gallery = [
@@ -205,14 +205,21 @@ function fixtures(b) {
 }
 
 function lobby(b,parent,rand) {
+  // A second street of towers recedes behind both glazed walls.
+  const sky=panorama(parent,palettes[0],0,randomGenerator(146),{x:-.18,y:.438,radius:.19})
+  sky.position.set(0,1.62,0)
+  sky.rotation.y=0
   // Window grid, exterior towers and concrete lintels on the two street walls.
   for (const s of sides) {
     b.at(s*14.24,0,0,-s*PI/2,()=>{
-      b.panel(0,7,-10,60,32,ice)
       for (let j=-7;j<=7;j++) {
         const x=j*3.1, y=rand()*11+1
-        b.box(x,y*.5,-4-rand()*3,3.2,y,1.2,'#c0d3df')
-        for (let f=0;f<y;f++) b.panel(x,f,-3.04,2.94,.69,'#abbfd0')
+        const z=-4-rand()*3
+        b.box(x,y*.5,z,3,y,1.2,'#bcbcbc')
+        b.box(x,y+.16,z,2,.32,1,'#8d8d8d')
+        if(j%3===1) b.box(x+.6,y+.94,z,.055,1.88,.055,'#646464')
+        for (let f=.49;f<y-.34;f++) b.panel(x,f,z+.608,2.94,.69,'#828282')
+        for (let i=-2;i<=2;i++) b.panel(x+i*.52,y*.5,z+.616,.072,y,'#e0e0e0')
       }
       b.box(0,.45,0,30,.9,.48,slate)
       for (let j=-7;j<=7;j++) {

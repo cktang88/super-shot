@@ -1,7 +1,7 @@
 import { glazing } from './glazing.js'
 import * as T from 'three/webgpu'
 import { sideboard, satchel, looseForms, partitions, planter, paperTrail, print, supplyTray } from './workday.js'
-import { Masonry, brush, paint, paper, patina, randomGenerator, smear, stroke, wash } from './kit.js'
+import { Masonry, brush, paint, paper, patina, randomGenerator, palettes, panorama, stroke, wash } from './kit.js'
 
 const gallery = 3.6
 
@@ -399,29 +399,18 @@ function floorStructure(b) {
 // Each bank of neighboring towers is real geometry, so its window lines
 // move against the other buildings as the camera crosses the bridge.
 function district(group,rand) {
-  const c=paper(2048,1024)
-  c.fillStyle=wash(c,['#6395c4','#a5c6e1','#d8ebf7','#f6ffff','#b4c6d9'],0,0,0,666)
-  c.fillRect(0,0,2048,1024)
-  for(let j=0;j<280;j++) {
-    const x=rand()*2048,y=rand()*480
-    brush(c,x,y,45+rand()*331,1+rand()**3*53,-.037+rand()*.05,j%4?'#f6fdff68':'#80abc12d',rand)
-  }
-  smear(c,1250,433,159,'#fcffff',.86)
-  const sky=new T.Mesh(new T.SphereGeometry(98,64,40),
-    new T.MeshBasicMaterial({map:paint(c),fog:false,depthWrite:false,side:T.BackSide}))
-  sky.rotation.y=PI/2
-  sky.renderOrder=-10
-  group.add(sky)
-  group.userData.sunPosition=new T.Vector3(-45,24,-83)
+  // The eclipse is visible through the central skylight from reception.
+  const sky=panorama(group,palettes[0],0,randomGenerator(49),{x:.238,y:.535,radius:.18})
+  sky.position.set(0,1.62,13)
   const city=new Masonry()
   for(let k=0;k<4;k++) city.at(0,0,0,k*PI/2,()=>{
     for(let row=0;row<2;row++) {
       for(let j=-4;j<=4;j++) {
         const x=j*13+rand()*2+row*7
         const z=-33-row*22-rand()*9
-        const top=rand()**1.65*26+1+row*7+(j%2?5:0)
+        const top=rand()**1.65*21+1+row*6+(j%2?4:0)
         const w=6+rand()*6
-        const col=['#6287a5','#809cb8','#90accb','#82a6c2'][Math.floor(rand()*4)]
+        const col=['#777777','#969696','#878787','#b2b2b2'][Math.floor(rand()*4)]
         city.at(x,0,z,(rand()-.5)*.35,()=>{
           city.box(0,(top-28)*.5,-5,w,top+28,10,col)
           city.box(.06,top+.48,-4.8,w*.7,1.04,7,steel)
