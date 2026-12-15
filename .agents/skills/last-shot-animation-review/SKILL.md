@@ -21,3 +21,9 @@ Capture the lead-in, the frame before contact, contact, the following frame and 
 Repeat with a second background and a narrower viewport. Check the silhouette at thumbnail size, then inspect the full frame for clipping, broken contours and highlights that obscure the reticle. Compare the revised shot at the original camera and timing. Replay at full speed to judge weight and rhythm.
 
 Report the action, frame times, evidence and highest-impact issue first. For implementation work, include the changed files and the comparison result. Label any angle or motion state you could not verify.
+
+## Framing and handoffs
+
+Run `node --test test/framing.test.js` when the hands, camera or release poses change. The front pass and the world use the same 60° vertical lens. Trace the center path from `src/shot.js` to the first visible frame before measuring recoil. A later frame can legitimately show the wrist moving away from the original path. Inspect close cover and a portrait viewport separately. Check the restored grip when a catch interrupts another action. Compare the original pickup's screen location to its first frame in the hand.
+
+For character proportions and architectural sightlines, consult [the scale notes](../../../docs/scale.md) and the camera study in [the reference notes](../../../docs/references.md).

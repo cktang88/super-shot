@@ -21,6 +21,8 @@ Run `npm ci` and `npm run dev` with Node.js 22.12 or later, then open [localhost
 
 [View gameplay from all six locations](docs/locations.webp)
 
+[Watch the Rooftop catch and throw](docs/rooftop.mp4) in a silent WebGPU capture at 60% playback speed with the HUD hidden.
+
 ## Controls
 
 | Action | Keyboard and mouse |
@@ -44,5 +46,7 @@ After a run, **Watch replay** resimulates the same inputs and random seed with p
 - [Simulation](src/game.js) runs movement, projectiles, encounters and breakables on separate player and world clocks. [Collision and routing](src/space.js) cover stairs, raised floors and the space beneath them.
 - [Title](src/title.js), [characters](src/sentinels.js), [hands and props](src/relics.js) and [locations](src/levels.js) use procedural geometry. The title tracks the pointer and respects reduced motion. [Audio](src/audio.js) is synthesized with Web Audio.
 - [Three.js r187](https://threejs.org/) uses WebGPU with a WebGL2 fallback. The [TSL pipeline](src/pipeline.js) combines painted surfaces, screen-space bounce light and ray-marched floor reflections. High adds denoised [GT-VBAO](https://github.com/norio/three-gtvbao), sun shafts and FXAA. Screen-space lighting can only sample surfaces in the camera view. Low skips the expensive screen effects.
-- `npm test` runs the simulation and replay tests. These include an input-driven clear on all three difficulty settings for every location. `npm run build` produces the static site and replaces the contents of `dist/`.
-- [Reference notes](docs/references.md) cover motion, color and level studies. [Project skills](.agents/skills) and [Codex agents](.codex/agents) cover shader development, animation review and gameplay QA.
+- Medium and High enable optional lens effects. Switch them off in Settings for a flat projection. The [framing study](docs/references.md#field-of-view-and-motion) explains the 60° vertical field of view and how the two camera passes line up.
+- [Surface scan credits](docs/textures.md) explain how the TSL materials use diffuse, roughness and projected normal data. [Arena dimensions](docs/scale.md) list the references for furniture, stairs and props.
+- `npm test` runs the framing, simulation and replay tests. These include an input-driven clear on all three difficulty settings for every location. `npm run build` produces the static site and replaces the contents of `dist/`.
+- [Reference notes](docs/references.md) cover motion, color and level studies. [Project skills](.agents/skills) and [Codex agents](.codex/agents) cover shader development, animation review, gameplay QA and independent playtesting.
