@@ -355,20 +355,29 @@ function updateHud(dt,target) {
   const prompt = $('#prompt')
   if (target) {
     const el = target.obj.pos.clone()
-    el.y += target.action==='Disarm' ? .81 : target.action==='Take' ? .87 : .43
+    el.y += target.action==='Disarm' ? .81 : target.action==='Take' ? .59 : .43
     el.project(view.camera)
-    const visible = el.z<1 && el.z>-1
-    prompt.style.left = `clamp(78px, ${visible ? clamp(el.x*.5+.5,.15,.85)*100 : 50}%, calc(100% - 78px))`
-    prompt.style.top = (visible ? clamp(.5-el.y*.5,.18,.83)*100 : 67)+'%'
-    const label = target.action+'  '+gear[target.obj.kind].name
-    const node = `<kbd>${touch?'Grab':'E'}</kbd> ${label}`
+    const visible = el.z<1 && el.z>-1 && Math.abs(el.x)<1 && Math.abs(el.y)<1
+    const margin = touch ? 40 : 80
+    const offset = target.obj.ground && !touch ? Math.sign(el.x)*54 : 0
+    const x = (el.x*.5+.5)*innerWidth+offset
+    prompt.style.left = clamp(x,margin,innerWidth-margin)+'px'
+    prompt.style.top = clamp(.5-el.y*.5,.18,.83)*100+'%'
+    const name = gear[target.obj.kind].name
+    const label = touch ? name : `<kbd>E</kbd>${target.action}  ${name}`
+    const node = visible ? label : ''
     if (prompt.innerHTML!==node) prompt.innerHTML=node
   } else change(prompt,'')
+  if (touch) {
+    const button=$('[data-touch=take]')
+    change(button,target?.action || 'Grab')
+    button.classList.toggle('available',!!target)
+  }
   let tip = ''
   if (!ammo) tip=touch?'Toss empty weapon':'Right click   /   Throw empty weapon'
-  else if (g.real < 5 && !g.kills && !touch) tip = 'WASD   Move     ·     Left click   Attack     ·     E   Grab'
-  else if (g.real < 9 && g.kills===1 && !touch) tip = 'Stand still to slow time     ·     F   Parry'
-  else if (kind==='fists' && !target) tip=touch?'Strike to disarm':'Left click   Strike     ·     E   Disarm up close'
+  else if (g.real < 5 && !g.kills && !touch) tip = 'WASD Move  ·  Click Attack  ·  E Grab'
+  else if (g.real < 9 && g.kills===1 && !touch) tip = 'Stand still to slow time  ·  F Parry'
+  else if (kind==='fists' && !target) tip=touch?'Strike to disarm':'Click Strike  ·  E Disarm up close'
   change($('#tip'),tip)
   // Directional cues only mark imminent off-screen attacks.
   const danger = $('#danger')

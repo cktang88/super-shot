@@ -158,6 +158,8 @@ body[data-panel=loading] #panel{background:none;box-shadow:none;border:none;text
 #touch{display:none}
 @media (pointer:coarse){
   #touch{display:block;pointer-events:auto}
+  #prompt{padding:.45em .7em}
+  #touch .available{background:var(--mint);border-color:#fff;color:var(--ink)}
   #touch button,#stick,#stick div{position:absolute;background:#05142288;border-radius:50%;border:1px solid #fff9;justify-content:center;font-size:13px;width:48px;height:48px}
   #stick{left:6vw;bottom:16vh;width:94px;height:94px}
   #stick div{position:relative;margin:22px}

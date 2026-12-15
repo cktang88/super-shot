@@ -25,7 +25,7 @@ export const map = {
     [0,-9.35,5,7.3,level,'-z'],
   ],
   items: [
-    [-1.68,13,'saber'], [9,13.58,'pulse'], [-9.35,6.13,'scatter'],
+    [-1.32,12.81,'saber'], [9,13.58,'pulse'], [-9.35,6.13,'scatter'],
     [0,-.4,'disc',level], [11.3,1.7,'lance',level], [-13.72,-11,'stream',level],
     [-2.9,-16,'maul',level], [10,-10,'pulse'], [-2.5,-15.7,'shard'], [-4.25,-2,'stream'],
   ],

@@ -23,7 +23,7 @@ export const map = {
   bounds: [14, 15], start: [0, 13, 0],
   boxes: [...gallery, ...pillars, ...desks, counter, booth],
   stairs: [[0, -6.5, 6, 7, 3.6, '-z'], [-11.5, 5.5, 4, 7, 3.6, '-z'], [11.5, 5.5, 4, 7, 3.6, '-z']],
-  items: [[-1.68, 10.26, 'shard'], [8.3, 12.4, 'disc'], [-8.6, 5.6, 'stream'],
+  items: [[-1.44, 10.08, 'shard'], [8.3, 12.4, 'disc'], [-8.6, 5.6, 'stream'],
     [2.5, 2.13, 'scatter'], [-4.4, -6.4, 'shard'], [12, -12.75, 'lance', 3.6],
     [-10.25, -.23, 'pulse', 3.6], [10.3, -6.58, 'maul', 3.6], [0, -14, 'lance'], [-2, -11.4, 'disc', 3.6]],
   props: [

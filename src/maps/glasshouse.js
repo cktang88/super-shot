@@ -25,7 +25,7 @@ export const map = {
     [-3.9,-8.5,3.2,7,gallery,'z'],
   ],
   items:[
-    [-1.53,10.22,'maul'], [9.9,10.25,'stream'], [-12.6,9.3,'shard'],
+    [-1.32,10.01,'maul'], [9.9,10.25,'stream'], [-12.6,9.3,'shard'],
     [-3.6,-1.95,'scatter'], [4.8,-10.2,'disc'], [-12.7,-11.2,'pulse'],
     [-11.28,5.5,'lance',gallery], [10.4,-1.2,'maul',gallery], [1.3,-2.9,'scatter',gallery],
   ],

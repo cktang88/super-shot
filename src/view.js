@@ -81,7 +81,7 @@ function makeDrop(d,release) {
     const wave = Math.sin(2.7*time+d.id)
     group.visible = dist > .43 && (!d.swapped || d.age > .11)
     if (d.ground) {
-      pivot.position.y = .15 + .028 * wave
+      pivot.position.y = .08 + .018 * wave
       const blade = d.kind === 'saber' || d.kind === 'maul'
       const turn = Math.sin(time * .67 + d.id * .51)
       const bearing = Math.atan2(g.pos.x-d.pos.x, g.pos.z-d.pos.z)
@@ -93,7 +93,7 @@ function makeDrop(d,release) {
         pivot.rotation.set(1.22, bearing - 1.57 + turn * .3, 0, 'YXZ')
       } else {
         const angle = bearing - 1.57 + .37 * turn
-        pivot.rotation.set(blade ? .56 : .13, angle, blade ? .16 : .24, 'YXZ')
+        pivot.rotation.set(blade ? .34 : .13, angle, blade ? .16 : .24, 'YXZ')
       }
       pivot.scale.setScalar(blade ? 1.16 : 1.34)
     } else {
@@ -119,7 +119,7 @@ function makeDrop(d,release) {
     arc.position.y += .012
     shade.scale.set(.94,.77,1)
     arc.visible = d.ground && chosen
-    arc.scale.setScalar(chosen ? 1.19 : .89)
+    arc.scale.setScalar(.88)
   } }
 }
 
