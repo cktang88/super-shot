@@ -408,7 +408,18 @@ function updateHud(dt,target) {
     const margin = touch ? 44 : 86
     // Small displays reserve a second line below the arena and score.
     const top = touch || innerWidth<=800 ? 116 : 78
-    const y = clamp((.5-el.y*.5)*innerHeight,Math.min(top,.36*innerHeight),.83*innerHeight)
+    let y = clamp((.5-el.y*.5)*innerHeight,Math.min(top,.36*innerHeight),.83*innerHeight)
+    // On counters the label goes on the face of the cabinet, leaving
+    // both the object on top and the silhouette across the room visible.
+    if (target.action==='Take' && target.obj.ground && !touch) {
+      const surface=target.obj.pos.clone()
+      surface.y+=(target.obj.surfaceOffset ?? 0)-.24
+      if (surface.y>g.pos.y+.38) {
+        surface.project(view.camera)
+        const below=(.5-surface.y*.5)*innerHeight+clamp(innerHeight*.064,23,52)
+        if (below<.84*innerHeight && below>top) y=below
+      }
+    }
     const inControls = touch && y > innerHeight*.76-180 && y < innerHeight*.77+18
     const right = (inControls ? innerWidth*.96-190 : innerWidth)-margin
     let x = (el.x*.5+.5)*innerWidth
