@@ -159,7 +159,107 @@ function garden(b,rand) {
   })
 }
 
+// The outer rail doubles as the seat back, so nothing projects into the
+// movement lane. Drain slots and a dropped newspaper interrupt the run.
+function platforms(b) {
+  b.at(-10.22,0,9.12,PI/2,()=>{
+    b.box(0,.182,0,7.45,.36,.736,zinc)
+    b.box(0,.411,0,6.924,.088,.632,steel)
+    for(let j=-5;j<=5;j++) {
+      const x=.621*j, blue=j===3 ? '#608097' : '#6997a2'
+      b.box(x,.494,.051,.596,.105,.521,blue,.042)
+      b.box(x,.792,-.033,.591,.55,.089,blue,.039)
+      b.box(x,1.066,-.033,.526,.033,.089,'#95b4ba',.015)
+      for(let k=-2;k<=2;k++) b.panel(x+k*.062,.824,.014,.023,.143,'#446579')
+      if(j%3===1 || j%3===-2){
+        b.box(x-.304,.551,.205,.035,.229,.041,steel)
+        b.box(x-.304,.683,.094,.048,.061,.39,zinc)
+      }
+    }
+    for(const x of [-3.5,3.5]) {
+      b.box(x,1.604,-.147,.106,3.22,.132,'#43706e')
+      b.box(x,3.21,.43,.105,.18,1.41,steel)
+      b.bar(x,1.45,x,2.456,-.044,.134,.095,zinc)
+    }
+    b.box(0,3.33,.38,7.66,.13,1.68,'#4d7b79')
+    b.box(0,3.202,1.16,7.69,.16,.086,steel)
+    b.box(0,3.168,1.211,6.92,.046,.025,'#fff4df')
+    newspaper(b,.69,.548,.158,.317,.366)
+    // Paper shopping bag with folded gussets and cord handles.
+    b.box(-1.86,.758,.182,.325,.421,.184,'#b78f68',.017,1.081)
+    b.box(-1.86,.97,.182,.326,.009,.163,'#78584a')
+    b.ring(-1.86,.978,.255,.079,.013,steel,14,0,PI)
+    b.ring(-1.86,.978,.117,.079,.013,steel,14,0,PI)
+    b.panel(-1.86,.719,.286,.318,.078,'#e5c395')
+  })
+  // Street furniture on the opposite side of the platform.
+  b.at(10.273,0,10.48,-PI/2,()=>{
+    b.box(0,.174,0,5.83,.35,.765,steel)
+    for(let j=0;j<2;j++){
+      const x=-2.13+.765*j
+      b.box(x,.739,.162,.722,1.302,.492,j? '#528884':steel,.052)
+      b.box(x,1.378,.166,.729,.183,.531,zinc,.042)
+      b.panel(x,1.161,.414,.481,.182,ink)
+      b.panel(x,.911,.417,.242,.089,chalk)
+      for(let k=-3;k<=3;k++) b.panel(x+.075*k,.584,.415,.017,.421,'#3c5862')
+    }
+    // A neighborhood street grid behind glass, inside a steel frame.
+    b.box(.93,1.61,0,2.196,1.989,.24,steel)
+    b.panel(.93,1.62,.126,2.063,1.82,'#dde0d1')
+    b.panel(.93,2.41,.133,2.063,.231,'#3e5364')
+    for(let i=0;i<13;i++) b.bar(.004,1.16+i*.08,1.92,.765+i*.08,.14,.018,0,zinc)
+    for(let i=0;i<8;i++) b.bar(.014+i*.232,.788,.31+i*.232,2.273,.147,.025,0,zinc)
+    b.bar(.88,.79,.57,2.231,.159,.048,0,'#4589b4')
+    b.bar(.004,1.929,1.92,1.54,.164,.055,0,'#c7944e')
+    for(let j=0;j<4;j++) b.ring(.85-j*.079,.928+j*.37,.172,.058,.024,ink,12)
+  })
+}
+
+function siteStores(b,rand) {
+  b.at(-13.62,0,8.33,PI/2,()=>{
+    b.box(0,.187,0,6.184,.373,1.59,steel)
+    // Two loaded pallets, one still wrapped in translucent blue film.
+    for(const s of [-1,1]){
+      const x=1.29*s, h=s>0 ? 1.158 : 2.037
+      for(let i=-1;i<=1;i++) b.box(x+i*.92,.475,0,.161,.172,1.23,'#9b775e')
+      for(let i=-5;i<=5;i++) b.box(x+i*.195,.594,0,.18,.062,1.27,'#d6a972')
+      b.box(x,.621+h*.5,0,2.051,h,1.166,s>0?'#ad8262':'#5c7f94',.036,.97)
+      for(let i=0;i<17;i++){
+        const y=.674+h*.056*i
+        if (s>0) b.panel(x,y,.585,2.01,.017,'#805f51')
+        else b.bar(x-.982,y,x+.976,y+.16*rand()-.06,.59,.026+rand()*.045,0,'#86a0b4')
+      }
+      for(const k of [-1,1]) b.box(x+k*.672,.628+h*.5,0,.071,h+.035,1.201,'#465361')
+      b.panel(x-.213,.574+h*.681,.617,.513,.314,chalk)
+      for(let i=0;i<4;i++) b.panel(x-.223,.574+h*.681+.103-.065*i,.625,.372-i*.038,.036,steel)
+    }
+  })
+  b.at(13.49,0,9.36,-PI/2,()=>{
+    b.box(0,.136,0,5.9,.284,1.212,zinc)
+    for(let j=0;j<7;j++) {
+      const x=-1.26+j*.423
+      b.box(x,1.5,0,.353,2.462,.331,j%2 ? '#b88d64':'#c9a67f')
+      b.panel(x,2.494,.172,.273,.073,steel)
+    }
+    for(let j=0;j<3;j++) b.box(0,.68+j*.946,.21,3.02,.091,.073,steel)
+    b.bar(-1.42,.74,1.42,2.503,.247,.108,.079,'#edc081')
+  })
+  // Plywood lagging on one pour, an exposed expansion joint on the other.
+  for(const s of [-1,1]) b.at(s*8.9,0,7.4,-s*PI/2,()=>{
+    const d=1.211
+    if(s>0) {
+      for(let j=-3;j<=3;j++) b.panel(.236*j,.512,d,.23,.923,j%2 ? '#ae8059' : '#be926c')
+      for(const y of [.18,.904]) b.box(0,y,d+.022,1.787,.077,.073,steel)
+      for(const x of [-.68,.68]) b.box(x,.52,d+.041,.078,1.021,.093,zinc)
+    } else {
+      for(let j=0;j<7;j++) b.panel(-.701+.227*j,.266,d,.076,.064,steel)
+      b.panel(.393,.512,d,.056,1.025,'#935f43')
+    }
+  })
+}
+
 function station(b,rand) {
+  platforms(b)
   for(const [x,z] of [[-2.88,8.17],[2.53,8.21],[-1.41,5.36],[4.6,-4.55],[-6.47,-6.92],[7.8,3.41]]) {
     newspaper(b,x,.002,z,rand()*PI,.412)
     newspaper(b,x+.17,.021,z-.193,rand()*PI,.391)
@@ -239,6 +339,7 @@ function station(b,rand) {
 }
 
 function works(b,rand) {
+  siteStores(b,rand)
   // One run of shuttering has been stripped. The timber braces across
   // the aisle are still standing. There is a folded work light opposite.
   b.at(4.7,0,4.2,-PI/2,()=>{
