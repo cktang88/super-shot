@@ -21,7 +21,7 @@ Run `npm ci` and `npm run dev` with Node.js 22.12 or later, then open [localhost
 
 [View gameplay from all six locations](docs/locations.webp)
 
-[Watch the Rooftop catch and throw](docs/rooftop.mp4) in a silent WebGPU capture at 60% playback speed with the HUD hidden.
+[Watch a mug throw, midair catch and kick on Rooftop](docs/rooftop.mp4) in a silent WebGPU capture at 75% playback speed with the HUD hidden.
 
 ## Controls
 
@@ -32,10 +32,13 @@ Run `npm ci` and `npm run dev` with Node.js 22.12 or later, then open [localhost
 | Disarm, take or catch | E |
 | Throw | Right click or Q |
 | Punch or reflect a shot | F |
+| Kick or break glass | V |
 | Dash, jump, crouch | Shift, Space, C |
 | Retry or pause | R to retry, Esc or P to pause |
 
 On a touchscreen, drag the left stick to move and swipe to look. Use the labeled buttons for actions. On desktop, try **E** up close to disarm a figure and **E** again to make an airborne catch. The crimson trails show incoming shots. Black objects with a mint marker can be picked up.
+
+There are no reloads. Throw an empty item or swap it for something nearby. Look for mugs, cans, books, staplers, handsets and bricks on the ground, desks, benches and rooftop equipment. Left click or press **Q** to throw one. A hit can knock an item loose for a midair catch. A kick disarms an opponent at close range and can finish a staggered one.
 
 After a run, **Watch replay** resimulates the same inputs and random seed with pauses compressed. Replay is available for the most recent run up to 60,000 captured frames. Press Space or Esc to skip.
 
