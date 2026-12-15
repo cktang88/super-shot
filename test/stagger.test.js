@@ -42,6 +42,11 @@ test('all throwable items interrupt an armed actor and produce one catchable dro
     assert.equal(e.stun,1)
     const {loose}=hits[0].data
     assert.ok(loose.vel.y>0)
+    assert.equal(game.target(),undefined)
+    game.take()
+    assert.equal(game.item.kind,'fists')
+    game.evade({x:0,z:1})
+    game.update(.18,idle)
     assert.equal(game.target()?.obj,loose)
     game.take()
     assert.equal(game.item.kind,'stream')
@@ -136,7 +141,7 @@ test('the head and shoulders recoil before the knee bend, with a bracing step an
   }
 })
 
-test('the catch prompt switches to the loose item only after contact and stays clear after pickup',()=>{
+test('the catch prompt appears only after moving into reach and stays clear after pickup',()=>{
   const {game,e}=scene()
   game.look(.15,0)
   game.toss()
@@ -148,6 +153,9 @@ test('the catch prompt switches to the loose item only after contact and stays c
   assert.equal(game.item.kind,'fists')
   game.update(3.93,idle)
   assert.equal(e.kind,'fists')
+  assert.equal(game.target(),undefined)
+  game.evade({x:0,z:1})
+  game.update(.18,idle)
   const target=game.target()
   assert.equal(target.action,'Catch')
   assert.equal(target.obj.kind,'stream')
@@ -158,6 +166,33 @@ test('the catch prompt switches to the loose item only after contact and stays c
   assert.equal(game.catches,1)
   assert.equal(game.target(),undefined)
   assert.equal(game.item.kind,'stream')
+})
+
+test('E checks current 3D catch range again even after a prompt was shown',()=>{
+  const {game}=scene()
+  const held=game.item
+  const d=game.drop({kind:'pulse',ammo:2},game.eye.add(vec(0,0,-1.5)),vec())
+  assert.equal(game.target()?.obj,d)
+  d.pos.z-=.01
+  game.take()
+  assert.equal(game.target(),undefined)
+  assert.equal(game.item,held)
+  assert.equal(game.catches,0)
+  d.pos.copy(game.eye).add(vec(0,1.3,-1))
+  assert.equal(game.target(),undefined)
+  d.pos.y-=.4
+  assert.equal(game.target()?.action,'Catch')
+  game.take()
+  assert.equal(game.item.kind,'pulse')
+  assert.equal(game.catches,1)
+})
+
+test('a nearby item cannot be caught through intact cover',()=>{
+  const {game}=scene('stream',[[0,4.4,3,.1,2.4]])
+  game.drop({kind:'pulse',ammo:2},game.eye.add(vec(0,0,-1.25)),vec())
+  assert.equal(game.target(),undefined)
+  game.take()
+  assert.equal(game.catches,0)
 })
 
 test('a stagger over the edge of a raised floor keeps falling after the horizontal push fades',()=>{

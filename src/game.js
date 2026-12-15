@@ -311,9 +311,11 @@ export class Game {
       // caught, wait for the rebound to land before offering another swap.
       if (d.playerThrown && (d.thrown || (!d.ground && this.item.kind!=='fists'))) continue
       const ray = d.pos.clone().sub(eye), dist = ray.length()
-      if (dist > (d.ground ? 3.6 : 5.4)) continue
+      // Air catches require close contact in 3D. Both the prompt and E
+      // sample this position, so leaving reach cancels a pending catch.
+      if (dist > (d.ground ? 3.6 : 1.5)) continue
       const dot = ray.normalize().dot(dir)
-      if (dot < (dist < 1.95 ? -.55 : d.ground ? .57 : .45) || !this.space.clear(eye,d.pos) || this.scenery.obstructs(eye,d.pos)) continue
+      if (dot < (dist < 1.95 ? -.55 : .57) || !this.space.clear(eye,d.pos) || this.scenery.obstructs(eye,d.pos)) continue
       // Favor the item under the cursor when the desk holds several objects.
       const precision = d.ground ? 1.8 * clamp((dot-.92)/.08) : 0
       const rank = 2.3 * dot - .56 * dist + (d.ground ? precision : d.playerThrown ? 2.25 : 3.25) - (d.stock ? .38 : 0)

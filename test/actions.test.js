@@ -50,6 +50,8 @@ for (const kind of Object.keys(objectProfiles)) {
     assert.equal(enemy.dead,false)
     assert.ok(events.includes('objectHit'))
     assert.equal(game.drops.includes(prop),kind!=='mug')
+    assert.notEqual(game.target()?.action,'Catch')
+    game.update(.44,{x:0,z:1})
     assert.equal(game.target()?.action,'Catch')
     game.take()
     assert.equal(game.item.kind,'pulse')
@@ -111,7 +113,7 @@ test('replay reproduces the rooftop mug throw, midair catch and kick finish', ()
   tape.record(g,.15,idle)
   tape.apply(g,'look',g.yaw+.15,g.pitch)
   tape.record(g,.33,idle)
-  for (const [method,dt] of [['toss',3.8],['take',.075],['evade',.225],['kick',.45]]) {
+  for (const [method,dt] of [['toss',3.8],['evade',.225],['take',.15],['kick',.45]]) {
     tape.apply(g,method,...(method==='evade' ? [{x:0,z:1}] : []))
     tape.record(g,dt,idle)
   }
