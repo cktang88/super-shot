@@ -64,3 +64,31 @@ All timing observations describe the selected footage. The three moving surfaces
 The [Penn State ANSUR II data](https://www.openlab.psu.edu/ansur2/) provide reference measurements for the figures and gloves. For example, a subset of 793 men between 1.78 and 1.82 m tall has a median head breadth of 154 mm, outside shoulder breadth of 516 mm and foot length of 277 mm. The full adult male sample provides a hand reference of about 193 × 88 mm, before glove thickness. These are reference points for the artwork. The cast varies by role and the animations exaggerate anticipation and follow-through for readability.
 
 See [scale checks](scale.md) for the city and [texture credits](textures.md) for material sources.
+
+## City locations and sightlines
+
+The layout study used the chapters on [flow](https://book.leveldesignbook.com/process/layout/flow), [cover](https://book.leveldesignbook.com/process/combat/cover) and [encounters](https://book.leveldesignbook.com/process/combat/encounter) in *The Level Design Book*. The opening should give the player time to read the room, a route out of the first exchange, and a reason to leave the entrance. A low bench preserves a view. A tall, solid corner lets the player break contact even after all the glass is gone. Where possible, the far end of a side passage rejoins the main floor.
+
+The maps use original geometry and graphics. Photos of real places guided the materials and the purpose of each space.
+
+- **Rooftop** uses layered planting, steel edging and irrigation gear from [Brooklyn Grange](https://commons.wikimedia.org/wiki/File:Brooklyn_Grange_Rooftop_at_Brooklyn_Navy_Yard_2.jpg) and [High Line Park](https://commons.wikimedia.org/wiki/File:High_Line_Park,_Section_1a.jpg). A timber screen turns around the condenser. The garden and service walk lead back to opposite sides of the deck.
+- **High Line** takes its canopy, cross-bracing and hanging signs from [Queensboro Plaza](https://commons.wikimedia.org/wiki/File:Queensboro_Plaza_Upper_Level_Platform,_December_2024.jpg). The bank of ticket machines splits the entrance. Passengers have benches, a map and a shuttered newsstand on the island platform.
+- **The Works** uses [formwork](https://en.wikipedia.org/wiki/Formwork) and [bundles of reinforcing bar](https://commons.wikimedia.org/wiki/File:A_bunch_of_rebar.jpg) as references. Offset pours make a turn through the core. A glazed opening gives a second way through the service bay.
+- **Headquarters** borrows the rhythm of timber slats and planted galleries from [Bloomberg London](https://en.wikipedia.org/wiki/Bloomberg_London). Private offices, a studio corridor and screens along the bridge offer different ways to cross the atrium.
+- **Northbank** combines the bright grid ceiling of the [Manufacturers Trust Company Building](https://en.wikipedia.org/wiki/Manufacturers_Trust_Company_Building) with customer seating and greenery inspired by the [Union Square bank café](https://www.capitalone.com/local/union-square/). Teller partitions form side passages leading back to the central stair.
+- **Canal Street** uses [platform tile and columns](https://commons.wikimedia.org/wiki/File:IRT_Lexington_Canal_Street_Northbound_Platform.jpg), [bilingual wayfinding](https://commons.wikimedia.org/wiki/File:Canal_St_Chinese_vc.jpg) and [ceramic motifs](https://commons.wikimedia.org/wiki/File:Canal_Street_wall.jpg). A newsstand, ticket office with a breakable window, and maintenance passages divide the concourse. Screens shelter sections of the elevated route.
+
+### Checking the layouts
+
+Run `node tools/layout.mjs` to regenerate the [floorplans](sightlines.svg). The script checks a navigation route from the start to every authored spawn. It also flood-fills the walkable samples on each deck to find sealed pockets. Stairs are drawn separately. The review included the entrance, a side view and three additional first-person camera positions per location. Compare the [entrances](locations.webp) with the [alternate views](routes.webp).
+
+The percentages below measure ground floor area visible from the starting point, sampled on a 25 cm grid at 1.45 m sight height. Both measurements exclude breakables. The first column uses the layout at `fa2c8ba`. The last column measures the area visible to all three original opening positions in the revised layout. This includes melee characters. Actual visibility changes as everyone moves.
+
+| Location | From player before | From player now | From all three now |
+| --- | ---: | ---: | ---: |
+| Rooftop | 89% | 54% | 39% |
+| High Line | 81% | 45% | 26% |
+| The Works | 80% | 54% | 7% |
+| Headquarters | 76% | 48% | 16% |
+| Northbank | 86% | 61% | 39% |
+| Canal Street | 69% | 47% | 20% |

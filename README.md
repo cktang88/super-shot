@@ -21,9 +21,11 @@ Run `npm ci` and `npm run dev` with Node.js 22.12 or later, then open [localhost
 | Northbank | Teller windows, a central staircase and a wraparound mezzanine |
 | Canal Street | A subway concourse, platform stairs and an overhead footbridge |
 
-[View gameplay from all six locations](docs/locations.webp)
+[Starting views](docs/locations.webp) · [Side routes](docs/routes.webp) · [Floorplans and sightlines](docs/sightlines.svg)
 
-[Watch the countdown, mug throw, midair catch and kick on Rooftop](docs/rooftop.mp4) in a continuous 30 fps WebGPU capture at normal game speed with the HUD hidden. The sound comes from the game’s Web Audio synthesizer, rendered offline from the same input sequence.
+[Watch a slow throw, midair catch and enemy pickup on the revised Rooftop](docs/recovery.mp4). This 30 fps capture uses the game renderer with the HUD hidden. Audio was rendered from the same gameplay events.
+
+[Earlier footage of the countdown, mug throw, midair catch and kick on Rooftop](docs/rooftop.mp4) in a continuous 30 fps WebGPU capture at normal game speed with the HUD hidden. The sound comes from the game’s Web Audio synthesizer, rendered offline from the same input sequence.
 
 ## Controls
 
@@ -42,9 +44,15 @@ On a touchscreen, drag the left stick to move and swipe to look. Use the labeled
 
 Every shot travels at 7.5 world units per second, including reflected shots. At 10% speed a shot covers just 0.75 units per second. Aim ahead of a moving target. The entrance timer runs at normal speed while you play. Pausing freezes it. Amber arrows count down entrances outside your view. If the spot is occupied when the timer expires, the next entrance gets a fresh five seconds.
 
+The bright flash marks the point an enemy has committed to. A short sidestep can clear an entire three-shot burst. Enemies take turns making that final commitment. Several shots can still be in the air together, so look for a solid corner before you move.
+
+Most throws travel at up to 6.6 world units per second. Bricks travel at 5.8, and the disc travels at 7.2 on the way out and 7.4 on the way back. Give a moving target more lead than you would for a shot.
+
 There are no reloads. Throw an empty item or swap it for something nearby. Look for mugs, cans, books, staplers, handsets and bricks on the ground, desks, benches and rooftop equipment. Left click or press **Q** to throw one. A thrown item interrupts an armed opponent, sends their item tumbling toward you and makes them stumble. Watch for **Catch** after impact. A second throw or a kick can finish an unarmed enemy. The bottle can stagger a group and the disc still returns.
 
-[Watch a mug hit, midair catch and recovery on Rooftop](docs/stagger.mp4). The HUD is hidden for a clear view of the footwork.
+Leave a disarmed enemy alone and they will look for the nearest unclaimed blade, bat or loaded firearm by walking distance. You can take the item until their hand reaches it. If you do, they will search again. Office supplies, bottles and discs remain available to you.
+
+[Earlier footage of a mug hit, midair catch and recovery on Rooftop](docs/stagger.mp4). The HUD is hidden for a clear view of the footwork.
 
 After a run, **Watch replay** resimulates the same inputs and random seed with pauses compressed. Replay is available for the most recent run up to 60,000 captured frames. Press Space or Esc to skip.
 
@@ -52,7 +60,7 @@ After a run, **Watch replay** resimulates the same inputs and random seed with p
 
 ![The live title scene, rendered with the same character rig as gameplay](docs/title.webp)
 
-- [Simulation](src/game.js) runs movement, projectiles, encounters and breakables on separate player and world clocks. [Collision and routing](src/space.js) cover stairs, raised floors and the space beneath them.
+- [Simulation](src/game.js) runs movement, projectiles, encounters and breakables on separate player and world clocks. [Collision and routing](src/space.js) cover stairs, raised floors and the space beneath them. [Item recovery](src/rearm.js) uses the same routes. Run `node tools/layout.mjs` to check the floors and redraw the sightline plans.
 - [Entrance cues](src/arrival.js) use four batches for heat on the floor, rising air, sparks and digits. [Footwork](src/gait.js) tracks planted feet while the upper body turns. [Tailoring](src/suiting.js), [fabric shading](src/fabric.js) and [portraits](src/portrait.js) distinguish the three roles.
 - [Title](src/title.js), [characters](src/sentinels.js), [hands and props](src/relics.js) and [locations](src/levels.js) use procedural geometry. The title tracks the pointer and respects reduced motion. [Audio](src/audio.js) is synthesized with Web Audio.
 - [Three.js r187](https://threejs.org/) uses WebGPU with a WebGL2 fallback. The [TSL pipeline](src/pipeline.js) combines painted surfaces, screen-space bounce light and ray-marched floor reflections. High adds denoised [GT-VBAO](https://github.com/norio/three-gtvbao), sun shafts and FXAA. Screen-space lighting can only sample surfaces in the camera view. Low skips the expensive screen effects.
