@@ -35,7 +35,7 @@ const maxDpr = { low:1, medium:1.38, high:2 }
 
 function makeDrop(d) {
   const group = new T.Group()
-  const model = makeRelic(d.kind)
+  const model = makeRelic(d.kind,true)
   const arc = new T.Mesh(ring,ringMat)
   arc.rotation.x = Math.PI / 2
   const shade = shadow()
@@ -86,7 +86,6 @@ function actor(e) {
   const sentinel = createSentinel(e.type)
   const group = sentinel.root
   const item = makeRelic(e.kind)
-  if (e.kind === 'maul' || e.kind === 'saber') item.rotation.x = Math.PI/2
   sentinel.socket.add(item)
   const shade = shadow(), light = boltSprite(true)
   group.add(shade,light)

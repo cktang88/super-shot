@@ -11,7 +11,7 @@ export const maps = [
       [-5.6, -8.8, 1.8, 1.8, 3.9], [6.5, -8.6, 2.4, 1.4, 1.05],
     ],
     spawns: [[0, -10], [-9, -7], [9, -6], [-4, 2], [4, 2], [-2, -7], [3, -9], [-9, 5], [9, 6], [0, 11]],
-    items: [[-1.45, 8.25, 'saber'], [5.8, 3.8, 'stream'], [-6, -4, 'scatter'], [1.2, -9.5, 'pulse'], [8.6, -9.7, 'disc'], [-8.7, 8.2, 'shard']],
+    items: [[-1.82, 7.25, 'saber'], [5.8, 3.8, 'stream'], [-6, -4, 'scatter'], [1.2, -9.5, 'pulse'], [8.6, -9.7, 'disc'], [-8.7, 8.2, 'shard']],
   },
   {
     bounds: [10, 15],
@@ -22,7 +22,7 @@ export const maps = [
       [5.8, -9.8, 3, 1.8, 1.05], [-5.8, -9.8, 3, 1.8, 1.05],
     ],
     spawns: [[0, -12], [-7, -6], [7, -6], [-8, 5], [8, 5], [3, -7], [-3, -7], [8, 12], [-8, 12], [0, 13]],
-    items: [[1.5, 10.2, 'lance'], [6.4, 5.5, 'maul'], [-5.5, 5.5, 'pulse'], [-8, -4, 'stream'], [0, -10, 'disc'], [5.6, -7.6, 'saber']],
+    items: [[-1.92, 9.25, 'lance'], [6.4, 5.5, 'maul'], [-5.5, 5.5, 'pulse'], [-8, -4, 'stream'], [0, -10, 'disc'], [5.6, -7.6, 'saber']],
   },
   {
     bounds: [13, 12],
@@ -34,7 +34,7 @@ export const maps = [
       [5.9, -8.2, 2, 2, 3.6], [-5.9, -8.2, 2, 2, 3.6],
     ],
     spawns: [[0, -10], [-10, -6], [10, -6], [-7, 2], [7, 2], [-3, -9], [3, -9], [-11, 5], [11, 5], [0, 10]],
-    items: [[-1.6, 7.3, 'disc'], [8.8, 4.8, 'lance'], [-8, 5.8, 'scatter'], [-11.2, -4, 'saber'], [0, -7, 'stream'], [10, -8, 'maul']],
+    items: [[-1.86, 6.26, 'disc'], [8.8, 4.8, 'lance'], [-8, 5.8, 'scatter'], [-11.2, -4, 'saber'], [0, -7, 'stream'], [10, -8, 'maul']],
   },
 ]
 
@@ -43,22 +43,25 @@ const TAU = 2 * PI
 const { sin, cos } = Math
 const palettes = [
   {
-    sky: ['#104059', '#42899d', '#91cecb', '#ffdc99', '#ea9b81'],
-    cloud: '#ffe4ac', shade: '#765e80', mist: '#eac7a9',
-    floor: ['#4d7378', '#54777a', '#4a6c73', '#5b7d7f'],
-    cloth: '#146365', trim: '#ffc66b', light: '#9fffee', upper: '#ffddb4',
+    sky: ['#999ab2','#b9cadb','#dce4e6','#fff8e8','#faebdf'],
+    cloud: '#fffbef', shade: '#aaa8bf', mist: '#e5e9e8',
+    floor: ['#aebcc8','#bac6d0','#b6c4d0','#b8c2cc'],
+    cloth:'#8596a7', trim:'#f7e8c9', light:'#efe6d2', upper:'#ffddb4',
+    shadow:'#39384f', stone:'#8494a7', ridge:'#d3d7dd', city:'#99a7b3',
   },
   {
-    sky: ['#151635', '#33457d', '#7ba4ca', '#ffc1a2', '#dd8e9d'],
-    cloud: '#ffc4b8', shade: '#60548b', mist: '#c2b6cb',
-    floor: ['#455979', '#4b6281', '#3d5675', '#516587'],
-    cloth: '#392f62', trim: '#ffad81', light: '#72faff', upper: '#ffbcb8',
+    sky: ['#9293b5','#a7b9d9','#d4dce7','#faf1ec','#e9e0ee'],
+    cloud:'#fff8f3', shade:'#9b9dba', mist:'#dce2ed',
+    floor:['#a6b5ca','#a9b9ce','#b2bfd1','#afbfce'],
+    cloth:'#9092ab', trim:'#eddee2', light:'#daeefe', upper:'#ffcec5',
+    shadow:'#353852', stone:'#7c8ca9', ridge:'#c5d3e4', city:'#94a2bc',
   },
   {
-    sky: ['#342743', '#80425c', '#cf6a64', '#ffc278', '#fa9168'],
-    cloud: '#ffc376', shade: '#352f51', mist: '#eda68c',
-    floor: ['#57495c', '#665867', '#584e5f', '#6a5961'],
-    cloth: '#792d44', trim: '#ffbe68', light: '#ff964a', upper: '#ffbd81',
+    sky: ['#9693b2','#bcbacf','#d9d8d9','#fff0d9','#f5d9cc'],
+    cloud:'#fff5e8', shade:'#bcaebb', mist:'#eae2e2',
+    floor:['#b2b5c2','#b8b9c4','#b7b6c0','#bfbdc8'],
+    cloth:'#948994', trim:'#f4d7ba', light:'#ffe6c8', upper:'#ffcb9e',
+    shadow:'#3c334c', stone:'#8e8b9d', ridge:'#d8d4d7', city:'#b4aab6',
   },
 ]
 
@@ -114,11 +117,11 @@ function stroke(ctx, color, width, ...pts) {
 function patina() {
   const ctx = paper(512)
   const random = randomGenerator(43887)
-  ctx.fillStyle = '#cecbc2'
+  ctx.fillStyle = '#d2cfc7'
   ctx.fillRect(0, 0, 512, 512)
   for (let i = 0; i < 320; i++) {
-    const x = random()*512, y = random()*512, w = 13+random()*75
-    ctx.fillStyle = ['#7566781e','#fffcd938','#59688b29','#f4fdff35'][i%4]
+    const x = random()*512, y = random()*512, w = 8+random()*133
+    ctx.fillStyle = ['#7566782c','#fffcd947','#59688b40','#f4fdff43'][i%4]
     ctx.beginPath()
     ctx.moveTo(x,y)
     ctx.lineTo(x+w,y-w*.55)
@@ -130,7 +133,7 @@ function patina() {
   for (let i=0;i<7800;i++) {
     const x = random()*512, y = random()*512
     if (i<167) {
-      const w = random()**4*54
+      const w = random()**4*93
       const c = random()>.5 ? '#f0ecb977' : '#3e354570'
       stroke(ctx,c,random()*.79+.24,x,y,x+w*.35,y-w*.3,x+w*.52,y-w*.33,x+w,y-w*.71)
     } else {
@@ -240,6 +243,40 @@ class Masonry {
     }
   }
 
+  // Compress local colour into a narrow value range at each depth. This
+  // separates play space from skyline without washing out moving actors.
+  wash(palette, layer) {
+    const start = this.end ?? 0
+    const low = new THREE.Color(palette.shadow)
+    const high = new THREE.Color(palette.ridge)
+    const tint = new THREE.Color(palette.city)
+    const fog = new THREE.Color(palette.mist)
+    const glint = new THREE.Color(palette.trim)
+    const color = new THREE.Color()
+    const body = new THREE.Color(palette.stone)
+    for (let i = start; i < this.c.length; i += 3) {
+      const r = this.c[i], g = this.c[i+1], b = this.c[i+2]
+      const v = Math.min(1, Math.sqrt(.25*r+.6*g+.15*b))
+      const y = this.p[i+1]
+      if (layer === 'court') {
+        if (v < .48) color.copy(low).lerp(body,1.73*v)
+        else color.copy(body).lerp(high,Math.min(1,(v-.48)*2))
+        if (r > .78 && g > .17 && b < .35) color.lerp(glint,.81)
+      } else if (layer === 'rail') {
+        color.copy(low).lerp(high,.43+v*.39)
+      } else {
+        const landmark = layer==='tower'
+        const haze = landmark ? -.04 : .20
+        const below = .42*Math.max(0, 1-Math.max(0,y)/8)
+        const light = .085*Math.cos(.26*this.p[i]+.17*y)
+        color.copy(tint).lerp(fog,haze+below+.29*v+light)
+        if (r > .78 && g > .18 && b < .35) color.lerp(glint,.32)
+      }
+      color.toArray(this.c,i)
+    }
+    this.end = this.c.length
+  }
+
   mesh(parent, texture = null) {
     const geom = new THREE.BufferGeometry()
     geom.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3))
@@ -264,7 +301,7 @@ function panorama(parent, palette, index, rand) {
   const sunX = W * [.606, .39, .577][index]
   const sunY = [815, 795, 782][index]
   parent.userData.sunPosition = new THREE.Vector3().setFromSphericalCoords(102, Math.PI * sunY / H, Math.PI * 2 * sunX / W)
-  const sun = index === 1 ? '#ffede4' : '#fff1b6'
+  const sun = index === 1 ? '#fff4ec' : '#fff8e0'
   smear(ctx, sunX, sunY, 440, sun, .56)
 
   // Angular, dry-brushed banks of cloud lit along one edge.
@@ -349,82 +386,35 @@ function panorama(parent, palette, index, rand) {
   parent.add(mesh)
 }
 
-// Deck paint includes tile wear, engraved brass and baked directional shadows.
+// Broad stone tiles, edge wear and softly projected shadows baked on the deck.
 function deck(parent, map, pal, index, rand) {
   const [X,Z] = map.bounds
   const ctx = paper(2048)
   const W = X*2, H = Z*2
   ctx.scale(2048/W,2048/H)
   ctx.translate(X,Z)
-  ctx.fillStyle = '#172c38'
+  ctx.fillStyle = pal.stone
   ctx.fillRect(-X,-Z,W,H)
-  const cols = index === 1 ? 10 : index === 0 ? 11 : 13
-  const rows = index === 1 ? 10 : index === 0 ? 13 : 12
-  const u = W/cols,v = H/rows
-  for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < cols; i++) {
+  const u = W/7,v = H/8
+  for (let j=0; j<8; j++) {
+    for (let i=0; i<7; i++) {
       const x = i*u-X,z = j*v-Z
       ctx.fillStyle = pal.floor[Math.floor(rand()*4)]
-      ctx.fillRect(x+.012,z+.012,u-.024,v-.024)
-      stroke(ctx,'#fff8ce55',.017,x+.025,z+v-.035,x+.025,z+.025,x+u-.03,z+.025)
-      stroke(ctx,'#10182b77',.024,x+.05,z+v-.03,x+u-.03,z+v-.03,x+u-.03,z+.04)
-      for (const sign of [-1,1]) {
-        const px = x+u/2+sign*(u/2-.1), pz = z+v/2+sign*(v/2-.1)
-        ctx.fillStyle = '#162639ac'
-        ctx.fillRect(px,pz,.045,.05)
-        ctx.fillStyle = '#d7cec3aa'
-        ctx.fillRect(px,pz,.045,.016)
-      }
-      for (let k = 0; k < 8; k++) {
-        const a = x+rand()*u, b = z+rand()*v
-        const width = .14+rand()*.94
-        ctx.fillStyle = k%2 ? '#1e253e10' : '#afd3d413'
-        ctx.beginPath()
-        ctx.moveTo(a,b)
-        ctx.lineTo(a+width,b-width*.46)
-        ctx.lineTo(a+width*.48,b-width*.14)
-        ctx.fill()
-      }
+      ctx.fillRect(x+.011,z+.011,u-.022,v-.022)
+      stroke(ctx,'#f5f7efad',.018,x+.025,z+v-.035,x+.025,z+.025,x+u-.03,z+.025)
     }
   }
 
-  // Brass separators and long zones of slatted ventilation.
-  const ink = '#20313b', gold = '#d7aa66'
+  // Fine worn inlays repeat the surviving motifs on the buildings.
+  const line = pal.shadow+'5a', light = '#fcf9f496'
   for (const s of [-1,1]) {
-    ctx.save()
-    ctx.scale(s,1)
-    const offset = index === 0 ? 7.5 : index === 1 ? 3.1 : 7
-    const width = index === 2 ? 1 : .42
-    for (const x of [offset,X-1.2]) {
-      ctx.fillStyle = ink
-      ctx.fillRect(x-width/2,-Z,width,H)
-      ctx.fillStyle = '#101a23'
-      ctx.fillRect(x-width*.37,-Z,width*.74,H)
-      for (let z=-Z; z < Z; z+=.16) {
-        ctx.fillStyle = '#51616b'
-        ctx.fillRect(x-width*.43,z,width*.86,.079)
-        ctx.fillStyle = index === 2 ? '#d97749' : '#9d9c8d'
-        ctx.fillRect(x-width*.43,z,width*.86,.018)
-      }
-      for (const a of [-1,1]) {
-        const dx = x+(width*.5+.03)*a
-        stroke(ctx,ink,.105,dx,-Z,dx,Z)
-        stroke(ctx,gold,.049,dx,-Z,dx,Z)
-        stroke(ctx,'#f0dda2',.012,dx-.013,-Z,dx-.013,Z)
-      }
+    for (const x of [X-1.08,index===1 ? 3.1 : X-1.31]) {
+      stroke(ctx,line,index===1 ? .11 : .051,x*s,-Z,x*s,Z)
+      stroke(ctx,light,.024,x*s+.048,-Z,x*s+.048,Z)
     }
-    if (index === 1) {
-      for (let i=-Z+1; i < Z; i+=1) {
-        ctx.fillStyle = '#f8ba69'
-        ctx.fillRect(2.45,i,.15,.7)
-      }
-      stroke(ctx,'#fff2bc',.028,2.27,-Z,2.27,Z)
-    }
-    ctx.restore()
   }
-
   if (index !== 1) {
-    const r = index === 0 ? 6.42 : 5.8
+    const r = index === 0 ? 6.36 : 5.8
     const arc = (rad, width, color) => {
       ctx.lineWidth = width
       ctx.strokeStyle = color
@@ -432,73 +422,43 @@ function deck(parent, map, pal, index, rand) {
       ctx.arc(0,0,rad,0,TAU)
       ctx.stroke()
     }
-    arc(r,.58, ink)
-    arc(r,.52, '#314b54')
-    arc(r+.22,.07,gold)
-    arc(r-.22,.07,gold)
-    arc(r-.42,.035,gold)
-    arc(r+.32,.025,'#fde8b7')
-    arc(2,.32,ink)
-    arc(2,.21,'#956c46')
-    arc(2,.12,gold)
-    arc(1.73,.03,gold)
-    arc(.57,.055,gold)
+    arc(r,.18,pal.shadow+'38')
+    arc(r+.14,.03,line)
+    arc(r-.08,.029,light)
+    arc(1.5,.075,line)
     ctx.save()
-    for (let i=0; i < 120; i++) {
-      ctx.rotate(TAU/120)
-      stroke(ctx,i%5 ? '#ba955d' : '#ffedab',i%5 ? .023 : .075,0,r+.12,0,r-(i%5 ? .03 : .12))
-      if (i % 10 === 0) {
-        stroke(ctx,gold,.026,-.22,r-.42,0,r-.85,.22,r-.42)
-        if (index === 0) stroke(ctx,'#ac8c57',.034,-.26,2.08,0,i%30 ? 3.55 : 5.5,.26,2.08)
-      }
+    for (let i=0; i<12; i++) {
+      ctx.rotate(TAU/12)
+      stroke(ctx,line,.058,0,r+.12,0,r-.25)
     }
     ctx.restore()
   }
-  if (index !== 0) {
-    ctx.textAlign = 'center'
-    ctx.font = 'bold 1.45px sans-serif'
-    ctx.fillStyle = '#fff0bbab'
-    for (let z of [Z-5,-Z+5]) {
-      ctx.fillText(index === 1 ? '02' : '03', 0, z)
-      stroke(ctx, '#ffdf92aa', .069, -1.2,z+.19,1.2,z+.19)
-      if (index===2) {
-        ctx.fillStyle = '#1a1e31'
-        ctx.fillRect(-X,z+1.12,W,.49)
-        for (let x=-X;x<X;x+=.47) stroke(ctx,'#efb35c',.19,x,z+1.52,x+.26,z+1.21)
-        ctx.fillStyle = '#fff0bbab'
-      }
-    }
-  }
-
-  // Weathering, reflected sky and warm sunlight over the stonework.
-  for (let i = 0; i < 8500; i++) {
+  for (let i=0;i<1650;i++) {
     const x = rand()*W-X, z = rand()*H-Z
-    ctx.fillStyle = i%3 ? '#18203658' : '#fff7c04d'
-    ctx.fillRect(x,z,.011+rand()**7*.16,.009+rand()*.024)
-  }
-  ctx.fillStyle = wash(ctx,['#16193488','#86c2ca16','#fbeab236','#16193478'],-X,Z,X,-Z)
-  ctx.fillRect(-X,-Z,W,H)
-  for (const x of [-X-3,-2,X-4]) {
+    const w = .04+rand()**5*1.54
+    ctx.fillStyle = i%3 ? '#43537a11' : '#f1f4ee32'
     ctx.beginPath()
-    ctx.moveTo(x-3,-Z)
-    ctx.lineTo(x+1,-Z)
-    ctx.lineTo(x+16,Z)
-    ctx.lineTo(x+12,Z)
-    ctx.fillStyle = '#15233828'
+    ctx.moveTo(x,z)
+    ctx.lineTo(x+w,z-w*.45)
+    ctx.lineTo(x+w*.48,z-w*.12)
+    ctx.lineTo(x+w*.78,z-w*.23)
+    ctx.lineTo(x-.025,z+.022)
     ctx.fill()
   }
+  ctx.fillStyle = wash(ctx,['#36355849','#677c9d02','#fff8e72e','#52568d35'],-X,Z,X,-Z)
+  ctx.fillRect(-X,-Z,W,H)
 
   const solids = [...map.boxes, [0,-Z,W,.1,1],[-X,0,.12,H,1],[0,Z,W,.1,1],[X,0,.12,H,1]]
   for (const [x,z,w,d,h] of solids) {
     const l=x-w*.5, r=x+w*.5, t=z-d*.5, b=z+d*.5
     const dx=.82*h, dz=.37*h
-    ctx.fillStyle = '#121e3686'
+    ctx.fillStyle = '#3636586a'
     ctx.beginPath()
     for (const [a,c] of [[l,t],[r,t],[r+dx,t+dz],[r+dx,b+dz],[l+dx,b+dz],[l,b]]) ctx.lineTo(a,c)
     ctx.fill()
     for (let j=1; j<=18; j++) {
       const f = .021*j
-      ctx.fillStyle = '#060f2213'
+      ctx.fillStyle = '#211d4010'
       ctx.fillRect(l-f,t-f,w+2*f,d+2*f)
     }
   }
@@ -510,93 +470,63 @@ function deck(parent, map, pal, index, rand) {
 const ink = '#152536', steel = '#364f5a', brass = '#b4844b', gold = '#f6c574'
 const copper = '#7e4e3c', teal = '#22535a'
 
+// Broad porcelain planes keep cover legible against the receding city.
+// A thin collar and a single inset motif identify each district.
 function cover(b, map, pal, index) {
-  const stone = ['#476a71','#475678','#5b4654'][index]
-  const paint = [teal,'#293959','#512b38'][index]
   for (const [x,z,w,d,h] of map.boxes) {
     b.at(x,0,z,0,() => {
       const tall = h > 1.3
       const band = (y,height,scale,color,taper=1) => {
-        b.box(0,y+height*.5,0,w*scale,height,d*scale,color,.13*scale,taper)
+        b.box(0,y+height*.5,0,w*scale,height,d*scale,color,.16*scale,taper)
       }
-      band(0,.14,1,ink)
-      band(.14,.07,.99,brass)
+      band(0,.094,1,ink)
       if (tall) {
-        band(.2,.36,.99,stone,.88)
-        band(.56,h-1.07,.864,paint,.9)
-        band(.55,.11,.92,ink)
-        band(.66,.046,.92,gold)
-        band(h-.72,.23,.882,stone,1.06)
-        band(h-.56,.09,.96,brass)
-        band(h-.48,.17,.93,ink)
-        band(h-.34,.24,.89,stone,1.12)
-        band(h-.11,.1,1,brass)
-        band(h-.01,.048,.91,ink)
+        band(.092,.39,1,pal.stone,.91)
+        band(.47,.102,.93,steel)
+        band(.568,h-.93,.89,pal.stone)
+        band(h-.37,.109,.954,ink)
+        band(h-.264,.042,.975,gold)
+        band(h-.224,.223,.952,pal.ridge,1.05)
       } else {
-        band(.205,h-.39,.95,stone)
-        band(h-.22,.072,.98,ink)
-        band(h-.16,.11,1,brass)
-        band(h-.05,.055,.96,paint)
-        band(h,.015,.78,steel)
-        b.box(0,h+.019,0,.3,.04,.3,brass,.085)
+        band(.09,.734,.975,pal.stone)
+        band(.822,.068,.985,steel)
+        band(.887,.164,1,pal.ridge,.965)
       }
       for (let i=0; i<4; i++) {
         const faceW = i%2 ? d : w, faceD = i%2 ? w : d
         b.at(0,0,0,i*PI/2, () => {
           if (tall) {
-            const z0 = faceD*.425
-            const center = h*.5
-            const height = h-1.47
-            b.box(0,center,z0,faceW*.56,height,.064,steel,.012)
-            b.panel(0,center,z0+.034,.42*faceW,height-.18,ink,.42)
-            b.panel(0,center,z0+.039,.31*faceW,height-.32,paint,.4)
+            const z0 = faceD*.445+.008
+            const center = h*.67
+            const height = h-.94
             for (const s of [-1,1]) {
-              b.box(s*faceW*.305,center,z0,.063,height+.1,.09,brass)
-              b.box(s*faceW*.317,.84,z0,.115,.33,.115,brass)
-              b.box(s*faceW*.317,h-.86,z0,.115,.27,.115,brass)
-              b.box(s*faceW*.14,center,z0+.044,.026,height-.46,.033,copper)
-              if (index === 0) {
-                b.bar(.26*s,center,0,center+.49,z0+.095,.043,.038,brass)
-                b.bar(.26*s,center,0,center-.49,z0+.095,.043,.038,gold)
-              } else if (index === 1) {
-                for (let j=-1; j<=1; j++) {
-                  const y = center+.21*j
-                  b.bar(.21*s,y,0,y+.13,z0+.095,.052,.038,j===0 ? gold : pal.light)
+              b.panel(s*faceW*.282,.57+height*.5,z0,.025,height,steel)
+              b.panel(s*faceW*.282-.022,.57+height*.5,z0+.001,.016,height,pal.ridge)
+              b.bar(s*faceW*.282,h-.42,s*faceW*.174,h-.64,z0+.004,.026,0,steel)
+              if (index===0) {
+                b.bar(.175*s,center,0,center+.29,z0,.035,0,steel)
+                b.bar(.175*s,center,0,center-.29,z0,.035,0,steel)
+              } else if (index===1) {
+                for (let j=0;j<2;j++) {
+                  const y=center+(j-.5)*.17
+                  b.bar(.22*s,y,0,y+.135,z0,.046,0,steel)
                 }
-                b.panel(.094*s,center,z0+.047,.036,height-.39,pal.light,.29)
-              } else {
-                b.box(s*.213,center,z0+.089,.15,height-.17,.14,copper,.04)
-                for (const k of [-1,1]) b.box(s*.213,center+k*(height*.5-.29),z0+.1,.21,.083,.19,brass,.052)
               }
             }
-            if (index === 0) {
-              b.panel(0,center,z0+.052,.07,height-.5,brass)
-              b.box(0,center,z0+.078,.075,.5,.053,pal.light)
-            } else if (index === 2) {
-              b.panel(0,center,z0+.065,.18,height-.41,ink)
-              for (let j=-6; j<=6; j++) b.panel(0,center+j*.134,z0+.078,.12,.05,pal.light,.39)
-              b.ring(0,center,z0+.21,.41,.396,ink,24)
-              b.ring(0,center,z0+.22,.395,.079,brass,24)
-              b.ring(0,center,z0+.23,.249,.043,pal.light,24)
-              b.ring(0,center,z0+.24,.176,.18,copper,8)
-              b.bar(-.187,center-.19,.187,center+.19,z0+.25,.045,0,gold)
+            if (index===0) b.panel(0,center,z0,.038,.25,gold)
+            if (index===2) {
+              b.ring(0,center,z0,.235,.037,steel,28)
+              b.ring(0,center,z0,.113,.026,gold,22)
             }
-            b.panel(0,h-.397,faceD*.471,.39,.05,pal.light)
+            // Broken wet edge on the upper lip.
+            b.panel(-faceW*.135,h-.24,faceD*.49,.4*faceW,.022,pal.light)
           } else {
-            const z0 = faceD*.483
-            b.box(0,.53,z0-.02,faceW*.7,.53,.06,ink)
-            b.panel(0,.52,z0+.012,faceW*.64,.44,paint,.54)
+            const z0 = faceD*.4875+.006
             for (const s of [-1,1]) {
-              b.box(s*faceW*.362,.523,z0,.105,.7,.094,brass)
-              b.bar(s*faceW*.309,.33,s*faceW*.169,.73,z0+.025,.052,.025,brass)
-              b.panel(s*faceW*.362,.315,z0+.048,.044,.044,ink)
-              b.panel(s*faceW*.362,.747,z0+.048,.044,.044,ink)
+              b.box(s*faceW*.322,.457,z0,.069,.73,.038,steel)
+              b.panel(s*faceW*.322,.72,z0+.023,.034,.034,gold)
             }
-            for (let j=-2; j<3; j++) {
-              if (index===2) b.bar(j*.083-.031,.36,j*.083+.034,.57,z0+.024,.045,0,gold)
-              else b.panel(j*.077,.51,z0+.02,.042,.18,ink)
-            }
-            b.panel(0,.66,z0+.021,.33,.027,pal.light)
+            b.panel(0,.617,z0,.29,.054,steel)
           }
         })
       }
@@ -606,7 +536,6 @@ function cover(b, map, pal, index) {
 
 function balustrade(b, map, pal, index, glows) {
   const [X,Z] = map.bounds
-  const arch = index === 0
   for (let face=0; face<4; face++) {
     const half = face%2 ? Z : X
     const outer = face%2 ? X : Z
@@ -630,17 +559,7 @@ function balustrade(b, map, pal, index, glows) {
           b.box(x,1.47,0,.37,.15,.37,ink,.08,.49)
           glows.push(b.world([x,1.21,.17]))
         }
-        for (let k=1;k<6;k++) b.box(x+gap*k/6,.545,0,.043,.643,.059,ink)
-        for (const s of [-1,1]) {
-          const mid = x+gap*.5
-          if (arch) {
-            b.bar(mid,.26,mid+s*.27,.523,.055,.035,.043,brass)
-            b.bar(mid+s*.27,.523,mid,.796,.055,.035,.043,brass)
-            b.bar(mid+s*.27,.523,mid+s*(gap/2-.08),.523,.029,.034,.05,ink)
-          } else {
-            b.bar(mid,.25,mid+s*(gap/2-.1),.754,.047,.06,.042,steel)
-          }
-        }
+        for (let k=1;k<4;k++) b.box(x+gap*k/4,.545,0,.043,.643,.059,ink)
       }
     }))
   }
@@ -792,37 +711,28 @@ function clockPaint() {
   const ctx = paper(1024)
   ctx.translate(512,512)
   const glass = ctx.createRadialGradient(0,-80,0,0,0,512)
-  glass.addColorStop(0,'#fffbe1')
-  glass.addColorStop(.43,'#fff1ab')
-  glass.addColorStop(.74,'#ffbd56')
-  glass.addColorStop(.86,'#ffdf78')
-  glass.addColorStop(1,'#bc5023')
+  glass.addColorStop(0,'#f4f0df')
+  glass.addColorStop(.76,'#e3dbc9')
+  glass.addColorStop(1,'#d9cdb2')
   ctx.fillStyle = glass
   ctx.beginPath()
   ctx.arc(0,0,510,0,TAU)
   ctx.fill()
-  const line = '#241e2b'
-  for (const [r,width] of [[501,26],[478,6],[440,2],[427,4],[321,7],[303,5],[279,14],[266,2],[176,4],[115,17],[94,4],[74,6]]) {
+  const line = '#818796'
+  for (const [r,width] of [[484,20],[332,9],[119,9]]) {
     ctx.beginPath()
     ctx.arc(0,0,r,0,TAU)
     ctx.lineWidth=width
     ctx.strokeStyle=line
     ctx.stroke()
   }
-  const numerals = ['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI']
   ctx.fillStyle=line
   ctx.textAlign='center'
   ctx.font='bold 86px serif'
-  for (let i=0;i<60;i++) {
-    stroke(ctx,line,i%5===0 ? 11 : 4,0,-477,0,i%5===0 ? -437 : -452)
-    if (!(i%5)) {
-      ctx.fillText(numerals[i/5],0,-349,131)
-      stroke(ctx,line,4,-70,-263,0,-149,70,-263)
-      stroke(ctx,line,6,0,-304,0,-214)
-      stroke(ctx,line,4,0,-200,32,-143,0,-110,-32,-143,0,-200)
-      stroke(ctx,line,6,0,-96,0,-18)
-    } else stroke(ctx,'#ad652d',2.2,0,-303,0,-286)
-    ctx.rotate(TAU/60)
+  for (let i=0;i<12;i++) {
+    if (!(i%3)) ctx.fillText(['XII','III','VI','IX'][i/3],0,-373,129)
+    else stroke(ctx,line,15,0,-469,0,-382)
+    ctx.rotate(TAU/12)
   }
   return paint(ctx)
 }
@@ -897,6 +807,7 @@ function clocktower(parent, b, animate, glows) {
     hand.bar(0,-.88,0,length,0,w,.07,color)
     hand.face([[-w,length-.58,0],[0,length+.25,0],[w,length-.58,0]],color)
     hand.ring(0,-.86,0,w*1.2,w*.65,color,24)
+    hand.wash(palettes[0],'rail')
     const pointer = hand.mesh(parent)
     pointer.position.set(0,cy,cz+.71+i*.12)
     animate.push(t=>{ pointer.rotation.z = [.89,-1.13,1.86][i] - t*[.00015,.00175,.105][i] })
@@ -905,8 +816,8 @@ function clocktower(parent, b, animate, glows) {
 
 function haze(parent, glows, pal, rand, animate) {
   const ctx = paper(128)
-  smear(ctx,64,64,64,'#ffab48',.29)
-  smear(ctx,64,64,29,'#ffda81',.15)
+  smear(ctx,64,64,64,'#fff0c8',.185)
+  smear(ctx,64,64,29,'#f4e4c7',.13)
   const material = new THREE.SpriteMaterial({
     map:paint(ctx), blending:THREE.AdditiveBlending, transparent:true, depthWrite:false,
   })
@@ -944,23 +855,28 @@ export function createArena(scene, index = 0) {
   scene.add(parent)
   const background = scene.background, fog = scene.fog
   scene.background = new THREE.Color(pal.mist)
-  scene.fog = new THREE.Fog(['#91b4b1','#ada4c9','#d29283'][index],16,86)
+  scene.fog = new THREE.Fog(pal.mist,19,60)
   const key = new THREE.DirectionalLight(pal.upper,2.3)
   key.position.set(-12,15,-5)
   const fill = new THREE.DirectionalLight('#9bdbff',.72)
   fill.position.set(8,4,10)
   parent.add(key, fill, new THREE.HemisphereLight('#d9f5ff','#8b7288',1.55))
   const animate = [], glows = []
-  const b = new Masonry()
+  let b = new Masonry()
   panorama(parent,pal,index,rand)
   deck(parent,map,pal,index,rand)
   cover(b,map,pal,index)
+  b.wash(pal,'court')
   balustrade(b,map,pal,index,glows)
+  b.wash(pal,'rail')
+  b.mesh(parent, patina())
+  b = new Masonry()
   garlands(b,map,pal,index,glows)
   rooftops(b,pal,index,rand,glows)
   viaduct(b,0,1.6,-26,0,81)
   viaduct(b,0,2,24,PI,82)
   for (const s of [-1,1]) viaduct(b,s*21,1.5,0,-s*PI/2,68)
+  b.wash(pal,'city')
   if (index===0) {
     clocktower(parent,b,animate,glows)
     for (const s of [-1,1]) {
@@ -972,7 +888,8 @@ export function createArena(scene, index = 0) {
   if (index===2) foundry(parent,b,animate,glows)
   if (index===2) chimneys(parent,animate,rand)
   banners(parent,b,pal,index,map,animate)
-  b.mesh(parent, patina())
+  b.wash(pal,'tower')
+  b.mesh(parent)
   haze(parent,glows,pal,rand,animate)
   return {
     update(time) { for (const f of animate) f(time) },
@@ -1034,16 +951,16 @@ function skyrail(parent,b,animate,glows) {
   })
 
   const ctx=paper(1024,216)
-  ctx.fillStyle='#122339'
+  ctx.fillStyle='#8c9aab'
   ctx.fillRect(0,0,1024,216)
-  ctx.fillStyle='#a5fcff'
+  ctx.fillStyle='#e4ebec'
   ctx.font='900 112px sans-serif'
   ctx.textAlign='center'
   ctx.fillText('S K Y R A I L',512,146)
   for (const s of [-1,1]) {
     for (let i=0;i<3;i++) {
       const x=512+s*(345+43*i)
-      stroke(ctx,'#dbbc80',18,x,63,x+s*28,108,x,153)
+      stroke(ctx,'#eee4ca',18,x,63,x+s*28,108,x,153)
     }
   }
   const board = new THREE.Mesh(new THREE.PlaneGeometry(7.72,1.62),new THREE.MeshBasicMaterial({map:paint(ctx)}))
@@ -1076,6 +993,7 @@ function skyrail(parent,b,animate,glows) {
       }
     })
   }
+  convoy.wash(palettes[1],'tower')
   const carriage=convoy.mesh(parent)
   carriage.position.set(9,deckY+.07,railZ)
   animate.push(t=>{carriage.position.x=(t*8.61+76)%157-67})
@@ -1097,6 +1015,7 @@ function cog(parent,x,y,z,radius,teeth,hue,speed,animate) {
       bar(radius*.39,radius*.73,.076,hue,.083)
     }
   }
+  b.wash(palettes[2],'tower')
   const mesh=b.mesh(parent)
   mesh.position.set(x,y,z)
   animate.push(t=>{mesh.rotation.z=t*speed})
@@ -1153,7 +1072,7 @@ function banners(parent,b,pal,index,map,animate) {
   ctx.lineTo(256,674)
   ctx.lineTo(128,768)
   ctx.lineTo(0,674)
-  ctx.fillStyle = wash(ctx,[ink,pal.cloth,pal.cloth,ink])
+  ctx.fillStyle = wash(ctx,[pal.city,pal.cloth,pal.cloth,pal.city])
   ctx.fill()
   const trim = pal.trim
   for (let i=0;i<2;i++) {
@@ -1213,7 +1132,7 @@ function banners(parent,b,pal,index,map,animate) {
       for (let j=0; j<position.count; j++) {
         const u=uv.getX(j), v=1-uv.getY(j)
         const a=i+u*11+v*3+t*1.33
-        const shade=.74+.28*cos(a)+.14*cos(a*2)
+        const shade=.93+.09*cos(a)+.05*cos(a*2)
         position.setX(j,(u-.5)*1.87+v*v*(.48+.32*sin(v*6-t*2+i)))
         position.setZ(j,v*(.28+.22*sin(a)+.19*cos(v*7-t*2)))
         color.setXYZ(j,shade,shade,shade+.07)
@@ -1231,11 +1150,11 @@ function chimneys(parent,animate,rand) {
     const x = 123+sin(t*8)*12+(rand()-.5)*(22+t*89)
     const y = 518-t*506
     const r = 16+rand()*21+t*21
-    const color=i%4===0 ? '#ac6962' : '#4b3045'
+    const color=i%4===0 ? '#c5babe' : '#938d9f'
     smear(ctx,x,y,r,color,(1-t)*.76)
   }
   const vapor = new THREE.MeshBasicMaterial({
-    map:paint(ctx),transparent:true,depthWrite:false,opacity:.79,side:THREE.DoubleSide,
+    map:paint(ctx),transparent:true,depthWrite:false,opacity:.56,side:THREE.DoubleSide,
   })
   const plumes = []
   for (const s of [-1,1]) {

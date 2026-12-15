@@ -67,7 +67,7 @@ export class Game {
     const choices = i < 3 ? roster[this.index][i] :
       Array.from({length: Math.min(8, 4 + i)}, (_, j) => roster[2][2][(i * 3 + j) % 7])
     const spots = this.map.spawns.map(([x,z]) => vec(x,0,z))
-    const special = [up(this.pos,0).add(vec(0,0,-5.75)),vec(-3.2,0,1.5),vec(3.3,0,.85)]
+    const special = [up(this.pos,0).add(vec(0,0,-4.65)),vec(-3.52,0,2.83),vec(3.46,0,2.46)]
     if (this.index === 1) special[1].x = -4.35
     if (this.index === 2) { special[1].set(-6,0,.8); special[2].set(6,0,.8) }
     for (const [j,kind] of choices.entries()) {
@@ -201,7 +201,7 @@ export class Game {
     obj.remove = true
     if (this.item.kind !== 'fists' && this.item.ammo) {
       const v = forward(this.yaw + 1.3).multiplyScalar(2)
-      this.drop(this.item, this.eye, v).swapped = true
+      this.drop(this.item, this.eye.addScaledVector(v,.25), v).swapped = true
     }
     this.item = { kind:obj.kind, ammo:obj.ammo }
     this.cool = .1
@@ -235,7 +235,7 @@ export class Game {
       if (!b.hostile || delta.length() > range || dir.dot(delta.normalize()) < .12 ||
         !this.space.clear(this.eye,b.pos)) continue
       b.hostile = false
-      b.dir = dir.clone()
+      b.dir = b.source.clone().sub(b.pos).normalize()
       b.speed = 34
       b.reflected = true
       b.source = b.pos.clone()

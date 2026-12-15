@@ -20,3 +20,447 @@ for (let i=0;i<52;i++) {
   spark.style.cssText = 'left:'+rand()*100+'%;top:'+rand()*113+'%;animation-duration:'+(4+rand()*7)+'s;animation-delay:'+(-rand()*9)+'s;width:'+(1+rand()**3*6)+'px'
   $('#embers').append(spark)
 }
+
+import { Soundscape } from './audio.js'
+import { Game, arenas, gear, dashCooldown } from './game.js'
+import { maps } from './arena.js'
+import { View } from './view.js'
+import { clamp } from './space.js'
+
+const audio = new Soundscape()
+const canvas = $('#world')
+const panel = $('#panel')
+const body = document.body
+const touch = matchMedia('(pointer:coarse)').matches
+const load = () => {
+  try { return JSON.parse(localStorage.getItem('rift-shot')) ?? {} }
+  catch { return {} }
+}
+const settings = { quality:'auto', master:84, music:58, sensitivity:50, shake:true, difficulty:1,
+  muted:false, scores:{}, ...load() }
+const save = () => {
+  try { localStorage.setItem('rift-shot',JSON.stringify(settings)) } catch {}
+  audio.volume(settings.muted ? 0 : settings.master/100,settings.music/100)
+  const mute = settings.muted || !settings.master
+  $('#mute').innerHTML = icon(mute ? 'off' : 'sound')
+  $('#mute').title = mute ? 'Enable audio' : 'Mute audio'
+  $('#mute').setAttribute('aria-label',$('#mute').title)
+}
+save()
+let mode = 'menu', screen = '', level = 0, endless = false
+let game,view,ready,last = 0, focus = -1, locked = false
+let messageEnd = 0, noticeEnd = 0, damage = 0, hit = 0
+const keys = new Set()
+const input = { x:0,z:0,dx:0,dy:0,fire:false,crouch:false }
+let dragX=0,dragZ=0
+const resetInput = () => {
+  keys.clear()
+  dragX = dragZ = input.dx = input.dy = input.x = input.z = 0
+  input.fire = input.crouch = false
+  $('#stick div').style.translate = '0 0'
+}
+const rankKey = (id,loop,diff) => [id,+loop,diff].join('.')
+const primary = (id,text) => `<button class="action primary" data-act="${id}">${icon('play')}${text}${icon('go')}</button>`
+const action = (id,text) => `<button class="action" data-act="${id}">${text}</button>`
+const heading = title => `<button class="back" data-act="back">${icon('back')} Back</button><h2>${title}</h2>`
+const range = (id,title,min=0) => `<label>${title}<div><input type="range" name="${id}" min="${min}" max="100" value="${settings[id]}"><output>${settings[id]}</output></div></label>`
+const select = (id,title,options) => `<label>${title}<select name="${id}">${options.map(([v,label]) =>
+  `<option value="${v}" ${v===settings[id]?'selected':''}>${label}</option>`).join('')}</select></label>`
+const fmt = n => n.toLocaleString('en-US')
+
+function show(name) {
+  screen = name
+  focus = -1
+  $('#overlay').hidden = !name
+  body.dataset.mode = mode
+  $('#hud').hidden = mode !== 'play'
+  if (!name) { delete body.dataset.panel; return }
+  body.dataset.panel = name
+  let html
+  const arenaName = arenas[level]
+  switch(name) {
+    case 'loading':
+      html = `<h2>${arenaName}</h2><div class="loader"></div><p>Preparing arena</p>`
+      break
+    case 'error':
+      html = `<h2>Renderer unavailable</h2><p>This game needs WebGPU or WebGL2. Check graphics acceleration in your browser settings.</p>${action('home','Main menu')}`
+      break
+    case 'arenas':
+      html = heading('Arena select')+`<div id="stages">${arenas.map((a,i)=>{
+        const best = settings.scores[rankKey(i,endless,settings.difficulty)]
+        return `<button data-act="level" data-level="${i}"><img src="/arena-${i}.webp" alt=""><span><small>0${i+1}</small>${a}</span><small>${best?'Best  '+fmt(best):['Pulse','Stream','Scatter'][i]+'  /  Start'}</small></button>`
+      }).join('')}</div><div class="row"><button data-act="waves" aria-pressed="${!endless}">Three waves</button>
+        <button data-act="endless" aria-pressed="${endless}">Endless</button></div><p>${endless?'Survive escalating waves. Recover one life every three waves.':'Select an arena to begin. Clear all three waves to advance.'}</p>`
+      break
+    case 'controls': {
+      const binds = touch ? [['Left stick','Move'],['Swipe','Look'],['Fire','Cast or strike'],['Toss','Throw relic'],['Grab','Take or disarm'],['Parry','Punch or reflect'],['Dash','Dodge'],['Jump','Vault cover']] :
+        [['W A S D','Move'],['Mouse','Look'],['Left click','Cast or strike'],['Right click','Throw relic'],['E','Take or disarm'],['F','Punch or reflect'],['Shift','Dash'],['Space','Jump'],['C','Crouch'],['R','Retry'],['Esc','Pause'],['↑ ↓ ← →','Keyboard aim']]
+      html = heading('How to play')+`<p>Clear the sentinels. Stand still to slow time. Moving and attacking speed it up again.</p>
+        <div id="binds">${binds.map(([k,v])=>`<div><kbd>${k}</kbd>${v}</div>`).join('')}</div>
+        <p>Disarm up close, then grab again to catch the relic in flight. Throw empty casters to knock gear loose. Parry a nearby red bolt to send it back.</p>
+        ${action('gear','View relics  →')}`
+      break
+    }
+    case 'gear':
+      html = heading('Relics')+'<div id="catalog">'+
+        ['Five precise pulses','A spreading fan of light','Hold to cast a rapid stream','Pierces a line of sentinels','Slash and reflect','Breaks armor in one swing','Throw for a burst on impact','Curves back to your open hand','Disarm, then strike again'].map((text,i)=>
+          `<div><strong>${Object.values(gear)[i].name}</strong>${text}</div>`).join('')+'</div>'
+      break
+    case 'settings':
+      html = heading('Settings')+
+        (mode==='menu'?select('difficulty','Difficulty',[[0,'Rookie · 4 lives'],[1,'Standard · 2 lives'],[2,'Expert · 1 life']]):'')+
+        select('quality','Graphics',[['auto','Automatic'],['high','High'],['medium','Medium'],['low','Low']])+
+        range('sensitivity', 'Look sensitivity',5)+range('master','Master volume')+range('music','Music')+
+        `<label>Camera shake<input type="checkbox" name="shake" ${settings.shake?'checked':''}></label>
+        <p>High enables GT-VBAO, light shafts and reflections. Lower the graphics setting for smoother play.</p>`
+      break
+    case 'pause':
+      html = `<small>${arenaName} &nbsp; / &nbsp; Wave 0${game.wave}</small><h2>Paused</h2>`+
+        primary('resume','Resume')+action('retry','Restart')+action('controls','How to play')+
+        action('settings','Settings')+action('home','Main menu')
+      break
+    case 'won':
+    case 'lost': {
+      const won = name==='won'
+      const best = settings.scores[rankKey(level,endless,game.difficulty)]
+      html = `<small>${arenaName} &nbsp; / &nbsp; Wave ${game.wave}</small>
+        <h2>${won?'Arena clear':'Time fractured'}</h2><div class="total">${fmt(game.score)} <small>PTS &nbsp; / &nbsp; Best ${fmt(best)}</small></div>
+        <div id="stats"><div>${game.kills}<small>Shattered</small></div><div>×${game.bestCombo}<small>Best chain</small></div>
+        <div>${game.catches}<small>Catches</small></div><div>${game.parries}<small>Parries</small></div></div>`+
+        (won?primary('next',level===2?'Endless':'Next arena')+action('retry','Replay arena'):primary('retry','Try again'))+
+        action('home','Main menu')
+      break
+    }
+  }
+  panel.innerHTML = html
+  panel.scrollTop = 0
+}
+
+function release() {
+  resetInput()
+  locked = false
+  if (document.pointerLockElement) document.exitPointerLock()
+}
+function lock() {
+  if (touch || document.pointerLockElement || !canvas.requestPointerLock) return
+  try { canvas.requestPointerLock()?.catch(()=>{}) } catch {}
+}
+function pause() {
+  if (mode !== 'play') return
+  mode = 'pause'
+  release()
+  show('pause')
+}
+function back() {
+  if (screen === 'gear') return show('controls')
+  if (screen === 'pause') return act('resume')
+  if (mode === 'menu') show('')
+  else if (mode === 'pause') show('pause')
+  else if (mode!=='loading') act('home')
+}
+function act(id,el) {
+  audio.unlock()
+  if (id !== 'mute') audio.play('click')
+  switch(id) {
+    case 'mute':
+      if (settings.master === 0) { settings.master=84;settings.muted=false }
+      else settings.muted = !settings.muted
+      save()
+      audio.play('click')
+      break
+    case 'expand':
+      if (document.fullscreenElement) document.exitFullscreen()
+      else body.requestFullscreen?.().catch(()=>{})
+      break
+    case 'back': back(); break
+    case 'home':
+      mode = 'menu'
+      level = 0
+      endless = false
+      release()
+      show('')
+      break
+    case 'endless': case 'waves':
+      endless = id === 'endless'
+      show('arenas')
+      break
+    case 'level': level = +el.dataset.level; start(); break
+    case 'play': level=0; endless=false; start(); break
+    case 'retry': start(); break
+    case 'next':
+      if (level === 2) endless=true
+      else level++
+      start()
+      break
+    case 'resume':
+      lock()
+      mode = 'play'
+      show('')
+      last = performance.now()
+      view.resize(settings)
+      break
+    default: show(id)
+  }
+}
+document.addEventListener('click',e=>{
+  const button = e.target.closest('[data-act]')
+  if (button) act(button.dataset.act,button)
+})
+document.addEventListener('pointerover',e=>{
+  if (e.target.closest('[data-act]') && !touch) audio.play('hover')
+})
+document.addEventListener('fullscreenchange',()=>{
+  $('#expand').innerHTML=icon(document.fullscreenElement?'exit':'expand')
+  $('#expand').setAttribute('aria-label',document.fullscreenElement?'Exit fullscreen':'Enter fullscreen')
+})
+panel.addEventListener('input',e=>{
+  const el = e.target
+  if (!el.name) return
+  settings[el.name] = el.type==='checkbox' ? el.checked : el.name==='quality' ? el.value : Number(el.value)
+  if (el.name==='master') settings.muted=false
+  if (el.type==='range') el.nextElementSibling.textContent = el.value
+  save()
+})
+
+
+function toast(text,duration=.88) {
+  $('#toast').textContent = text
+  messageEnd = game.real + duration
+}
+function notice(text) {
+  $('#notice').textContent = text
+  noticeEnd = game.real + 1.1
+}
+function event(name,data) {
+  view.event(name,data,game)
+  const pos = data?.pos
+  const pan = pos ? clamp(((pos.x-game.pos.x)*Math.cos(game.yaw)-(pos.z-game.pos.z)*Math.sin(game.yaw))/8,-1,1) : 0
+  audio.play(name==='cancel'?'parry':name==='enemySwing'?'swing':name,data?.kind,pan)
+  switch(name) {
+    case 'hurt': damage = 1; break
+    case 'hit': hit = .18; toast('Armor cracked'); break
+    case 'kill': hit=.25; if(data.style) toast(data.style); break
+    case 'catch': if(!data.ground) toast('Air catch'); break
+    case 'disarm': toast('Disarmed'); break
+    case 'parry': toast('Reflected'); break
+    case 'cancel': toast('Intercepted'); break
+    case 'wave': notice('Wave 0'+game.wave); break
+    case 'clear': notice('Wave clear'); break
+    case 'dry': toast('Empty  ·  Throw relic'); break
+  }
+}
+
+function start() {
+  if (mode==='loading') return
+  resetInput()
+  lock()
+  mode = 'loading'
+  show('loading')
+  damage=hit=messageEnd=noticeEnd=0
+  audio.play('start')
+  requestAnimationFrame(()=>requestAnimationFrame(async()=>{
+    try {
+      if (!view) {
+        view = new View(canvas)
+        ready = view.init()
+      }
+      await ready
+      game = new Game(maps[level],level,settings.difficulty,endless,event)
+      view.start(game,settings)
+      view.render(game,.47,0,input,settings)
+      $('#place').textContent = arenas[level]
+      mode = 'play'
+      updateHud(0)
+      show('')
+      last = performance.now()
+      canvas.focus({preventScroll:true})
+      if (document.hidden) pause()
+    } catch(err) {
+      console.error(err)
+      mode='menu'
+      release()
+      show('error')
+    }
+  }))
+}
+function finish() {
+  mode=game.finished
+  const key = rankKey(level,endless,game.difficulty)
+  settings.scores[key] = Math.max(settings.scores[key]||0,game.score)
+  save()
+  release()
+  audio.play(mode==='won'?'win':'lose')
+  show(mode)
+}
+
+function change(el,str) {
+  if (el.textContent!==str) el.textContent=str
+}
+function bars(el,n,max) {
+  if (el.dataset.count===n+'/'+max) return
+  el.innerHTML = Array.from({length:max},(_,i)=>i<n?'<b></b>':'<b class="empty"></b>').join('')
+  el.dataset.count=n+'/'+max
+}
+
+function updateHud(dt,target) {
+  const g = game
+  damage=Math.max(0,damage-dt*1.8)
+  hit=Math.max(0,hit-dt)
+  $('#damage').style.opacity=damage
+  $('#hitmark').style.opacity=clamp(hit*8)
+  $('#reticle').style.setProperty('--space',Math.min(g.cool*15,6)+'px')
+  $('#notice').style.opacity=clamp((noticeEnd-g.real)*4)
+  $('#toast').style.opacity=clamp((messageEnd-g.real)*5)
+  change($('#wave'),'Wave '+g.wave+(endless?'  ∞':' / 3')+'   ·   '+g.remaining+' left')
+  change($('#score'),String(g.score).padStart(6,'0'))
+  change($('#combo'),g.combo>1?'×'+g.combo+' Chain':'')
+  bars($('#health'), g.life,g.maxLife)
+  $('#dash span').style.width=100*(1-g.dashWait/dashCooldown)+'%'
+  $('#dash').style.color=g.dashWait?'#fff7e4': 'var(--mint)'
+  const {kind,ammo} = g.item, relic = gear[kind]
+  change($('#relic strong'),relic.name)
+  change($('#relic span'),ammo===Infinity?'∞':String(ammo).padStart(2,'0'))
+  bars($('#relic div'),ammo,relic.ammo || 0)
+  const prompt = $('#prompt')
+  if (target) {
+    const label = target.action+'  '+gear[target.obj.kind].name
+    const node = `<kbd>${touch?'Grab':'E'}</kbd> ${label}`
+    if (prompt.innerHTML!==node) prompt.innerHTML=node
+  } else change(prompt,'')
+  let tip = ''
+  if (!ammo) tip=touch?'Toss empty relic':'Right click   /   Throw empty relic'
+  else if (g.real < 5 && !g.kills && !touch) tip = 'WASD   Move     ·     Left click   Attack     ·     E   Grab'
+  else if (g.real < 9 && g.kills===1 && !touch) tip = 'Stand still to slow time     ·     F   Parry'
+  else if (kind==='fists' && !target) tip=touch?'Strike to disarm':'Left click   Strike     ·     E   Disarm up close'
+  change($('#tip'),tip)
+  // Directional cues only mark imminent off-screen attacks.
+  const danger = $('#danger')
+  let count=0
+  for (const e of g.enemies) {
+    if (e.dead || e.charge<.34) continue
+    const bearing = Math.atan2(e.pos.x-g.pos.x,g.pos.z-e.pos.z)+g.yaw
+    if (Math.cos(bearing) > 1/Math.hypot(1,view.camera.aspect*.65)) continue
+    const marker = danger.children[count] || danger.appendChild(document.createElement('i'))
+    marker.style.transform = 'rotate('+bearing+'rad) translateY(-19vmin)'
+    marker.style.opacity = e.charge
+    count++
+  }
+  while (danger.children.length>count) danger.lastChild.remove()
+}
+function aim(dx,dy) {
+  const k = (.22+settings.sensitivity/64) * (touch?.0058:.00245)
+  game.look(dx*k,dy*k)
+  input.dx=clamp(dx/28,-1,1)
+  input.dy=clamp(dy/28,-1,1)
+}
+function command(id) {
+  if(mode!=='play') return
+  if(id==='fire') { input.fire=true;game.attack() }
+  if(id==='throw') game.toss()
+  if(id==='punch') game.attack(true)
+  if(id==='take') game.take()
+  if(id==='jump') game.jump()
+  if(id==='dash') game.evade(input)
+  if(id==='pause') pause()
+}
+function menuKey(e) {
+  if (e.code==='Escape') { if(screen) back();return }
+  const buttons = $$(screen?'#panel button':'#menu button')
+  if (!buttons.length || e.target.matches('input,select')) return
+  const direction = { ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1 }[e.code]
+  if (direction) {
+    e.preventDefault()
+    if (focus<0) focus = direction>0?0:buttons.length-1
+    else focus=(focus+direction+buttons.length)%buttons.length
+    buttons[focus].focus()
+    audio.play('hover')
+  }
+  if (e.code==='Enter' && !e.target.closest('button')) {
+    e.preventDefault()
+    const first = buttons.find(b=>b.classList.contains('primary')) || buttons.find(b=>b.dataset.act!=='back') || buttons[0]
+    ;(buttons[focus]||first).click()
+  }
+}
+window.addEventListener('keydown',e=>{
+  if (mode!=='play') { if(!e.repeat) menuKey(e);return }
+  if(e.altKey || e.ctrlKey || e.metaKey) return
+  if(e.code==='Tab') {e.preventDefault();return}
+  keys.add(e.code)
+  if (e.repeat) return
+  if(e.code==='KeyR') return start()
+  if(e.code==='Escape' || e.code==='KeyP') return pause()
+  command(({ KeyE:'take',KeyF:'punch',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyQ:'throw',Enter:'fire' })[e.code])
+})
+window.addEventListener('keyup',e=>{
+  keys.delete(e.code)
+  if (e.code==='Enter') input.fire=false
+})
+window.addEventListener('blur',()=>{ if(mode==='play') pause() })
+window.addEventListener('resize',()=>{ if(mode==='play') view.resize(settings) })
+document.addEventListener('pointerlockchange',()=>{
+  const had = locked
+  locked = document.pointerLockElement === canvas
+  if (had && !locked) pause()
+})
+canvas.addEventListener('contextmenu',e=>e.preventDefault())
+canvas.addEventListener('mousedown',e=>{
+  if (mode!=='play') return
+  if (!locked) lock()
+  command(e.button===0?'fire':e.button===2?'throw':'punch')
+})
+window.addEventListener('mouseup',e=>{ if(!e.button) input.fire=false })
+document.addEventListener('mousemove',e=>{
+  if (mode==='play' && !touch && (locked || e.target===canvas) && Math.abs(e.movementX)<600)
+    aim(e.movementX,e.movementY)
+})
+const touches = new Map()
+const controls = $('#touch')
+controls.addEventListener('pointerdown',e=>{
+  e.preventDefault()
+  controls.setPointerCapture(e.pointerId)
+  const action = e.target.dataset.touch || (e.target.closest('#stick')?'move':'look')
+  touches.set(e.pointerId,{x:e.clientX,y:e.clientY,action})
+  command(action)
+})
+controls.addEventListener('pointermove',e=>{
+  const point = touches.get(e.pointerId)
+  if (!point || mode!=='play') return
+  const dx=e.clientX-point.x,dy=e.clientY-point.y
+  if(point.action==='look' || point.action==='fire') {
+    aim(dx,dy)
+    point.x=e.clientX
+    point.y=e.clientY
+  } else if(point.action==='move') {
+    const dist = Math.max(34,Math.hypot(dx,dy))
+    dragX=dx/dist;dragZ=-dy/dist
+    $('#stick div').style.translate = dragX*30+'px '+-dragZ*30+'px'
+  }
+})
+for (const kind of ['pointerup','pointercancel']) controls.addEventListener(kind,e=>{
+  const point=touches.get(e.pointerId)
+  if (point?.action==='fire') input.fire=false
+  if (point?.action==='move') { dragX=dragZ=0;$('#stick div').style.translate='0 0' }
+  touches.delete(e.pointerId)
+})
+const axis = (a,b) => Number(keys.has(a))-Number(keys.has(b))
+function frame(now) {
+  const dt = clamp((now-last)/1000,.0001,.085)
+  last = now
+  audio.update(mode,game?.scale||0)
+  if (mode==='play') {
+    input.x=axis('KeyD','KeyA')+dragX
+    input.z=axis('KeyW','KeyS')+dragZ
+    input.crouch=keys.has('KeyC')
+    game.look(axis('ArrowRight','ArrowLeft')*dt*1.9,axis('ArrowDown','ArrowUp')*dt*1.34)
+    const world=game.update(dt,input)
+    const target=game.target()
+    view.render(game,dt,world,input,settings,target)
+    updateHud(dt,target)
+    input.dx*=.53
+    input.dy*=.53
+    if(game.finished) finish()
+  }
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+

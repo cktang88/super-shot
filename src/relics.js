@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { attribute, texture, normalView, positionViewDirection, vec3, smoothstep, mix } from 'three/tsl'
 
 const { sin, cos, PI } = Math
 const half = PI / 2, tau = PI * 2
@@ -33,20 +34,50 @@ function pigment() {
   map.needsUpdate = true
   return map
 }
-const material = new THREE.MeshBasicMaterial({ vertexColors: true, map: pigment(), toneMapped: false })
+const strokes = pigment()
+// Glints travel across bevels as the hand rolls. Use a separate treatment for
+// loose relics so their broad black profiles read through mist at a distance.
+function lacquer(drop) {
+  const mat = new THREE.MeshBasicNodeMaterial({ toneMapped: false, fog: !drop })
+  const finish = attribute('finish', 'float')
+  const color = attribute('color', 'vec3')
+  const grain = texture(strokes).rgb
+  const brass = finish.greaterThan(1.5).and(finish.lessThan(2.5))
+  const luminous = finish.greaterThan(2.5)
+  const surface = finish.greaterThan(.5)
+  const facing = normalView.dot(positionViewDirection).abs()
+  const rim = smoothstep(.07, .34, facing).oneMinus()
+  if (drop) {
+    const metal = mix(vec3(.003,.006,.019), vec3(.012,.06,.096), color.r)
+    const face = mix(metal, vec3(.008,.062,.084), brass)
+    const edge = vec3(.015,1.65,1.42).mul(rim.mul(.82))
+    mat.colorNode = mix(vec3(.001,.002,.005), mix(face.add(edge), vec3(.04,3.1,2.7), luminous), surface)
+  } else {
+    const reflected = positionViewDirection.add(vec3(-.5,.78,.32)).normalize()
+    const gloss = smoothstep(.941,.954,normalView.dot(reflected))
+    const sun = smoothstep(.12,.62,normalView.y.sub(normalView.x.mul(.47)))
+    const edge = rim.mul(sun).mul(vec3(.38,.3,.19))
+    const gleam = vec3(.7,.51,.28).mul(gloss).mul(mix(.08,1,brass))
+    const base = color.mul(grain).add(edge).add(gleam)
+    mat.colorNode = mix(color, mix(base, color.mul(1.6), luminous), surface)
+  }
+  return mat
+}
+const material = lacquer(false)
+const dropMaterial = lacquer(true)
 const cache = new Map()
 const palettes = {
-  ink: ['080913', '0d1021', '12162b', '22243a', '353c54'],
-  steel: ['101428', '1d2541', '344362', '556881', 'a3b4c0'],
+  ink: ['03040c', '050815', '080f20', '131d32', '243350'],
+  steel: ['050711', '0b1328', '192843', '304665', '80a5b3'],
   azure: ['132540', '114263', '14647a', '239ca1', '65e8d5'],
   ivory: ['594555', 'a18175', 'd7bb99', 'f3dfb9', 'fff5d8'],
-  bronze: ['37172b', '783534', 'ae583a', 'dd874d', 'ffc26f'],
-  gold: ['612534', 'a14830', 'd27c39', 'ffc565', 'fff3bd'],
+  bronze: ['130f17', '42202a', '74402b', 'b46737', 'e79f52'],
+  gold: ['2b1923', '69372b', 'bc7333', 'eaa84d', 'fff1ab'],
   light: ['efb257', 'ffca76', 'fff0bf', 'ffffd8', 'ffffff'],
-  glow: ['028c9d', '01d8d2', '2effea', '87fff6', 'dcffff'],
+  glow: ['00767d', '009b9c', '05d6ce', '35f5dd', '88fff5'],
   glass: ['0b314e', '035777', '008e9a', '1de9d7', 'b1fffd'],
   red: ['50172c', '9d1f27', 'e43e21', 'ff6532', 'ff9351'],
-  leather: ['100f20', '1d1928', '302435', '483240', '694846'],
+  leather: ['030309', '080817', '111222', '1d2133', '383747'],
   skin: ['612738', 'a54637', 'cf6944', 'f99a63', 'ffcb8b'],
 }
 for (const [key, ramp] of Object.entries(palettes)) palettes[key] = ramp.map(hex => new THREE.Color('#' + hex))
@@ -58,6 +89,7 @@ class Shape {
     this.positions = []
     this.colors = []
     this.uvs = []
+    this.finish = []
     this.frame = new THREE.Matrix4()
   }
   at(x, y, z, rx, ry, rz, build) {
@@ -76,7 +108,10 @@ class Shape {
       const tone = light > .86 ? 4 : light > .48 ? 3 : light > -.01 ? 2 : light > -.55 ? 1 : 0
       tint = palettes[paint][tone]
     }
+    const finish = !paint ? 0 : paint === 'glow' ? 3 :
+      paint === 'gold' || paint === 'bronze' || paint === 'light' ? 2 : 1
     const emit = v => {
+      this.finish.push(finish)
       this.positions.push(v.x / 1000, v.y / 1000, v.z / 1000)
       this.uvs.push((projection === 'z' ? v.x : v.z) / 102, (projection === 'y' ? v.x : v.y) / 77)
       const glint = paint === 'glow' ? 1.4 : 1.08 + .19*sin(v.x*.1 + v.y*.073 - v.z*.033)
@@ -113,7 +148,7 @@ class Shape {
       }
     }
     make(0)
-    if (outline) make(outline)
+    if (outline) make(outline * 1.32)
   }
   band(paint, n, z, w, h, depth, x = 0, y = 0, ink = 0) {
     this.loft(paint, n, [[z - depth / 2, w, h, x, y], [z + depth / 2, w, h, x, y]], ink)
@@ -126,6 +161,8 @@ class Shape {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
     geo.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3))
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2))
+    geo.setAttribute('finish', new THREE.Float32BufferAttribute(this.finish, 1))
+    geo.computeVertexNormals()
     geo.computeBoundingSphere()
     return geo
   }
@@ -141,15 +178,21 @@ function part(id, build) {
 
 function dial(m, size = 1, moving = false) {
   const s = size
-  m.disk('bronze', 0, 36*s, 12*s, 16, 1.4*s)
-  m.loft('gold', 16, [[4*s, 36*s], [8*s, 32*s]])
-  m.disk('ink', 8*s, 29*s, 3*s)
-  m.disk('azure', 10*s, 20*s, 2*s, 16)
-  m.disk('ink', 11*s, 18*s, 2*s, 16)
-  for (let i = 0; i < 16; i++) {
-    m.at(0, 0, 0, 0, 0, i * PI / 8, () => {
-      const major = i % 4 === 0
-      m.band(major ? 'glow' : 'gold', 4, 10*s, (major ? 2 : 1)*s, (major ? 4 : 2)*s, 2*s, 0, 24*s)
+  m.disk('ink', 0, 38*s, 12*s, 16, 2*s)
+  m.loft('gold', 16, [[3*s, 38*s], [6*s, 36*s], [8*s, 33*s]])
+  m.disk('ink', 8*s, 32*s, 3*s)
+  m.disk('glow', 10*s, 22*s, 2*s, 28)
+  m.disk('glass', 11*s, 19*s, 2*s, 24)
+  m.disk('ink', 12*s, 17*s, 1*s, 24)
+  for (let i = 0; i < 24; i++) {
+    m.at(0, 0, 0, 0, 0, i * PI / 12, () => {
+      const major = i % 6 === 0
+      if (major) {
+        m.band('ink', 4, 12*s, 5*s, 6*s, 2*s, 0, 22*s)
+        m.band('glow', 4, 13*s, 2*s, 6*s, 2*s, 0, 25*s)
+      } else {
+        m.band(i % 2 ? 'gold' : 'light', 4, 10*s, .9*s, (i % 2 ? 1.4 : 3.2)*s, 2*s, 0, 27*s)
+      }
     })
   }
   if (!moving) {
@@ -170,7 +213,7 @@ function crest(m) {
 
 function caster(m, kind) {
   const scatter = kind === 'scatter', stream = kind === 'stream', lance = kind === 'lance'
-  const main = scatter ? 'red' : stream ? 'azure' : lance ? 'steel' : 'ivory'
+  const main = scatter ? 'red' : stream ? 'azure' : lance ? 'steel' : 'ink'
   const length = -tips[kind][2] * 1000
   m.at(0, 0, 0, 1.36, 0, 0, () => {
     m.loft('leather', 8, [[-61, 18, 23], [15, 18, 25], [68, 20, 28]], 1.7)
@@ -182,39 +225,42 @@ function caster(m, kind) {
     m.loft('ink', 8, [[-length + 45, 29, 28], [-95, 41, 38], [-12, 44, 47], [43, 34, 38]], 2)
     m.loft('steel', 8, [[-203, 30, 30], [-137, 42, 43], [-91, 44, 44], [16, 44, 47], [38, 40, 42]], 1)
     m.loft(main, 8, [[-165, 46, 45], [-131, 48, 50], [-26, 48, 52], [1, 43, 47]], 1)
-    m.band('gold', 8, -32, 49, 53, 7)
+    m.band('bronze', 8, -32, 49, 53, 6)
     m.band('bronze', 8, -115, 50, 51, 15)
-    m.band('gold', 8, -110, 51, 52, 6)
+    m.band('gold', 8, -110, 51, 52, 4)
     m.band('ink', 8, -144, 48, 50, 9)
-    m.band('glow', 8, -143, 49, 51, 4)
-    m.band('gold', 8, 8, 46, 48, 11)
+    m.band('azure', 8, -143, 49, 51, 6)
+    m.band('gold', 8, 8, 46, 48, 7)
     m.band('ink', 8, 18, 47, 49, 12)
     m.band('glow', 8, 20, 48, 50, 4)
-    m.band('bronze', 8, 31, 44, 46, 16)
+    m.band('steel', 8, 31, 44, 46, 16)
     m.at(0, 49, -69, 0, 0, 0, () => {
       m.band('ink', 4, 0, 15, 1.1, 59)
       crest(m)
     })
     for (const side of [-1, 1]) {
-      m.at(43*side, 12, -66, 0, 0, -side * .28, () => {
-        m.band('ink', 6, 0, 9, 11, 67)
-        m.band('gold', 6, 0, 10, 8, 63)
-        m.band('glow', 6, 0, 11, 4, 52)
-      })
-      m.at(40*side, -13, -67, 0, side*half, 0, () => {
-        for (let i = 0; i < 3; i++) {
-          m.at(i*15-15, 0, 4, 0, 0, side*.43, () => m.band('ink', 4, 0, 3, 7, 4))
-        }
-      })
-      m.loft(main, 6, [[-100, 4, 10, side*38, 2], [-2, 11, 29, side*41, 5], [34, 8, 23, side*39, 9]], 1.4)
-      m.band('gold', 6, 25, 10, 26, 7, side*40, 8)
-      m.loft('gold', 4, [[-59, 5, 6, side*32, 33], [8, 8, 10, side*32, 41], [20, 6, 8, side*32, 39]], 1)
-      m.band('glow', 4, 22, 3, 4, 4, side*32, 39)
-      m.at(48*side, 8, 0, 0, side*half, 0, () => {
-        m.loft('bronze', 8, [[-4, 17], [4, 15], [6, 13]], 1)
-        m.disk('gold', 7, 12, 4, 8)
-        m.disk('ink', 10, 10, 3, 8)
-        m.loft('glow', 4, [[12, 9, 9], [14, 4, 4]], 0, 0)
+      // Each side has a long tapered light split by a castellated rim.
+      m.loft(main, 6, [[-173, 3, 8, side*35, 11], [-96, 9, 24, side*44, 4], [-4, 12, 35, side*43, 2], [38, 8, 26, side*40, 4]], 1.7)
+      m.loft('ink', 4, [[-163, 1, 1, side*42, 16], [-97, 6, 10, side*49, 8], [-26, 7, 12, side*51, 6]], 1)
+      m.loft('azure', 4, [[-154, 1, 1, side*44, 16], [-97, 6, 8, side*50, 8], [-28, 7, 9, side*52, 6]])
+      m.loft('glow', 4, [[-152, 1, 1, side*45, 16], [-97, 6, 5, side*51, 9], [-28, 7, 6, side*53, 7]])
+      for (let i = 0; i < 3; i++) {
+        m.at(46*side, -11, -38 - i*16, .38, 0, 0, () => {
+          m.band('ink', 4, 0, 8, 11, 6, 0, 0, .5)
+          m.band('gold', 4, 0, 9, 7, 3)
+        })
+      }
+      m.band('gold', 6, 25, 10, 26, 5, side*40, 8)
+      m.loft('gold', 4, [[-135, 1, 1, side*28, 36], [-50, 8, 7, side*29, 41], [8, 9, 10, side*33, 43], [27, 6, 8, side*33, 39]], 1.1)
+      m.loft('ink', 4, [[-115, 1, 1, side*29, 38], [-44, 6, 6, side*33, 41], [15, 7, 7, side*36, 42], [29, 5, 6, side*35, 39]])
+      m.loft('steel', 4, [[-92, 1, 1, side*28, 45], [-19, 5, 4, side*32, 49], [15, 6, 3, side*33, 51]])
+      m.band('glow', 4, 30, 3, 5, 4, side*35, 40)
+      m.at(54*side, 8, 0, 0, side*half, 0, () => {
+        m.loft('ink', 8, [[-6, 22], [3, 21], [6, 19]], 1.2)
+        m.disk('gold', 7, 16, 4, 8)
+        m.disk('ink', 10, 14, 3, 8)
+        m.loft('glass', 4, [[12, 13, 13], [16, 7, 7]], 0, 0)
+        m.loft('glow', 4, [[16, 7, 7], [18, 5, 5]], 0, 0)
       })
     }
     m.at(0, 2, 41, 0, 0, 0, () => dial(m, 1, true))
@@ -258,12 +304,17 @@ function caster(m, kind) {
     } else {
       m.disk('glass', -235, 25, 151, 10)
       for (const side of [-1, 1]) {
-        m.loft('ivory', 6, [[-334, 1, 2, side*28, 22], [-270, 11, 34, side*25, 8], [-168, 19, 39, side*24, 0], [-120, 12, 30, side*21, 0]], 1)
+        m.loft('ink', 6, [[-334, 1, 2, side*28, 22], [-270, 11, 34, side*25, 8], [-168, 19, 39, side*24, 0], [-120, 12, 30, side*21, 0]], 1)
       }
       m.disk('ink', -191, 46, 45, 10, 1)
-      m.disk('gold', -181, 48, 14, 10)
-      m.disk('glow', -203, 48, 6, 10)
-      m.disk('gold', -273, 39, 18, 10, 1)
+      m.disk('gold', -181, 48, 7, 10)
+      m.disk('glow', -203, 47, 9, 10)
+      m.disk('bronze', -273, 39, 10, 10, 1)
+      for (const side of [-1, 1]) {
+        m.loft('gold', 6, [[-338, 1, 2, side*28, 25], [-254, 9, 8, side*31, 34], [-171, 12, 5, side*25, 37]], 1)
+        m.loft('steel', 6, [[-340, 1, 1, side*28, 27], [-245, 10, 9, side*31, 38], [-161, 13, 7, side*26, 41]], .9)
+        m.loft('glow', 6, [[-308, 1, 1, side*31, 17], [-225, 6, 6, side*39, 9], [-174, 2, 4, side*41, 7]])
+      }
     }
     m.loft('glow', 8, [[-length, 5], [-length+26, 15], [-length+50, 9]])
   })
@@ -334,7 +385,7 @@ const tips = {
 }
 const isCaster = kind => kind === 'pulse' || kind === 'scatter' || kind === 'stream' || kind === 'lance'
 
-export function makeRelic(kind) {
+export function makeRelic(kind, isDrop = false) {
   const root = new THREE.Group()
   root.name = kind
   if (!tips[kind] || kind === 'fists') return root
@@ -346,16 +397,17 @@ export function makeRelic(kind) {
   }))
   if (isCaster(kind)) {
     const needle = part('needle', m => {
-      m.band('glow', 4, 0, 1.7, 13, 1.8, 0, 7)
+      m.loft('glow', 4, [[0, 3, 17, 0, 6], [1, 1, 18, 0, 7]], 0, 0)
       m.at(0, 0, 0, 0, 0, 2.18, () => m.band('gold', 4, 0, 2, 9, 1.7, 0, 5))
-      m.loft('gold', 8, [[0, 7], [2, 6]])
-      m.loft('glow', 6, [[2, 5], [6, 3]])
+      m.loft('gold', 8, [[0, 9], [2, 8]])
+      m.loft('glow', 6, [[2, 6], [6, 4]])
     })
-    needle.position.set(0, .088, .055)
+    needle.position.set(0, .088, .057)
     needle.rotation.z = -.55
     needle.name = 'needle'
     root.add(needle)
   }
+  if (isDrop) for (const mesh of root.children) mesh.material = dropMaterial
   return root
 }
 
@@ -372,7 +424,7 @@ function glove(m) {
     m.loft('glow', 6, [[-28, 3, 3, 46, y+2], [-20, 4, 4, 48, y+2], [-14, 2, 2, 46, y+2]])
   }
   m.loft('leather', 9, [[-4, 10, 13, -13, 25], [19, 17, 23, -14, 20], [48, 15, 23, -4, 13]], 1)
-  m.loft('red', 10, [[36, 34, 46, 9, -5], [48, 35, 45, 9, -6], [68, 36, 42, 5, -6]], 1)
+  m.loft('ink', 10, [[36, 34, 46, 9, -5], [48, 35, 45, 9, -6], [68, 36, 42, 5, -6]], 1)
   m.band('gold', 10, 45, 37, 48, 6, 9, -6)
 }
 function thumb(m) {
@@ -543,8 +595,8 @@ export function createHands() {
     mount.rotation.set(0, 0, 0)
     place(l, 1, -.236, -.355, -.386, .24, -.38, .18)
     if (kind === 'fists') {
-      place(r, 1, .231, -.154, -.379, .33, .71, -.21)
-      place(l, 1, -.211, -.148, -.441, .32, -.69, .28)
+      place(r, 1, .231, -.154, -.379, .39, .81, -.44)
+      place(l, 1, -.211, -.148, -.441, .33, -.72, .45)
       l.position.z -= stride
       l.position.y += stride*.45
       r.position.z += stride
@@ -572,7 +624,7 @@ export function createHands() {
       mount.position.x += .006*sin(time*3)
       open = .79
     } else {
-      place(r, 1, .237, -.207, -.447, .065, .243, .079)
+      place(r, 1, .284, -.247, -.462, -.035, .235, .065)
       r.position.y += recoil*.022 + charge*.012
       r.position.z += recoil*.048
       r.position.x += kickSide*recoil*.012 - charge*.03
