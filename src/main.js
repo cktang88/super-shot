@@ -103,7 +103,7 @@ function show(name) {
         const count = campaign[i][endless?0:stage].waves.flat().length
         const caption = endless ? gear[loadouts[i]].name : count+' enemies'
         return `<button data-act="level" data-level="${i}"><img src="${posters[i]}" alt=""><span><small>0${i+1}</small>${a}${settings.clears[key]?'<b aria-label="Cleared">✓</b>':''}</span><small>${caption}${best?'  /  Best '+fmt(best):endless?'  /  Start':'  /  '+gear[loadouts[i]].name}</small></button>`
-      }).join('')}</div><p>${endless?'Survive escalating waves. Recover one life every three waves.':(shuffle?'Random entrances, roles and timing. ':'Three waves per level. ')+(stage?'Gold suits resist disarms. Break the armor with one hit, then finish the fight.':'Clear each level to advance or jump straight to a harder one.')}</p>`
+      }).join('')}</div><p>${endless?'Survive escalating waves. Recover one life every three waves.':(shuffle?'Random entrances, roles and timing. ':'Three waves per level. ')+(stage?'Black suits resist disarms. Break the armor with one hit, then finish the fight.':'Clear each level to advance or jump straight to a harder one.')}</p>`
       break
     }
     case 'controls': {
@@ -111,7 +111,7 @@ function show(name) {
         [['W A S D','Move'],['Mouse','Look'],['Left click','Fire or strike'],['Q / RMB','Throw item'],['V','Kick or break glass'],['E','Take or disarm'],['F','Punch or reflect'],['Shift','Dash'],['Space','Jump'],['C','Crouch'],['R','Retry'],['Esc','Pause'],['↑ ↓ ← →','Keyboard aim']]
       html = heading('How to play')+`<p>Take out each crew. Stand still to slow time. Moving and attacking speed it up again.</p>
         <div id="binds">${binds.map(([k,v])=>`<div><kbd>${k}</kbd>${v}</div>`).join('')}</div>
-        <p>Enemies form over five seconds. Amber arrows mark hidden entrances. Gold suits resist disarms until the first hit. All shots travel at the same speed. Lead moving targets and parry red shots. No reloads. Move close to catch an item in midair.</p>
+        <p>Enemies form over five seconds. White arrows mark hidden entrances. Black suits resist disarms until the first hit. All shots travel at the same speed. Lead moving targets and parry red shots. No reloads. Move close to catch an item in midair.</p>
         ${action('gear','Loadout guide  →')}`
       break
     }
@@ -126,8 +126,8 @@ function show(name) {
         select('quality','Graphics',[['auto','Automatic'],['high','High'],['medium','Medium'],['low','Low']])+
         range('sensitivity', 'Look sensitivity',5)+range('master','Master volume')+range('music','Music')+
         `<label>Camera shake<input type="checkbox" name="shake" ${settings.shake?'checked':''}></label>
-        <label>Lens effects<input type="checkbox" name="optics" ${settings.optics?'checked':''}></label>
-        <p>Medium and High add lens distortion and chromatic aberration when enabled. High adds ambient occlusion and light shafts.</p>`
+        <label>Print effects<input type="checkbox" name="optics" ${settings.optics?'checked':''}></label>
+        <p>Print effects add grain, halftone and subtle edge distortion. Medium and High improve reflections and add indirect lighting. High adds ambient occlusion.</p>`
       break
     case 'pause':
       html = `<small>${arenaName} · ${stageLabel()} &nbsp; / &nbsp; Wave 0${game.wave}</small><h2>Paused</h2>`+
@@ -393,7 +393,7 @@ function updateHud(dt,target) {
   change($('#combo'),g.combo>1?'×'+g.combo+' Chain':'')
   bars($('#health'), g.life,g.maxLife)
   $('#dash span').style.width=100*(1-g.dashWait/dashCooldown)+'%'
-  $('#dash').style.color=g.dashWait?'#fff7e4': 'var(--mint)'
+  $('#dash').classList.toggle('charging', g.dashWait>0)
   const {kind,ammo} = g.throwing?.item ?? g.item, relic = gear[kind]
   const throwable=objectProfiles[kind] || kind==='shard' || kind==='disc'
   change($('#relic strong'),relic.name)
@@ -433,7 +433,7 @@ function updateHud(dt,target) {
   let tip = ''
   if (!ammo) tip=touch?'Toss empty weapon':'Right click   /   Throw empty weapon'
   else if (throwable && !touch) tip='Click or Q  ·  Throw'
-  else if (g.real<9 && (g.warnings.some(w=>w.armored) || g.enemies.some(e=>e.armored))) tip='Gold suit  ·  Hit once to break armor'
+  else if (g.real<9 && (g.warnings.some(w=>w.armored) || g.enemies.some(e=>e.armored))) tip='Black suit  ·  Hit once to break armor'
   else if (g.wave===1 && g.real>=3.1 && g.real<7.6 && !g.kills) tip='Shots travel slowly  ·  Lead moving targets'
   else if (g.real < 5 && !g.kills && !touch) tip = 'WASD Move  ·  Click Attack  ·  E Grab  ·  V Kick'
   else if (g.real < 14 && g.kills===1 && !touch) tip = 'Stand still to slow time  ·  F Parry'
@@ -454,7 +454,7 @@ function updateHud(dt,target) {
     marker.style.opacity = e.burst ? 1 : e.charge
     count++
   }
-  // Use amber for entrances behind the player, leaving red to indicate
+  // Use ivory for entrances behind the player, leaving red to indicate
   // immediate danger. Brighten as each silhouette finishes forming.
   for (const warning of g.warnings) {
     const bearing = Math.atan2(warning.pos.x-g.pos.x,g.pos.z-warning.pos.z)+g.yaw
