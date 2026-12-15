@@ -6,6 +6,8 @@ A first-person city thriller played in slow motion. Stand still to slow the worl
 
 ## Play
 
+[Play Last Shot on GitHub Pages](https://cktang88.github.io/super-shot/)
+
 Run `npm ci` and `npm run dev` with Node.js 22.12 or later, then open [localhost on port 3000](http://localhost:3000/). A current browser with WebGPU or WebGL2 is required. Use `npm run package` to create a self-contained `dist/Last-Shot.html` with the game, fonts, previews and license notices embedded. That command also builds the static site in `dist/`.
 
 **Play** starts on Rooftop. **Locations** lets you start anywhere and choose a mode. Scripted has three hand-staged waves per location with timed reinforcements. Shuffle changes entrances, roles and timing. Endless keeps adding waves and restores one life after every third clear. Scores are saved locally by location, mode and difficulty.
@@ -21,7 +23,7 @@ Run `npm ci` and `npm run dev` with Node.js 22.12 or later, then open [localhost
 
 [View gameplay from all six locations](docs/locations.webp)
 
-[Watch a mug throw, midair catch and kick on Rooftop](docs/rooftop.mp4) in a silent WebGPU capture at 75% playback speed with the HUD hidden.
+[Watch a mug throw, midair catch and kick on Rooftop](docs/rooftop.mp4) in a continuous 60 fps WebGPU capture at normal game speed with the HUD hidden. The sound comes from the game’s Web Audio synthesizer, rendered offline from the same input sequence.
 
 ## Controls
 
