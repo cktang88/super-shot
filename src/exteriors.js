@@ -7,6 +7,21 @@ const leaf=['#426968','#557868','#739375','#739280','#9aa764','#b1b776']
 // Paint the wear directly into the deck's albedo so it catches the same
 // reflections and shadows as the slabs beneath it.
 export function deckWear(ctx,index,rand) {
+  // Bake canopy shadows into the painted deck. These stay behind
+  // when individual panes fracture.
+  ctx.fillStyle='#27335344'
+  if(index===0) {
+    for(let j=-9;j<=9;j++) {
+      const x=j*.421,y=4.296-Math.abs(x)*.286
+      ctx.fillRect(x+.82*y-.091,-9.18+.37*y,.182,3.97)
+    }
+    for(const z of [-5.5,-7.2,-8.9]) ctx.fillRect(-1.32,z+1.1,7.66,.177)
+  } else if(index===1) {
+    for(const s of [-1,1]) ctx.fillRect(.74+3.32*s,5.12,3.78,2.32)
+  } else {
+    ctx.fillStyle='#27335359'
+    ctx.fillRect(-2.61,-9.31,10.59,4.92)
+  }
   const marks=index===0 ? [[-6,6],[-3,-2],[4,-2],[7,-9],[-6,0],[6,0]] :
     index===1 ? [[-4,8],[4,8],[-6,2],[6,2],[2,-3],[-3,-3],[0,11],[6,-8],[-6,-8]] :
       [[-5,4],[5,4],[-3,-2],[3,-2],[-9,0],[9,0],[2,7],[-2,7]]
@@ -208,7 +223,93 @@ function servicePad(b,x,z,w) {
   })
 }
 
+// The nursery opens to the rear garden. A pitched ridge carries timber
+// shade battens, hanging baskets and the drip line along the glazing.
+function nursery(b) {
+  const green='#4d6b68'
+  for(const z of [-5.5,-7.2,-8.9]) {
+    b.box(0,3.114,z,7.69,.098,.155,green)
+    for(const s of [-1,1]) {
+      b.bar(3.8*s,3.1,0,4.19,z+.077,.154,.154,green)
+      b.bar(1.24*s,3.11,0,4.11,z+.036,.057,.071,zinc)
+      b.box(1.88*s,3.366,z,.08,.51,.09,green)
+    }
+  }
+  for (let j=-9;j<=9;j++) {
+    const x=j*.421,y=4.296-Math.abs(x)*.286
+    b.box(x,y,-7.2,.146,.094,3.97,j%2 ? '#b7926c':'#d2a877')
+  }
+  b.box(0,4.19,-7.2,.171,.129,3.87,green)
+  for (const s of [-1,1]) {
+    b.box(3.813*s,3.152,-7.2,.19,.081,3.96,'#91a6a5')
+    b.box(3.696*s,1.588,-8.854,.06,3.146,.076,green)
+    for(let i=0;i<3;i++) {
+      const x=s*(.36+i*1.35),y=2.77+.092*sin(i*11+s)
+      for(const t of [-1,1]) b.bar(x+t*.107,y+.11,x,3.079,-5.402,.011,.012,ink)
+      b.box(x,y,-5.386,.284,.177,.256,'#b47956',.086,1.26)
+      b.box(x,y+.095,-5.386,.37,.049,.338,'#db9c67',.104)
+      for(let k=0;k<17;k++) {
+        const u=x+.23*sin(k*14), v=y+.146+.084*sin(k*72)
+        b.bar(x,y+.132,u,v,-5.38+.183*cos(k*14),.087,.028,leaf[k%6])
+        if (!(k%3)) b.bar(u,v,u+.04,v-.18-.086*sin(k*10),-5.24,.059,.032,leaf[(k+3)%6])
+      }
+    }
+  }
+}
+
+// Green steel returns connect the platform screens to the overhead
+// girders. Leave a three-metre passage through the centre.
+function concourse(b) {
+  const green='#43716e'
+  b.box(0,3.146,4,10.41,.196,.237,green)
+  b.box(0,3.256,4,10.49,.034,.258,zinc)
+  for(const s of [-1,1]) {
+    b.box(s*3.32,3.199,5.11,3.78,.067,2.32,'#638181')
+    b.box(s*4.4,3.601,4,.143,.872,.183,green)
+    b.bar(s*3.5,3.248,s*4.4,3.91,4.055,.087,.112,green)
+    for(const x of [1.5,3.3,5.1]) b.box(x*s,3.137,5.15,.135,.119,2.29,green)
+    b.box(s*3.3,3.126,6.239,3.8,.13,.12,green)
+    b.box(s*3.3,3.056,6.24,2.96,.059,.096,'#fff1ce')
+    b.box(s*3.3,3.045,4.132,3.56,.038,.028,'#eab24e')
+    for(const x of [1.5,3.3,5.1]) b.box(x*s,.31,4,.117,.32,.118,zinc)
+  }
+  b.box(0,3.244,-3,3.65,.297,.233,green)
+  b.box(0,3.109,-3,3.61,.035,.279,'#f2c25f')
+}
+
+// Installation has reached the lobby. Overhead concrete connects the
+// two existing columns. A clear doorway divides the fixed side lights.
+function entry(b) {
+  b.box(0,3.345,-8,10.59,.347,4.92,'#a4acb6',.021)
+  b.box(0,3.497,-5.526,10.54,.053,.036,'#c8ced3')
+  b.box(0,3.131,-5.8,7.72,.188,.2,steel)
+  b.box(0,3.123,-10.2,7.71,.162,.201,steel)
+  for(let j=-4;j<=4;j++) {
+    b.box(1.143*j,3.155,-8,.046,.041,4.86,steel)
+    for(const z of [-5.52,-10.48]) b.box(1.143*j,3.33,z,.084,.064,.063,steel)
+  }
+  for(const s of [-1,1]) {
+    b.box(5.05*s,3.144,-8,.374,.267,4.82,'#7c828f')
+    for(const z of [-10.2,-8,-5.8]) {
+      b.box(3.8*s,3.015,z,.202,.224,.213,'#a7b2b6')
+      b.box(3.8*s,2.949,z,.223,.051,.219,amber)
+    }
+    b.box(1.14*s,3.037,-5.716,.3,.127,.125,'#d9a264')
+    b.box(2.417*s,3.112,-8.36,.135,.094,2.251,steel)
+    b.box(2.417*s,3.067,-8.36,.103,.055,2.102,'#fff4da')
+    // Visible anchor channels, with temporary caps on the upper slab.
+    for(let j=0;j<3;j++) {
+      const x=s*(.91+1.298*j)
+      b.box(x,3.387,-5.532,.47,.103,.076,'#877669')
+      for(const k of [-1,1]) b.box(x+k*.19,3.384,-5.486,.054,.065,.024,amber)
+      b.box(x,3.706,-5.71,.04,.466,.05,'#795e4f')
+      b.box(x,3.934,-5.71,.105,.062,.1,amber)
+    }
+  }
+}
+
 function garden(b,rand) {
+  nursery(b)
   servicePad(b,7.08,-8.21,.63)
   // The split delivery near the crate and a picnic left by the railing.
   offcuts(b,-6.86,-5.49,.06)
@@ -387,6 +488,7 @@ function siteStores(b,rand) {
 }
 
 function station(b,rand) {
+  concourse(b)
   platforms(b)
   servicePad(b,6.17,-9.21,1.23)
   // Commuters left a wallet and loose copies of the morning edition.
@@ -477,6 +579,7 @@ function station(b,rand) {
 }
 
 function works(b,rand) {
+  entry(b)
   siteStores(b,rand)
   offcuts(b,10.28,-6.62,.03)
   spill(b,1.41,-7.17,-.23)

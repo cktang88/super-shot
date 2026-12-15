@@ -40,6 +40,36 @@ const benches = [[-2.31,8.97,2.48,.69,.54], [-9.34,-3.93,.69,2.48,.54]]
 const boards = [[-1.94,5.82,1.56,.8,.74], [-11.1,-3.29,1.83,.79,.74]]
 const worktops = new Set([...carts, ...benches, ...boards])
 
+// Each bay leaves its posts and lintels in place when a pane breaks.
+// Runs share end posts at corners. The central station bay already has
+// two load-bearing piers. Post footprints participate in pathfinding.
+function glazing(runs) {
+  const panes=[], posts=[]
+  for(const [x,z,X,Z,n,height,piers] of runs) {
+    const dx=(X-x)/n, dz=(Z-z)/n
+    for(let j=0;j<=n;j++) {
+      const u=x+j*dx,v=z+j*dz
+      if (!piers && !posts.some(([a,b])=>Math.hypot(a-u,b-v)<.01))
+        posts.push([u,v,.104,.104,height])
+      if (j<n) panes.push([u+dx/2,v+dz/2,Math.abs(dx)||.08,Math.abs(dz)||.08,height,'glass'])
+    }
+  }
+  return {panes, posts}
+}
+const gardenHouse=glazing([
+  [-3.76,-5.5,3.76,-5.5,4,3.04],
+  ...[-1,1].map(s=>[s*3.76,-5.5,s*3.76,-8.9,2,3.04]),
+])
+const ticketHall=glazing([
+  [-1.7,-3,1.7,-3,1,3.08,true],
+  ...[-1,1].map(s=>[s*1.5,4,s*5.1,4,2,3.08]),
+])
+const lobby=glazing([-1,1].flatMap(s=>[
+  [s*1.14,-5.8,s*3.8,-5.8,1,3.07],
+  [s*3.8,-5.8,s*3.8,-10.2,2,3.07],
+]))
+const jambs=new Set([...gardenHouse.posts,...ticketHall.posts,...lobby.posts])
+
 // World coordinates in metres. Cover dimensions are measured at the base.
 export const maps = [
   {
@@ -49,11 +79,10 @@ export const maps = [
       [-7.5, 0.4, 2, 2, 4.6], [7.5, 0.4, 2, 2, 4.6],
       [-3.6, -2.2, 2.5, 1.6, 1.05], [3.7, -2.2, 2.5, 1.6, 1.05],
       [-5.6, -8.8, 1.8, 1.8, 3.9], [6.5, -8.6, 2.4, 1.4, 1.05],
-      [-.82, -2.2, 3.06, 1.6, 2.14], ...terraces, ...carts,
+      [-.82, -2.2, 3.06, 1.6, 2.14], ...terraces, ...carts, ...gardenHouse.posts,
     ],
     props: [
-      [-4.95,1.75,.08,3.3,2.52,'glass'],[4.95,1.75,.08,3.3,2.52,'glass'],
-      [-1.9,-5.5,3.72,.08,2.7,'glass'],[1.9,-5.5,3.72,.08,2.7,'glass'],
+      ...gardenHouse.panes,
       [6.25,-2.6,.64,.64,.92,'core'],[-7.8,-5.2,1.16,1.16,1.1,'crate'],
       [-3.05,-2.2,.65,.65,1.07,'vase',1.05],[8.1,9.1,.65,.65,1.07,'vase'],
     ],
@@ -76,11 +105,10 @@ export const maps = [
       [-6, 1.1, 1.5, 3.2, 1.05], [6, 1.1, 1.5, 3.2, 1.05],
       [-2.4, -3, 1.4, 1.4, 3.4], [2.4, -3, 1.4, 1.4, 3.4],
       [5.8, -9.8, 3, 1.8, 1.05], [-5.8, -9.8, 3, 1.8, 1.05],
-      ...stationWalls, ...benches,
+      ...stationWalls, ...benches, ...ticketHall.posts,
     ],
     props: [
-      [-3.3,4,3.6,.08,2.5,'glass'],[3.3,4,3.6,.08,2.5,'glass'],
-      [0,-3,3.4,.08,2.55,'glass'],[-5.3,-5.7,.08,4,2.55,'glass'],
+      ...ticketHall.panes,
       [7.8,-4.7,.64,.64,.92,'core'],[-8,7.6,.64,.64,.92,'core'],
       [5.9,1.75,1.1,1.1,1.1,'crate',1.05],[-6.2,1.9,.67,.67,1.15,'vase',1.05],
     ],
@@ -104,11 +132,10 @@ export const maps = [
       [-9, -0.5, 2.6, 2.6, 5.2], [9, -0.5, 2.6, 2.6, 5.2],
       [2.8, -2.7, 2, 1.2, 1.05], [-2.8, -2.7, 2, 1.2, 1.05],
       [5.9, -8.2, 2, 2, 3.6], [-5.9, -8.2, 2, 2, 3.6],
-      ...formwork, ...boards,
+      ...formwork, ...boards, ...lobby.posts,
     ],
     props: [
-      [-7,3.5,2.6,.08,2.55,'glass'],[7,3.5,2.6,.08,2.55,'glass'],
-      [0,-5.8,5.2,.08,2.55,'glass'],[-3.8,-8,.08,4.5,2.55,'glass'],[3.8,-8,.08,4.5,2.55,'glass'],
+      ...lobby.panes,
       [7.2,.2,.64,.64,.92,'core'],[-7,-3.15,.64,.64,.92,'core'],
       [-10.8,-9.2,1.2,1.2,1.2,'crate'],[8.5,7.73,.68,.68,1.04,'crate',1.05],
     ],
@@ -826,7 +853,30 @@ function screen(b,[x,z,w,d,h],index,parent) {
 
 function cover(b,map,pal,index,parent) {
   let id=0
+  const trim=['#557671','#3d6869','#6f7682'][index]
+  for (const [x,z,w,d,h,kind] of map.props) if (kind==='glass') {
+    const span=Math.max(w,d)
+    b.at(x,0,z,d>w?PI/2:0,()=>{
+      // Cushion strip and brushed threshold sit below the open path.
+      b.box(0,.019,0,span,.038,.126,trim,.008)
+      b.box(0,.045,0,span,.016,.083,silver)
+      b.box(0,h+.015,0,span+.08,.164,.158,trim,.012)
+      b.box(0,h-.063,0,span,.025,.174,steel)
+      for (const s of [-1,1]) {
+        b.box((span*.5-.123)*s,.083,0,.118,.067,.089,steel)
+        b.box((span*.5-.123)*s,h-.102,0,.118,.092,.089,silver)
+      }
+    })
+  }
   for (const box of map.boxes) {
+    if (jambs.has(box)) {
+      const [x,z,w,d,h]=box
+      b.box(x,h/2,z,w,h,d,trim,.009)
+      b.box(x,.13,z,.144,.26,.144,steel,.017)
+      b.box(x,.265,z,.154,.029,.154,silver)
+      b.box(x,h-.113,z,.141,.188,.141,trim,.01)
+      continue
+    }
     if (worktops.has(box)) {
       furniture(b,box,index)
       continue
