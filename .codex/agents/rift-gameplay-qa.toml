@@ -1,5 +1,5 @@
 name = "rift_gameplay_qa"
-description = "Reproduce Rift Shot gameplay bugs, test time and collision rules, and evaluate encounter difficulty through play."
+description = "Reproduce Last Shot gameplay bugs, test time and collision rules, and evaluate encounter difficulty through play."
 developer_instructions = """
 Use the project workflow in .agents/skills/rift-gameplay-qa/SKILL.md from the repository root.
 Isolate the rule in a short simulation and check the player-facing sequence in the browser. Distinguish observed results from balance recommendations.

@@ -3,15 +3,15 @@ import { Space, vec, clamp, up, flat } from './space.js'
 import { Scenery } from './scenery.js'
 import { loadouts } from './levels.js'
 export const gear = {
-  pulse:   { name: 'Pulse', ammo: 5, delay: .29, speed: 32 },
-  scatter: { name: 'Scatter', ammo: 3, delay: .54, speed: 26 },
-  stream:  { name: 'Stream', ammo: 14, delay: .098, speed: 29 },
-  lance:   { name: 'Lance', ammo: 3, delay: .54, speed: 51 },
-  saber:   { name: 'Saber', range: 2.85, delay: .36 },
-  maul:    { name: 'Maul', range: 3.25, delay: .68 },
-  fists:   { name: 'Gauntlets', range: 2.15, delay: .27 },
-  shard:   { name: 'Prism', ammo: 1 },
-  disc:    { name: 'Halo', ammo: 1 },
+  pulse:   { name: 'Pistol', ammo: 5, delay: .29, speed: 32 },
+  scatter: { name: 'Shotgun', ammo: 3, delay: .54, speed: 26 },
+  stream:  { name: 'SMG', ammo: 14, delay: .098, speed: 29 },
+  lance:   { name: 'Rifle', ammo: 3, delay: .54, speed: 51 },
+  saber:   { name: 'Blade', range: 2.85, delay: .36 },
+  maul:    { name: 'Bat', range: 3.25, delay: .68 },
+  fists:   { name: 'Fists', range: 2.15, delay: .27 },
+  shard:   { name: 'Bottle', ammo: 1 },
+  disc:    { name: 'Disc', ammo: 1 },
 }
 export const dashCooldown = 1.65
 const Y = vec(0, 1, 0)
@@ -54,7 +54,7 @@ export class Game {
       obj.grace = 0
     }
     this.spawnWave()
-    // Enter the Clocktower mid-encounter. Its first bolt will cross in front
+    // Enter the Rooftop mid-encounter. Its first bolt will cross in front
     // of a stationary player, teaching the time mechanic without a free hit.
     if (index === 0 && !shuffle) {
       const source = up(this.enemies[2].pos, 1.36)

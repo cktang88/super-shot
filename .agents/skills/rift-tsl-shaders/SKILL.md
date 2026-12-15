@@ -1,9 +1,9 @@
 ---
 name: rift-tsl-shaders
-description: Develop, debug and profile Rift Shot shaders, procedural effects and lighting passes in Three.js Shading Language. Use for WebGPU or WebGL2 rendering changes. Use the animation review skill for pose timing.
+description: Develop, debug and profile Last Shot shaders, procedural effects and lighting passes in Three.js Shading Language. Use for WebGPU or WebGL2 rendering changes. Use the animation review skill for pose timing.
 ---
 
-# Rift Shot shader development
+# Last Shot shader development
 
 Work from the repository root. Define a visible goal the player can judge, such as distinguishing an incoming bolt against both a dark arch and a sunlit window.
 

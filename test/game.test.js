@@ -64,7 +64,7 @@ test('a crate blocks walking, but supports a landing after a jump', () => {
   assert.equal(game.air, 0)
 })
 
-test('caster cooldowns limit fire and only Stream repeats while held', () => {
+test('cooldowns limit fire and only the SMG repeats while held', () => {
   for (const index of maps.keys()) {
     const { game } = start(index)
     const { kind, ammo } = game.item
@@ -132,7 +132,7 @@ test('dash, disarm a sentinel, catch the tumbling relic and finish the encounter
   assert.deepEqual(events.filter(e => e !== 'near'), ['dash', 'disarm', 'catch', 'fire', 'kill'])
 })
 
-test('throwing a caster disarms the opponent and leaves the player unarmed', () => {
+test('throwing a held weapon disarms the opponent and leaves the player unarmed', () => {
   const { game, events } = start()
   game.toss()
   assert.equal(game.item.kind, 'fists')
@@ -142,7 +142,7 @@ test('throwing a caster disarms the opponent and leaves the player unarmed', () 
   assert.equal(game.enemies[0].kind, 'fists')
 })
 
-test('the Prism bursts on impact and is consumed', () => {
+test('the bottle bursts on impact and is consumed', () => {
   const { game, events } = start()
   game.update(1.44, { x: -1, z: 0 })
   game.take()
@@ -159,7 +159,7 @@ test('the Prism bursts on impact and is consumed', () => {
   assert.ok(!game.drops.some(d => d.kind === 'shard'))
 })
 
-test('the Skyrail lance passes through a target and stays in flight', () => {
+test('the High Line rifle passes through a target and stays in flight', () => {
   const { game } = start(1)
   game.take()
   game.update(.15, idle)

@@ -1,0 +1,266 @@
+import * as T from 'three/webgpu'
+import { Masonry, paint, paper, patina, randomGenerator, stroke, brush, wash, haze } from './kit.js'
+
+// Banking hall, customer desks and mezzanine. The upper floor spans three staircases.
+const gallery = [
+  [0, -12.5, 28, 5, .49, 3.11],
+  [-11.5, -4, 5, 12, .49, 3.11], [11.5, -4, 5, 12, .49, 3.11],
+]
+const pillars = [-1, 1].flatMap(s => [
+  [s * 9.6, 1.32, 1.16, 1.26, 3.11],
+  [s * 9.6, -10.6, 1.18, 1.16, 3.11],
+  [s * 4.64, -12.5, 1.08, 1.42, 3.11],
+])
+const desks = [-1, 1].flatMap(s => [
+  [s * 4.45, 4.27, 4.1, 1.08, 1.08],
+  [s * 5.74, -.34, 4.1, 1.08, 1.08],
+  [s * 6.25, -10.7, 3.28, 1.08, 1.08, 3.6],
+  [s * 11.5, -4.3, 1.08, 4.1, 1.08, 3.6],
+])
+const counter = [-5.75, 10.28, 3.1, 2.15, 1.09]
+const booth = [6.2, 10.1, 2.2, 1.9, 1.25]
+export const map = {
+  bounds: [14, 15], start: [0, 13, 0],
+  boxes: [...gallery, ...pillars, ...desks, counter, booth],
+  stairs: [[0, -6.5, 6, 7, 3.6, '-z'], [-11.5, 5.5, 4, 7, 3.6, '-z'], [11.5, 5.5, 4, 7, 3.6, '-z']],
+  items: [[-1.62, 10.26, 'saber'], [8.3, 12.4, 'disc'], [-8.6, 5.6, 'stream'],
+    [2.5, 2.13, 'scatter'], [-4.4, -6.4, 'shard'], [12, -12.75, 'lance', 3.6],
+    [-10.25, -.23, 'pulse', 3.6], [10.3, -6.58, 'maul', 3.6], [0, -14, 'lance'], [-2, -11.4, 'disc', 3.6]],
+  props: [
+    [-2.54, 7.04, 2.7, .07, 2.36, 'glass'], [4.05, 7.04, 2.58, .07, 2.36, 'glass'],
+    [3.62, -2.68, .07, 3.18, 2.46, 'glass'], [-3.62, -2.68, .07, 3.18, 2.46, 'glass'],
+    [0, -10.26, 5.78, .07, 2.5, 'glass', 3.6], [9.33, -3.4, .07, 4.7, 2.21, 'glass', 3.6],
+    [-9.33, -3.4, .07, 4.7, 2.21, 'glass', 3.6],
+    [7.54, 4.28, .85, .85, 1.25, 'core'], [-7.12, -7, .85, .85, 1.25, 'core'],
+    [-8.9, -11.7, .85, .85, 1.25, 'core', 3.6],
+    [-3.67, 10.55, .65, .65, 1.1, 'vase'], [5.64, -7.53, 1.2, 1.2, 1.2, 'crate'],
+  ],
+  spawns: [[0, 6.92], [-5.1, 5.69], [6.04, 5.75], [10.12, .86, 3.6], [-10.93, 1.07, 3.6],
+    [0, -12.06, 3.6], [-7.09, -3.72], [6.73, -3.67], [-11.6, -9, 3.6], [11.31, -8.91, 3.6],
+    [8.17, 8.76], [-8.08, 8.81], [-7.33, -13.75, 3.6], [7.35, -13.82, 3.6],
+    [-7.08, -12.16], [10.91, -6.75], [8.82, 13.57], [-10.53, 13.52], [0, -.37]],
+  waves: [
+    [[0,'saber',0], [1,'pulse',0], [3,'stream',0], [10,'maul',2.65], [4,'pulse',2.9]],
+    [[4,'scatter',0], [7,'saber',0], [5,'lance',0], [11,'saber',2.4], [9,'stream',2.8], [18,'maul',4.7]],
+    [[8,'lance',0], [10,'maul',0], [1,'scatter',0], [3,'saber',2.5], [6,'stream',2.75],
+      [13,'lance',4.8], [14,'maul',5.15], [17,'saber',7.25]],
+  ],
+}
+
+
+const {PI}=Math
+const ink='#43546d', steel='#7e90a2', slate='#627591', led='#fffde7'
+const light='#d9e3eb', ice='#edf2f6', marble='#bdc8d1', silver='#a4adbb'
+const sides=[-1,1]
+
+function floor(parent,rand) {
+  const c = paper(2048)
+  c.scale(2048 / 28, 2048 / 30)
+  c.translate(14, 15)
+  c.fillStyle = '#a5afc3'
+  c.fillRect(-14, -15, 28, 30)
+  for (let i = -7; i < 7; i++) {
+    for (let j = -8; j <= 7; j++) {
+      const x = i * 2, z = j * 2 + (i % 2)
+      c.fillStyle = ['#afbcd0','#b8c4d5','#b4bfd4','#b8c7dc'][Math.floor(rand()*4)]
+      c.fillRect(x + .009, z + .009, 1.982, 1.982)
+      stroke(c, '#ffffff80', .014, x, z + 2, x, z, x + 2, z)
+    }
+  }
+
+
+  // Long bars of skylight and the soft directional shadows of the mullions.
+  for (let i=-4;i<=4;i++) {
+    const x = i*4
+    c.fillStyle = '#fff8eb42'
+    c.beginPath()
+    c.moveTo(x,-15);c.lineTo(x+3.76,-15);c.lineTo(x+11.76,15);c.lineTo(x+8,15)
+    c.fill()
+  }
+  for (const s of sides) {
+    const g=wash(c,['#2833497a','#36475e00'],s*10,0,s*6,0)
+    c.fillStyle=g
+    c.fillRect(s*6,-15,s*8,30)
+  }
+  c.fillStyle=wash(c,['#34426794','#4f617800'],0,-10,0,-7)
+  c.fillRect(-14,-15,28,9)
+  for (const [x,z,w,d,h,y] of map.boxes) if (!y) {
+    for (let j=0;j<10;j++) {
+      const k=.04*j
+      c.fillStyle='#0c19320d'
+      c.fillRect(x-w/2-k,z-d/2-k,w+2*k,d+2*k)
+    }
+  }
+  for (let i=0;i<1700;i++) brush(c,rand()*28-14,rand()*30-15,rand()*.52,.018,rand()*.08,'#42546c10',rand)
+  for (const s of sides) {
+    c.fillStyle = '#8094a0'
+    c.fillRect(s*2.5,-3,.04,18)
+    c.fillRect(s*2.62,-3,.018,18)
+  }
+  const tile = new T.Mesh(new T.PlaneGeometry(28,30), new T.MeshBasicMaterial({map:paint(c)}))
+  tile.rotation.x=-PI/2
+  parent.add(tile)
+}
+
+function sign(parent,x,y,z,yaw,w,h,text,bg='#465872',fg='#f7faff') {
+  const c=paper(1024,Math.round(1024*h/w))
+  c.fillStyle=bg
+  c.fillRect(0,0,1024,c.canvas.height)
+  c.textAlign='center'
+  c.textBaseline='middle'
+  c.fillStyle=fg
+  c.font='bold '+Math.floor(c.canvas.height*.61)+'px Arial, sans-serif'
+  c.fillText(text,512,c.canvas.height*.54,930)
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:paint(c)}))
+  m.position.set(x,y,z)
+  m.rotation.y=yaw
+  parent.add(m)
+}
+
+function fixtures(b) {
+  for (const [x,z,w,d,h,y] of gallery) {
+    b.box(x,y+h/2,z,w,h,d,steel)
+    b.box(x,y+.09,z,w+.04,.18,d+.04,ink)
+    b.box(x,y+.196,z,w+.05,.048,d+.05,led)
+    b.box(x,y+h-.05,z,w+.01,.1,d+.01,marble)
+    for (let t=-2;t<=2;t++) {
+      b.box(x+(x?0:t*4.85),y-.02,z+(x?t*2:0),2.5,.04,.16,led)
+    }
+  }
+  for (const [x,z,w,d,h] of pillars) {
+    b.box(x,h/2,z,w-.06,h,d-.06,marble,.025)
+    b.box(x,.12,z,w,.24,d,slate)
+    for (const s of sides) b.box(x+s*w*.4, h/2,z,.015,h,d-.045,steel)
+    b.box(x,2.41,z,w,.08,d,ink)
+  }
+  for (const [x,z,w,d,rise] of map.stairs) {
+    const n=20
+    for (let j=1;j<=n;j++) {
+      const h=j*rise/n, at=z+d*.5-(j-.5)*d/n
+      b.box(x,h/2,at,w,h,d/n,steel)
+      b.box(x,h-.018,at,w,.04,d/n+.022,marble)
+      for (const s of sides) {
+        b.box(x+s*(w*.5-.12),h+.003,at,.17,.017,d/n+.026,ink)
+        b.box(x+s*(w*.5-.2),h-.03,at,.07,.054,d/n+.035,led)
+      }
+    }
+    for (const s of sides) b.box(x+s*w*.5,.56,z-d*.5,.082,1.1,d*.025,light)
+  }
+  for (const [x,z,w,d,h,y=0] of [...desks,counter,booth]) {
+    b.at(x,y,z,w<d ? -PI*.5*Math.sign(x):0,()=>{
+      const a=Math.max(w,d), f=Math.min(w,d)
+      b.box(0,h*.45,0,a-.15,h*.89,f-.1,steel,.045)
+      b.box(0,.078,0,a-.1,.16,f,ink,.03)
+      b.box(0,h*.56,.035,a-.22,h*.41,f-.07,slate)
+      b.box(0,h*.87,0,a,.11,f,light,.024)
+      for(let j=-1;j<=1;j+=2) {
+        const u=j*a*.25
+        b.box(u,h*.97,.1,.65,.07,.48,ice)
+        b.box(u+.06,h*.97,.18,.48,.074,.2,silver)
+        b.box(u,h*.44,0,.81,.38,f-.01,steel)
+        for(let k=0;k<3;k++) b.box(u,.37+.12*k,0,.25,.025,f+.01,marble)
+      }
+      b.box(0,h*.958,-.34,a*.91,.084,.105,slate)
+    })
+  }
+}
+
+function lobby(b,parent,rand) {
+  // Window grid, exterior towers and concrete lintels on the two street walls.
+  for (const s of sides) {
+    b.at(s*14.24,0,0,-s*PI/2,()=>{
+      b.panel(0,7,-10,60,32,ice)
+      for (let j=-7;j<=7;j++) {
+        const x=j*3.1, y=rand()*11+1
+        b.box(x,y*.5,-4-rand()*3,3.2,y,1.2,'#c0d3df')
+        for (let f=0;f<y;f++) b.panel(x,f,-3.04,2.94,.69,'#abbfd0')
+      }
+      b.box(0,.45,0,30,.9,.48,slate)
+      for (let j=-7;j<=7;j++) {
+        b.box(j*2.1,5.6,0,.074,11.2,.37,steel)
+        if(j%3===0) {
+          b.box(j*2.1,5.6,0,.48,11.2,.49,light)
+          b.box(j*2.1,5.6,.24,.21,11.2,.045,steel)
+        }
+      }
+      for (const y of [1,3.6,6.65,9.6]) b.box(0,y,0,30,.096,.29,slate)
+      for (const x of [-11.3,-5,1.3,7.6,13.9]) {
+        b.box(x,1.84,.03,1.67,3.68,.42,steel)
+        b.box(x,2.12,.16,1.55,2.67,.32,marble)
+        b.panel(x,2.25,.33,1.14,.68,ink)
+        b.panel(x,2.26,.34,.97,.52,ice)
+        b.panel(x,1.66,.34,.49,.08,ink)
+      }
+    })
+  }
+  for(const s of sides) b.at(0,0,s*15.22,s<0?0:PI,()=>{
+    b.box(0,6.2,-.12,28,12.4,.4,light)
+    for(let i=-7;i<=7;i++) {
+      b.box(i*2,5.9,.1,.028,11.8,.11,steel)
+      b.panel(i*2,10.69,.19,1.88,2.34,led)
+    }
+    for (const j of [-1,0,1]) {
+      const y=s<0?3.6:0
+      b.box(j*3.6,y+1.58,.18,2.97,3.16,.22,slate)
+      for (const k of sides) b.box(j*3.6+k*.654,y+1.42,.25,1.286,2.84,.14,silver)
+      b.panel(j*3.6,y+3,.3,.46,.1,led)
+      b.box(j*3.6+1.58,y+1.24,.19,.118,.37,.12,steel)
+    }
+    if(s<0) {
+      b.box(0,1.44,.08,17,2.88,.13,steel)
+      for(let j=-6;j<=6;j++) for(let k=0;k<6;k++) {
+        b.panel(j*1.23,k*.45+.24,.2,1.18,.414,silver)
+        b.panel(j*1.23,k*.45+.24,.21,.19,.05,ink)
+      }
+    }
+    for(const s of sides) {
+      b.box(s*8.5,5.65,.02,4.5,11.3,.32,slate)
+      for(let j=-10;j<=10;j++) b.box(s*8.5+j*.202,5.6,.195,.124,11.2,.066,marble)
+      for(const y of [3.6,6.77]) b.box(s*8.5,y,.21,4.6,.125,.083,light)
+    }
+  })
+  sign(parent,0,8.26,-14.95,0,10.5,1.74,'N O R T H B A N K','#d7e2e8','#4b5e70')
+  sign(parent,0,4.8,14.95,PI,9.7,1.58,'N O R T H B A N K')
+  for (const s of sides) {
+    sign(parent, s*11.35, 5.44,-14.97,0,3.08,1.32,s<0?'01   CREDIT':'02   TRUST')
+    sign(parent, s*5.25, 1.86,-14.94,0,3.86,.66,'PRIVATE   /   01')
+  }
+  b.box(0,11.7,0,29,.34,31,silver)
+  for(let j=-4;j<=4;j++) {
+    b.box(j*3,11.42,0,.24,.45,30,steel)
+    b.box(0,11.38,j*3.6,28,.46,.23,marble)
+    for(let i=-4;i<=4;i++) b.box(j*3+1,11.16,i*3.6,.12,.065,2.33,led)
+  }
+}
+
+export function build(scene) {
+  const parent = new T.Group()
+  parent.name='Northbank'
+  const {background,fog}=scene
+  scene.add(parent)
+  scene.background=new T.Color('#e8edf4')
+  scene.fog=new T.Fog('#dcedfa',6,51)
+  const rand=randomGenerator(348)
+  floor(parent,rand)
+  const b=new Masonry()
+  fixtures(b)
+  lobby(b,parent,rand)
+  b.mesh(parent,patina())
+  const animate=[]
+  haze(parent,[[13,7,-7],[-13,7,-5],[0,11,-8]],{trim:led},rand,animate)
+  return {
+    update(time) { for (const tick of animate) tick(time) },
+    dispose() {
+      scene.remove(parent)
+      scene.background=background
+      scene.fog=fog
+      const assets=new Set()
+      parent.traverse(obj=>{
+        if (obj.geometry && !obj.isSprite) assets.add(obj.geometry)
+        if (obj.material) assets.add(obj.material)
+        if (obj.material?.map) assets.add(obj.material.map)
+      })
+      assets.forEach(asset=>asset.dispose())
+    },
+  }
+}

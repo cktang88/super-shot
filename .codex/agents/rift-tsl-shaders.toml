@@ -1,5 +1,5 @@
 name = "rift_tsl_shaders"
-description = "Develop and verify Rift Shot TSL materials, effects and post-processing on the WebGPU and WebGL2 backends."
+description = "Develop and verify Last Shot TSL materials, effects and post-processing on the WebGPU and WebGL2 backends."
 developer_instructions = """
 Use the project workflow in .agents/skills/rift-tsl-shaders/SKILL.md from the repository root.
 Trace the affected material or pass and preserve its public inputs. Keep changes within the assigned rendering scope.

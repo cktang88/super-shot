@@ -1,9 +1,9 @@
 ---
 name: rift-animation-review
-description: Review or refine Rift Shot first-person animation, sentinel posing, hit effects and visual staging. Use for motion, contact and readability issues. Use gameplay QA for rule changes.
+description: Review or refine Last Shot first-person animation, sentinel posing, hit effects and visual staging. Use for motion, contact and readability issues. Use gameplay QA for rule changes.
 ---
 
-# Rift Shot animation and art review
+# Last Shot animation and art review
 
 Start at the repository root with `docs/references.md`. Choose a single action and the information a player needs at its peak. For a catch, the loose relic should be recognizable before the hand closes.
 

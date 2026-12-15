@@ -1,9 +1,9 @@
 ---
 name: rift-gameplay-qa
-description: Reproduce and test Rift Shot gameplay, simulation clocks, pickups, movement, encounter difficulty and browser controls. Use for regressions or balance changes. Use the shader skill for rendering defects.
+description: Reproduce and test Last Shot gameplay, simulation clocks, pickups, movement, encounter difficulty and browser controls. Use for regressions or balance changes. Use the shader skill for rendering defects.
 ---
 
-# Rift Shot gameplay QA
+# Last Shot gameplay QA
 
 From the repository root, run `node --test` and `npm run build`. Record the actual test count. Read `src/game.js` for simulation behavior, `src/space.js` for collision and `src/main.js` for browser input.
 

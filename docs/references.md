@@ -1,6 +1,6 @@
 # Visual and motion studies
 
-These are viewing references. All characters, scenes, models, interface art, animation curves and audio in Rift Shot are original to this project.
+These are viewing references. All characters, scenes, models, interface art, animation curves and audio in Last Shot are original to this project.
 
 ## Reading fast action
 
@@ -19,5 +19,5 @@ I sampled frames from six official trailers and the short embedded loops on the 
 ## Arena layout and encounter timing
 
 * **Orientation after a fast turn.** The art director's diagrams in [MCD Devlog 13](https://steamcommunity.com/games/690040/announcements/detail/1647632012678576682) show how changing wall heights and silhouettes distinguishes four sides of a room. Try a high clock face opposite a low bank of windows. Check whether a player can point back to the entry after a spin.
-* **Two floors in one view.** The [Mirror Update](https://steamcommunity.com/games/690040/announcements/detail/1586823910672127555) and [Whoof Update](https://steamcommunity.com/games/690040/announcements/detail/3074151724715665711) show stairs, elevated walkways and open interiors. For Rift Shot, frame an upper gallery from the ground floor and keep the lower route visible from its landing. Let players spot a climbing sentinel before it reaches the top.
+* **Two floors in one view.** The [Mirror Update](https://steamcommunity.com/games/690040/announcements/detail/1586823910672127555) and [Whoof Update](https://steamcommunity.com/games/690040/announcements/detail/3074151724715665711) show stairs, elevated walkways and open interiors. For Last Shot, frame an upper gallery from the ground floor and keep the lower route visible from its landing. Let players spot a climbing sentinel before it reaches the top.
 * **A predictable opening, then variation.** [MCD Devlog 16](https://steamcommunity.com/games/690040/announcements/detail/1694940102908299040) explains the team's scripted introductions and variable arenas. [Xbox Wire's hands-on SUPERHOT preview](https://news.xbox.com/en-us/2016/03/25/a-closer-look-at-superhot/) describes the escalating pressure. Stage one clear disarm and catch first. Then stagger arrivals from different heights, testing that each warning stays visible when movement speeds up time.

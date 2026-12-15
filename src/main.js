@@ -34,13 +34,13 @@ const body = document.body
 const touch = matchMedia('(pointer:coarse)').matches
 const posters = ["/arena-0.webp","/arena-1.webp","/arena-2.webp","/arena-3.webp","/arena-4.webp","/arena-5.webp"]
 const load = () => {
-  try { return JSON.parse(localStorage.getItem('rift-shot')) ?? {} }
+  try { return JSON.parse(localStorage.getItem('last-shot')) ?? {} }
   catch { return {} }
 }
 const settings = { quality:'auto', master:84, music:58, sensitivity:50, shake:true, difficulty:1,
   muted:false, scores:{}, ...load() }
 const save = () => {
-  try { localStorage.setItem('rift-shot',JSON.stringify(settings)) } catch {}
+  try { localStorage.setItem('last-shot',JSON.stringify(settings)) } catch {}
   audio.volume(settings.muted ? 0 : settings.master/100,settings.music/100)
   const mute = settings.muted || !settings.master
   $('#mute').innerHTML = icon(mute ? 'off' : 'sound')
@@ -70,42 +70,43 @@ const select = (id,title,options) => `<label>${title}<select name="${id}">${opti
 const fmt = n => n.toLocaleString('en-US')
 
 function show(name) {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   screen = name
   focus = -1
   $('#overlay').hidden = !name
   body.dataset.mode = mode
   $('#hud').hidden = mode !== 'play'
-  if (!name) { delete body.dataset.panel; return }
+  if (!name) { panel.replaceChildren(); delete body.dataset.panel; return }
   body.dataset.panel = name
   let html
   const arenaName = arenas[level]
   switch(name) {
     case 'loading':
-      html = `<h2>${arenaName}</h2><div class="loader"></div><p>Preparing arena</p>`
+      html = `<h2>${arenaName}</h2><div class="loader"></div><p>Loading location</p>`
       break
     case 'error':
       html = `<h2>Renderer unavailable</h2><p>This game needs WebGPU or WebGL2. Check graphics acceleration in your browser settings.</p>${action('home','Main menu')}`
       break
     case 'arenas':
-      html = heading('Arena select')+`<div id="stages">${arenas.map((a,i)=>{
+      html = heading('Locations')+`<div id="stages">${arenas.map((a,i)=>{
         const best = settings.scores[rankKey(i,endless,settings.difficulty)]
-        return `<button data-act="level" data-level="${i}"><img src="${posters[i]}" alt=""><span><small>0${i+1}</small>${a}</span><small>${best?'Best  '+fmt(best):loadouts[i]+'  /  Start'}</small></button>`
+        return `<button data-act="level" data-level="${i}"><img src="${posters[i]}" alt=""><span><small>0${i+1}</small>${a}</span><small>${best?'Best  '+fmt(best):gear[loadouts[i]].name+'  /  Start'}</small></button>`
       }).join('')}</div><div class="row"><button data-act="waves" aria-pressed="${!endless && !shuffle}">Scripted</button>
         <button data-act="shuffle" aria-pressed="${shuffle}">Shuffle</button>
-        <button data-act="endless" aria-pressed="${endless}">Endless</button></div><p>${shuffle?'Choose an arena for three randomized waves. Enemy roles, entrances and timing change on every run.':endless?'Survive escalating waves. Recover one life every three waves.':'Select an arena to begin. Clear all three waves to advance.'}</p>`
+        <button data-act="endless" aria-pressed="${endless}">Endless</button></div><p>${shuffle?'Choose a location for three randomized waves. Enemy roles, entrances and timing change on every run.':endless?'Survive escalating waves. Recover one life every three waves.':'Pick a location to begin. Clear all three waves to advance.'}</p>`
       break
     case 'controls': {
-      const binds = touch ? [['Left stick','Move'],['Swipe','Look'],['Fire','Cast or strike'],['Toss','Throw relic'],['Grab','Take or disarm'],['Parry','Punch or reflect'],['Dash','Dodge'],['Jump','Vault cover']] :
-        [['W A S D','Move'],['Mouse','Look'],['Left click','Cast or strike'],['Right click','Throw relic'],['E','Take or disarm'],['F','Punch or reflect'],['Shift','Dash'],['Space','Jump'],['C','Crouch'],['R','Retry'],['Esc','Pause'],['↑ ↓ ← →','Keyboard aim']]
-      html = heading('How to play')+`<p>Clear the sentinels. Stand still to slow time. Moving and attacking speed it up again.</p>
+      const binds = touch ? [['Left stick','Move'],['Swipe','Look'],['Fire','Fire or strike'],['Toss','Throw item'],['Grab','Take or disarm'],['Parry','Punch or reflect'],['Dash','Dodge'],['Jump','Vault cover']] :
+        [['W A S D','Move'],['Mouse','Look'],['Left click','Fire or strike'],['Right click','Throw item'],['E','Take or disarm'],['F','Punch or reflect'],['Shift','Dash'],['Space','Jump'],['C','Crouch'],['R','Retry'],['Esc','Pause'],['↑ ↓ ← →','Keyboard aim']]
+      html = heading('How to play')+`<p>Take out each crew. Stand still to slow time. Moving and attacking speed it up again.</p>
         <div id="binds">${binds.map(([k,v])=>`<div><kbd>${k}</kbd>${v}</div>`).join('')}</div>
-        <p>Disarm up close, then grab again to catch the relic in flight. Throw empty casters to knock gear loose. Parry a red bolt to send it back. Dash through glass or break a glowing cell to blast nearby sentinels.</p>
-        ${action('gear','View relics  →')}`
+        <p>Disarm up close, then grab again to catch the weapon in flight. Throw empty weapons to knock gear loose. Parry a red shot to send it back. Dash through glass or hit an orange drum for a chain reaction.</p>
+        ${action('gear','Loadout guide  →')}`
       break
     }
     case 'gear':
-      html = heading('Relics')+'<div id="catalog">'+
-        ['Five precise pulses','A spreading fan of light','Hold to cast a rapid stream','Pierces a line of sentinels','Slash and reflect','Breaks armor in one swing','Throw for a burst on impact','Curves back to your open hand','Disarm, then strike again'].map((text,i)=>
+      html = heading('Loadout')+'<div id="catalog">'+
+        ['Five shots','A wide burst','Hold for automatic fire','Pierces multiple targets','Slash and reflect','Staggers a whole group','Throw for a burst on impact','Curves back to your open hand','Disarm, then strike again'].map((text,i)=>
           `<div><strong>${Object.values(gear)[i].name}</strong>${text}</div>`).join('')+'</div>'
       break
     case 'settings':
@@ -126,10 +127,10 @@ function show(name) {
       const won = name==='won'
       const best = settings.scores[rankKey(level,endless,game.difficulty)]
       html = `<small>${arenaName} &nbsp; / &nbsp; Wave ${game.wave}</small>
-        <h2>${won?'Arena clear':'Time fractured'}</h2><div class="total">${fmt(game.score)} <small>PTS &nbsp; / &nbsp; Best ${fmt(best)}</small></div>
-        <div id="stats"><div>${game.kills}<small>Shattered</small></div><div>×${game.bestCombo}<small>Best chain</small></div>
+        <h2>${won?'Area clear':'Run over'}</h2><div class="total">${fmt(game.score)} <small>PTS &nbsp; / &nbsp; Best ${fmt(best)}</small></div>
+        <div id="stats"><div>${game.kills}<small>Eliminations</small></div><div>×${game.bestCombo}<small>Best chain</small></div>
         <div>${game.catches}<small>Catches</small></div><div>${game.parries}<small>Parries</small></div></div>`+
-        (won?primary('next',level===arenas.length-1?'Endless':'Next arena')+action('retry','Replay arena'):primary('retry','Try again'))+
+        (won?primary('next',level===arenas.length-1?'Endless':'Next location')+action('retry','Play again'):primary('retry','Try again'))+
         action('home','Main menu')
       break
     }
@@ -248,9 +249,9 @@ function event(name,data) {
     case 'disarm': toast('Disarmed'); break
     case 'parry': toast('Reflected'); break
     case 'cancel': toast('Intercepted'); break
-    case 'wave': notice('Wave 0'+game.wave); break
+    case 'wave': notice('Wave '+game.wave); break
     case 'clear': notice('Wave clear'); break
-    case 'dry': toast('Empty  ·  Throw relic'); break
+    case 'dry': toast('Empty  ·  Throw item'); break
   }
 }
 
@@ -338,7 +339,7 @@ function updateHud(dt,target) {
     if (prompt.innerHTML!==node) prompt.innerHTML=node
   } else change(prompt,'')
   let tip = ''
-  if (!ammo) tip=touch?'Toss empty relic':'Right click   /   Throw empty relic'
+  if (!ammo) tip=touch?'Toss empty weapon':'Right click   /   Throw empty weapon'
   else if (g.real < 5 && !g.kills && !touch) tip = 'WASD   Move     ·     Left click   Attack     ·     E   Grab'
   else if (g.real < 9 && g.kills===1 && !touch) tip = 'Stand still to slow time     ·     F   Parry'
   else if (kind==='fists' && !target) tip=touch?'Strike to disarm':'Left click   Strike     ·     E   Disarm up close'

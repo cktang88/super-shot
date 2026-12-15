@@ -8,7 +8,7 @@
 </defs>
 <g mask="url(#breaks)" fill-rule="evenodd">
   <g transform="translate(57,6) skewX(-12)">
-    <path fill="#fff7e4" d="M0 0h98l19 17v50L99 83l22 37H75L55 86H40v34H0zm40 29v28h33l5-5V34l-5-5ZM128 0h42v120h-42zM181 0h105v31h-65v19h52v29h-52v41h-40ZM294 0H404l-1 33h-36v87h-40V33h-33Z"/>
+    <path fill="#fff7e4" d="M0 0h39v88h44l-8 32H0ZM82 120 112 0h60l30 120h-39l-4-21h-34l-4 21Zm49-48h22l-11-47ZM205 18l19-18h78v30h-57l-3 3v7l4 3 40 6 17 15v39l-19 17h-76V89h54l4-3v-8l-4-3-41-6-16-15ZM310 0H409l-1 32h-31v88h-39V32h-28Z"/>
     <path fill="#ff4925" d="M-2 148l21-18h81v30H40l-3 3v7l4 3 40 6 17 15v39l-20 17H-5v-31h60l4-3v-8l-4-3-41-6-16-15ZM107 130h39v43h29v-43h39v120h-39v-45h-29v45h-39ZM244 130h66l19 18v85l-19 17h-68l-19-17v-85zm18 35v50l5 5h18l5-5v-50l-5-5h-18ZM336 130h99l-1 32h-31v88h-39v-88h-28Z" transform="scale(.923 1)"/>
   </g>
 </g>
