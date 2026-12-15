@@ -960,6 +960,10 @@ function officeAtlas(style,random) {
     c.fillStyle='#e5edf5bd'
     c.fillRect(0,y,1024,1.7)
   }
+  // Thin the ink on the skyline layer and reduce contrast toward street
+  // level. Openings in the foreground retain the stronger black borders.
+  c.fillStyle=wash(c,['#94949469','#aeaeae9b','#d5d5d5bd'])
+  c.fillRect(0,0,1024,1536)
   const map=paint(c)
   map.wrapS=map.wrapT=THREE.RepeatWrapping
   return map
@@ -973,13 +977,13 @@ class Facades {
     for(let i=0;i<4;i++) b.at(0,0,0,i*PI*.5,()=>{
       const width=i%2 ? d : w, z=(i%2 ? w : d)*.5
       const [,,,c,s]=b.frame
-      const brightness=.71-.37*s+.08*c
+      const brightness=.84-.21*s+.04*c
       for(const k of [0,1,2,0,2,3]) {
         const u=k===1||k===2 ? 1 : 0, v=k<2 ? 0 : 1
         const pt=b.world([(u-.5)*width,v*h,z])
         this.positions.push(...pt)
-        this.uv.push(offset+u*Math.round(width/.98)/32,1+(v-1)*Math.round(h/2.65)/24)
-        const fade=brightness*(v ? .86 : 1.7)
+        this.uv.push(offset+u*Math.round(width/.73)/32,1+(v-1)*Math.round(h/1.56)/24)
+        const fade=brightness*(v ? .96 : 1.52)
         this.values.push(tint.r*fade,tint.g*fade,tint.b*fade)
       }
     })
@@ -1048,16 +1052,16 @@ function rooftops(b,pal,index,rand,glows,parent) {
   }
   // Keep this crown in front of the eclipse at the three entrances.
   const landmark=parent ? new Masonry() : b
-  landmark.at([10.5,20.8,-11][index],[16.16,14.1,12.42][index],-55,.24,()=>spire(landmark))
+  landmark.at([10.2,20.8,-11][index],[16.28,14.1,12.42][index],-55,.17,()=>spire(landmark))
   if(parent) landmark.mesh(parent).material.fog=false
   tower(30.5,-30,8.23,9.04,12.6,-.42,0)
   tower(35.45,index===1 ? -32 : -18,11.7,14.8,33.8,-.16,1)
-  tower(-26.6,-31.8,7.2,9.7,7.4,.31,0,2)
+  tower(-29.5,-31.8,5.3,9.7,6.1,.31,0,2)
   tower(-37.9,-32,8.8,9.3,18.8,.28,0)
   tower(-9,-42,5.6,9.05,9.3,.42,1)
   tower(3.8,-32,7.2,8,3.8,.3,0)
-  tower(-4.8,-66.6,4.6,7,18.51,.14,0)
-  tower(-18.35,-53.5,5,6.3,14.4,.24,1)
+  tower(-8.6,-66.6,3.7,6,22.61,.14,0)
+  tower(-18.35,-53.5,4.9,6.3,13.26,.24,1)
   tower(37.4,-49.4,6.82,9.52,22.48,-.3,0)
   tower(15.3,-46.1,9.2,10,8.6,.21,1)
   for(let side of [-1,1]) {
@@ -1187,7 +1191,7 @@ function flyover(parent,animate) {
   const heli=new THREE.Group()
   parent.add(heli)
   const b=new Masonry()
-  const paint='#0c0c0c', ink='#050505'
+  const paint='#141414', ink='#050505'
   const contour=[
     [-2,.38,.33,.29],[-1.42,.18,.69,.75],[-.7,0,.99,1.02],
     [.76,-.045,1,.93],[1.49,-.1,.87,.79],[2.13,-.26,.49,.54],[2.37,-.37,.18,.18],
@@ -1200,7 +1204,7 @@ function flyover(parent,animate) {
     for (let k=0;k<10;k++) {
       const glass=i>=3 && (k<4 || k===9)
       b.face([point(i-1,k),point(i,k),point(i,k+1),point(i-1,k+1)],
-        glass ? '#373737' : paint,.83+.24*sin((k+1)*TAU/10))
+        glass ? '#484848' : paint,.83+.24*sin((k+1)*TAU/10))
     }
   }
   b.box(-.56,.87,0,2.29,.62,1.32,paint,.23,.77)
@@ -1224,36 +1228,55 @@ function flyover(parent,animate) {
   const rotor=new Masonry()
   rotor.box(0,0,0,10.85,.045,.19,ink)
   rotor.box(0,0,0,.19,.045,10.85,ink)
-  // Tapered tip trails follow the rotor as it turns.
-  for (let i=0;i<4;i++) {
-    const streak=(a,r)=>[cos(a+i*PI/2)*r,0,sin(a+i*PI/2)*r]
-    for(const r of [5.04,5.39]) for(let j=0;j<9;j++) {
-      const a=j*.093, width=.056*(1-j/10)
-      rotor.face([streak(a,r),streak(a+.093,r),streak(a+.093,r+width),streak(a,r+width)],'#363636')
-    }
-  }
   const main=rotor.mesh(heli)
   main.material.fog=false
   main.position.set(-.32,1.81,0)
+  // Short exposure arcs taper with angle around each moving blade. Keep
+  // them as children, so the translucent trails never project on the floor.
+  const trails=paper(512)
+  trails.translate(256,256)
+  trails.fillStyle=trails.strokeStyle='#090909'
+  for(let i=0;i<4;i++) {
+    for(let j=-2;j<=10;j++) {
+      trails.save()
+      trails.rotate(-j*.017)
+      trails.globalAlpha=.135*(1-Math.abs(j/11))
+      trails.fillRect(11,-4,238,8)
+      trails.restore()
+    }
+    for(let j=0;j<4;j++) {
+      trails.lineWidth=1.52-j*.25
+      trails.globalAlpha=.45-j*.07
+      trails.beginPath()
+      trails.arc(0,0,248-j*4,-.86+j*.11,.35-j*.09)
+      trails.stroke()
+    }
+    trails.rotate(PI/2)
+  }
+  const film=new THREE.Mesh(new THREE.PlaneGeometry(11.14,11.14),
+    new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(trails.canvas),
+      transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide,forceSinglePass:true}))
+  film.rotation.x=PI/2
+  main.add(film)
   const tail=new Masonry()
   tail.bar(-.82,0,.82,0,0,.086,.068,ink)
   tail.bar(0,-.82,0,.82,0,.086,.068,ink)
   const rudder=tail.mesh(heli)
   rudder.position.set(-6.31,1.01,.26)
-  heli.scale.setScalar(.94)
+  heli.scale.setScalar(1.04)
   // Reuse the actual hull and rotor meshes as a moving ink silhouette.
   // The deck clips the projection at its parapets and hides it from the
   // reflected camera below. A small thickness keeps normal matrices valid.
   const projection=new THREE.Matrix4().set(
-    1,.54,0,0,
+    1,.53,0,0,
     0,.0001,0,.006,
-    0,1.53,1,0,
+    0,1.58,1,0,
     0,0,0,1,
   )
   // Compress the shadow around the aircraft origin, leaving the entry
   // lane and moving actor silhouettes readable as the blades sweep by.
   const cast=new THREE.Matrix4()
-  const footprint=new THREE.Vector3(.62,.53,.62)
+  const footprint=new THREE.Vector3(.56,.48,.56)
   const mask=new THREE.MeshBasicNodeMaterial({color:0x555555,side:THREE.DoubleSide,alphaTest:.5})
   mask.opacityNode=positionWorld.x.abs().lessThan(maps[0].bounds[0])
     .and(positionWorld.z.abs().lessThan(maps[0].bounds[1])).and(cameraPosition.y.greaterThan(0)).select(1,0)
@@ -1265,7 +1288,7 @@ function flyover(parent,animate) {
   })
   animate.push(time=>{
     const a=time*.213-.653
-    heli.position.set(15*sin(a),13.56+.75*sin(a*2.5)+.063*sin(time*4),-20.44+2*cos(a))
+    heli.position.set(15*sin(a)+.29,13.19+.75*sin(a*2.5)+.063*sin(time*4),-20.44+2*cos(a))
     heli.rotation.set(.039*sin(a),Math.atan2(2*sin(a),15*cos(a))+.12,-.043)
     main.rotation.y=time*27
     rudder.rotation.z=time*43

@@ -350,7 +350,7 @@ function garden(b,rand) {
   }
   // Ceramic sockets along the light cable over the main aisle.
   const z=.45
-  const h=x=>4.64-.47*(1-(x/7.5)**2)
+  const h=x=>4.64-.59*(1-(x/7.5)**2)
   for(let i=0;i<24;i++){
     const x=-7.5+i*15/24, end=x+15/24
     b.bar(x,h(x),end,h(end),z,.031,.021,'#101010')
@@ -358,8 +358,17 @@ function garden(b,rand) {
     b.box(x,h(x)-.129,z,.078,.046,.078,'#0a0a0a',.021)
     // Glass globe, dark lip and paper-white bulb.
     const y=h(x)-.203
-    b.box(x,y,z,.116,.117,.115,'#ffffff',.034,.92)
-    for(const side of [-1,1]) b.ring(x,y,z+side*.06,.074,.014,'#050505',12)
+    const globe=(a,latitude)=>{
+      const r=.071*cos(latitude)
+      return [x+sin(a)*r,y+.078*sin(latitude),z+cos(a)*r]
+    }
+    for(let k=0;k<8;k++) {
+      const a=k*PI/4, end=a+PI/4
+      for(let j=-2;j<2;j++) {
+        const lo=j*PI/4, hi=lo+PI/4
+        b.face([globe(a,lo),globe(end,lo),globe(end,hi),globe(a,hi)],'#ffffff')
+      }
+    }
   }
   // Coiled hose and a short loop on the wall, with a brass tap.
   b.at(7.5,0,1.424,0,()=>{
