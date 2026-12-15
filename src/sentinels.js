@@ -23,7 +23,7 @@ function sculpt(kind) {
   const heavy = kind === 'warden', fast = kind === 'runner'
   const neighbours = new Map()
   const pos = [], joint = [], flow = [], chips = [], tint = [], codes = []
-  let pivot = HIP
+  let pivot = HIP, finger = 0
   function tri(a,b,c,value=1) {
     if (a===b || b===c || a===c) return
     const seed = (pos.length * .468232739) % 1
@@ -35,7 +35,7 @@ function sculpt(kind) {
       chips.push(...mid,seed)
       joint.push(pivot)
       pos.push(x/1000,y/1000,z/1000)
-      flow.push(t)
+      flow.push(finger ? -finger : t)
       codes.push(value<1.5 ? 0 : Math.round(value))
       tint.push((value<1.5 ? value : 1)*(.965+.067*seed))
     }
@@ -125,9 +125,11 @@ function sculpt(kind) {
     pivot = HAND+j
     cut([[-45,27,29],[-34,40,41],[8,47,46],[35,46,45],[47,31,39]],12,3,.27)
     for(let i=0;i<4;i++) {
+      finger = (i+1)+(s===1 ? 4 : 0)
       const y=i*21-43, r=37+i*1.8, d=i===0?36:40
       cut([[y,r-7,10,d],[y+4,r,15,d],[y+10,r+2,18,d],[y+17,r,17,d],[y+22,r-6,12,d]],10,5,.24)
     }
+    finger = 0
     cut([[-16,11,15,20,-39*s],[5,18,23,25,-38*s],[28,19,23,26,-35*s],
       [40,15,26,15,-29*s],[47,9,19,4,-25*s]],10,3,.26)
     const leg = rows=>cut(rows.map(([y,x,z,a=0,b=0])=>[y,x*(heavy?1.15:1),z*(heavy?1.13:1),a,b*s]),15,.973,.44)
@@ -196,7 +198,16 @@ function tailoring(joints, motion, impact) {
   material.positionNode = Fn(() => {
     // Flutter is evaluated in the upper-body frame, so the hem responds
     // immediately even when a moving character leans or twists.
-    const t = attribute('costume','vec4').y
+    const weight = attribute('costume','vec4').y
+    const t = weight.max(0)
+    // The same vertex channel weights coat hems and the curled fingers.
+    // On release the knuckles stay fixed while the tips peel away in a fan.
+    const digit = weight.negate().max(0)
+    const palm = digit.greaterThan(4).select(1,-1)
+    const index = digit.sub(1).mod(4)
+    const curl = digit.greaterThan(0).select(impact.z,0)
+    const reach = curl.mul(positionGeometry.x.mul(palm).mul(-12).add(.52).clamp(0,1))
+    const fingers = vec3(palm.mul(.044),index.sub(1.5).mul(.011),index.mul(.003).add(.054)).mul(reach)
     const wind = motion.x.mul(5).sub(t.mul(8))
     const flap = vec3(
       wind.sin().mul(.024).sub(motion.z.mul(.093)),
@@ -207,7 +218,7 @@ function tailoring(joints, motion, impact) {
     // of a fall the shapes fly apart, then contract into the debris burst.
     const chip = attribute('chip', 'vec4')
     const split = smoothstep(chip.w.mul(.34).add(.22), .995, impact.y)
-    const p = mix(positionGeometry.add(flap.mul(t)), chip.xyz, split.mul(split))
+    const p = mix(positionGeometry.add(flap.mul(t)).add(fingers), chip.xyz, split.mul(split))
     const local = bone.mul(vec4(p, 1)).xyz
     const drift = localNormal.xyz.mul(chip.w.mul(.29)).add(vec3(0, .12, -.16))
     return local.add(drift.mul(split))
@@ -256,7 +267,7 @@ export function createSentinel(kind = 'ranger') {
   joints[HAND].add(socket)
   if (!cache.has(kind)) cache.set(kind, sculpt(kind))
   const motion = uniform(new THREE.Vector4())
-  const impact = uniform(new THREE.Vector2())
+  const impact = uniform(new THREE.Vector3())
   const finish = tailoring(joints, motion, impact)
   const mesh = new THREE.Mesh(cache.get(kind), finish)
   root.name = kind
@@ -443,20 +454,30 @@ export function createSentinel(kind = 'ranger') {
         hand.rotation.set(-.97 - .52*focus + .95*lunge + .55*follow + .14*step,
           -.8 - .56 * focus + .83 * lunge + .93 * follow, .04 - .6 * focus, 'YXZ')
       } else {
-        offset.set(.267+.061*focus+.117*lunge, .244-.183*step+.172*focus+.013*breath,
-          .238-.27*step+.18*focus-.364*lunge)
-        hand.rotation.set(-.46, -.2, -.58)
+        const pump = cos(phase-.56)*move
+        offset.set(.254-.057*move+.041*pump+.086*focus+.131*lunge,
+          .273-.145*pump+.135*focus+.013*breath, .336-.204*pump+.13*focus-.315*lunge)
+        hand.rotation.set(-.38+.3*pump,-.33+.14*step,-.55+.27*pump)
       }
       hand.position.copy(offset).add(torso.position)
       if (dead) {
-        hand.position.set(.78 * side, h + .48 + .23 * fall + side*.12, .26 - .34 * fall)
+        hand.position.set((.455+.12*fall)*side,h+.23+.27*fall+side*.11,.31-.28*fall)
+        hand.rotation.set(-.32+.6*fall,-.48*side,.75*side)
       } else if (stun) {
-        hand.position.lerp(offset.set(.79 * side, h + .69 * stun - .08 * stagger,
-          -.09), ramp(stun + stagger))
+        const loose = ramp((stun-.04)*1.94)
+        const rise = i===0 ? .455*stun : .225*stun
+        hand.position.lerp(offset.set(side*(i===0?.481:.355),
+          h+.1+rise+.079*sin(stun*PI),i===0?.193:.281),loose)
+        rollPose.set(.34-.72*stun,-.49*side,side*(.25+.69*stun),'YXZ')
+        hand.quaternion.slerp(grip.setFromEuler(rollPose),loose)
       }
       react(HAND+j)
       pose?.({hand, i})
-      solve(arm, wrist, hand, pole.set(side * (.39 + .28 * bendFocus + .26 * fall), -.89, -.6), false)
+      // Drive the recovery elbow back past the ribcage rather than
+      // spreading it outwards when a stride pulls the hand towards the hip.
+      const running = close && !maul ? move*(1-focus)*(1-lunge) : 0
+      pole.set(side*(.326+.28*bendFocus-.21*running),-.94+.45*running,-.68-.58*running)
+      solve(arm,wrist,hand,pole,false)
       // The sleeve head follows the shoulder but not the axial twist of
       // the arm, preventing it from rolling over during the support gesture.
       const cap = joints[CAP + i]
@@ -468,7 +489,7 @@ export function createSentinel(kind = 'ranger') {
     for (const j of joints) j.updateMatrix()
     motion.value.set(time + id * .36, move, strafe, focus)
     if(reaction) motion.value.lerp(reaction.motion,1-blend)
-    impact.value.set(max(stun ** 12 * .62, death ? .31 + .52 * death : 0), death)
+    impact.value.set(max(stun ** 12 * .62, death ? .31 + .52 * death : 0), death, blend*(dead ? 1 : ramp(stun*1.86)))
   }
   animate()
   const pair = index => [joints[index],joints[index+SIDE]]
