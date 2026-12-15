@@ -99,3 +99,31 @@ test('opponent wrist stays aligned through the transition from aim to release', 
     }
   }
 })
+
+test('catch preserves the pickup transform, settles into the hand and releases without a wrist snap', () => {
+  const hands=createHands()
+  hands.equip('pulse')
+  hands.update(1,{})
+  const incoming={
+    position:vec(-.65,-.43,-2.08),
+    rotation:hands.item.quaternion.clone().setFromAxisAngle(vec(0,1,0),1.2),
+    scale:vec(1.2,1.2,1.2),
+  }
+  const wrist=hands.tip.parent.parent
+  const rest=wrist.position.clone()
+  hands.equip('saber','catch',incoming)
+  hands.play('catch')
+  hands.update(0,{})
+  close(wrist.position.distanceTo(rest),0)
+  close(hands.item.getWorldPosition(vec()).distanceTo(incoming.position),0)
+  close(hands.item.getWorldQuaternion(incoming.rotation.clone()).angleTo(incoming.rotation),0)
+  close(hands.item.getWorldScale(vec()).distanceTo(incoming.scale),0)
+  for (let i=0;i<60;i++) hands.update(1/120,{})
+  close(hands.item.position.length(),0)
+  close(hands.item.scale.distanceTo(vec(1,1,1)),0)
+  const before=wrist.position.clone()
+  hands.equip('fists','throw')
+  hands.play('throw')
+  hands.update(0,{})
+  close(wrist.position.distanceTo(before),0)
+})

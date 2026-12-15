@@ -50,22 +50,32 @@ marker.opacityNode = smoothstep(.46,.495,radius).oneMinus()
 marker.colorNode = radius.lessThan(.31).and(radius.greaterThan(.13))
   .select(new T.Color(0x47ffe0),new T.Color(0x051e2a))
 const jacketMat = [streak(0x4a2019),streak(0x720319)]
+const unitDrop = vec(1.2,1.2,1.2)
 const vertical = vec(0,1,0)
 const maxDpr = { low:1, medium:1.38, high:2 }
 
-function makeDrop(d) {
+function transferPose(model,transform) {
+  model.updateWorldMatrix(true,false)
+  const position=vec(),rotation=new T.Quaternion(),scale=vec()
+  transform.clone().multiply(model.matrixWorld).decompose(position,rotation,scale)
+  return {position,rotation,scale}
+}
+
+function makeDrop(d,release) {
   const group = new T.Group()
   const pivot = new T.Group()
   const model = makeRelic(d.kind,true)
   const bounds = new T.Box3().setFromObject(model)
-  model.position.sub(bounds.getCenter(vec()))
+  const center=bounds.getCenter(vec())
+  model.position.sub(center)
+  if (release) release.position.add(center.multiply(release.scale).applyQuaternion(release.rotation))
   pivot.add(model)
   const arc = new T.Mesh(ring,ringMat)
   arc.rotation.x = Math.PI/2
   const shade = shadow()
   const badge = new T.Sprite(marker)
   group.add(pivot,arc,shade,badge)
-  return { root:group, update(time,target,g) {
+  return { root:group, model, update(time,target,g) {
     group.position.copy(d.pos)
     const chosen = d === target, dist = g.eye.distanceTo(d.pos)
     const wave = Math.sin(2.7*time+d.id)
@@ -88,8 +98,19 @@ function makeDrop(d) {
       pivot.scale.setScalar(blade ? 1.16 : 1.34)
     } else {
       pivot.position.y = 0
-      pivot.rotation.set(d.spin,d.id + d.spin*.49,.38 + d.spin*.62)
-      pivot.scale.setScalar(1.2)
+      if (release) {
+        // The model leaves the actual palm, including any recoil in progress.
+        // Close the gap to its physics center over the first part of the arc.
+        const t=T.MathUtils.smoothstep(d.age,0,.1)
+        if (t<1) group.visible=true
+        group.position.lerp(release.position,1-t)
+        pivot.rotation.set(d.spin,d.spin*.49,d.spin*.62)
+        pivot.quaternion.premultiply(release.rotation)
+        pivot.scale.copy(release.scale).lerp(unitDrop,t)
+      } else {
+        pivot.rotation.set(d.spin,d.id + d.spin*.49,.38 + d.spin*.62)
+        pivot.scale.setScalar(1.2)
+      }
     }
     badge.visible = !d.swapped && !d.thrown && !chosen
     badge.position.y = pivot.position.y + .4 + .035 * wave
@@ -179,6 +200,7 @@ export class View {
     this.effects = new Effects(this.scene)
     this.props = new Breakables(this.scene,this.effects)
     this.figures = new Map()
+    this.releases = new WeakMap()
     this.stage = -1
     this.kick = this.lean = this.flash = this.shake = this.elapsed = 0
     this.bob = 0
@@ -227,7 +249,14 @@ export class View {
 
   event(name,data,game) {
     const fx = this.effects
-    if (name === 'throw' || name === 'catch') this.hands.equip(game.item.kind)
+    if (name === 'throw') {
+      this.releases.set(data,transferPose(this.hands.item,this.camera.matrixWorld))
+      this.hands.equip(game.item.kind,name)
+    } else if (name === 'catch') {
+      const drop=this.figures.get(data)
+      const incoming=drop?.root.visible && transferPose(drop.model,this.camera.matrixWorldInverse)
+      this.hands.equip(game.item.kind,name,incoming && incoming.position.z<-.35 ? incoming : null)
+    }
     this.hands.play(name === 'disarm' ? 'punch' : name)
     switch (name) {
       case 'fire':
@@ -265,7 +294,7 @@ export class View {
       seen.add(obj)
       let f = this.figures.get(obj)
       if (!f) {
-        f = make(obj)
+        f = make(obj,this.releases.get(obj))
         this.figures.set(obj,f)
         this.scene.add(f.root)
       }

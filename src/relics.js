@@ -326,22 +326,35 @@ export function createHands() {
   const models = new Map()
   let kind, relic, raised = 1, step = 0, punchSide = -1, kickSide = -1
   let yaw = 0, pitch = 0, run = 0, strafe = 0, bounce = 0, focus = 1/5
-  function equip(next) {
+  let transition
+  function equip(next, action, incoming) {
+    transition = action ? {
+      action, incoming,
+      wrists:[r,l].map(h=>({position:h.position.clone(),rotation:h.quaternion.clone()})),
+    } : null
     kind = tips[next] ? next : 'fists'
     if (relic) mount.remove(relic)
     if (!models.has(kind)) models.set(kind, makeRelic(kind))
     relic = models.get(kind)
+    relic.position.set(0,0,0)
+    relic.quaternion.identity()
+    relic.scale.setScalar(1)
     mount.add(relic)
     for (const id in actions) actions[id] = 10
     raised = 0
     tip.position.set(...tips[kind])
-    update(0, {})
+    if (!transition) update(0, {})
   }
   function play(action) {
     if (!(action in actions)) return
     actions[action] = 0
     if (action === 'punch') punchSide = kind === 'fists' ? -punchSide : -1
-    if (action === 'fire') kickSide *= -1
+    if (action === 'fire') {
+      kickSide *= -1
+      // A new release takes priority over drawing or reaching for an item.
+      raised = 1
+      actions.dash = actions.catch = 10
+    }
     if (action === 'throw' || action === 'catch') raised = 1
   }
   function update(dt, pose) {
@@ -365,7 +378,7 @@ export function createHands() {
     const sprint = beat(a.dash, .07, .34)
     const guard = beat(a.parry, .076, .405)
     const grab = beat(a.throw, .092, .34)
-    const reach = 1 - ease(a.catch/.31)
+    const reach = 1 - ease((a.catch-.082)/.24)
     const recoilTime = kind === 'stream' ? .109 : kind === 'pulse' ? .275 : .35
     const strength = { pulse: 1, stream: .43, scatter: 1.52, lance: 1.34 }[kind] || .4
     const recoil = strength * (beat(a.fire, .052, recoilTime) - .075*beat(a.fire, recoilTime, recoilTime*1.28)) + .13*beat(a.dry, .025, .14)
@@ -498,10 +511,30 @@ export function createHands() {
         1.23 + r.rotation.x, -.19 + r.rotation.y, .39 + r.rotation.z)
       support = .20 + guard*.61
     }
+    if (transition) {
+      const {action,wrists,incoming}=transition
+      const remaining=pose.launch ? 0 : 1-ease(a[action]/.098)
+      for (const [i,h] of [r,l].entries()) {
+        h.position.lerp(wrists[i].position,remaining)
+        h.quaternion.slerp(wrists[i].rotation,remaining)
+      }
+      // Travel from the last rendered pickup to the new palm. Interpolate
+      // in camera space so a turning wrist doesn't whip the item in an arc.
+      if (incoming) {
+        mount.updateWorldMatrix(true,false)
+        const target=new THREE.Matrix4().copy(mount.matrixWorld)
+        target.decompose(relic.position,relic.quaternion,relic.scale)
+        relic.position.lerp(incoming.position,remaining)
+        relic.quaternion.slerp(incoming.rotation,remaining)
+        relic.scale.lerp(incoming.scale,remaining)
+        relic.applyMatrix4(target.invert())
+      }
+      if (!remaining) transition=null
+    }
     right.update(open, melee || kind === 'shard' ? 1.06 : 0)
     left.update(Math.min(1, support), 0, brace)
   }
   const leftTarget = new V(), axis = new V(0,0,-1), aim = new V()
   equip('fists')
-  return { root, equip, play, update, tip }
+  return { root, equip, play, update, tip, get item() { return relic } }
 }
