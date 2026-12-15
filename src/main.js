@@ -371,11 +371,13 @@ function updateHud(dt,target) {
   change($('#tip'),tip)
   // Directional cues only mark imminent off-screen attacks.
   const danger = $('#danger')
+  // The projection's x scale is the reciprocal of tan(horizontal FOV / 2).
+  const screenEdge = 1 / Math.hypot(1,1 / view.camera.projectionMatrix.elements[0])
   let count=0
   for (const e of g.enemies) {
     if (e.dead || e.charge<.34) continue
     const bearing = Math.atan2(e.pos.x-g.pos.x,g.pos.z-e.pos.z)+g.yaw
-    if (Math.cos(bearing) > 1/Math.hypot(1,view.camera.aspect*.65)) continue
+    if (Math.cos(bearing) > screenEdge) continue
     const marker = danger.children[count] || danger.appendChild(document.createElement('i'))
     marker.style.transform = 'rotate('+bearing+'rad) translateY(-19vmin)'
     marker.style.opacity = e.charge

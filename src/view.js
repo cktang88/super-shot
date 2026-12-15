@@ -10,6 +10,9 @@ import { boltSprite, tickBolts } from './bolt.js'
 import { gear } from './game.js'
 import { vec, up, clamp } from './space.js'
 
+// Use one vertical FOV for both passes. Wider canvases reveal more of the
+// level horizontally, without zooming either pass during a dash or recoil.
+export const verticalFov = 60
 const mint = 0xffcd91, fire = 0xff4c1c
 const ink = new T.MeshBasicNodeMaterial({ color:0x0b0920, transparent:true, depthWrite:false })
 ink.opacityNode = smoothstep(.07,.5,length(uv().sub(.5))).oneMinus().mul(.74)
@@ -163,8 +166,8 @@ export class View {
     this.renderer = new T.WebGPURenderer({ canvas, powerPreference:'high-performance' })
     this.scene = new T.Scene()
     this.front = new T.Scene()
-    this.camera = new T.PerspectiveCamera(71, 1,.045,180)
-    this.lens = new T.PerspectiveCamera(62,1,.01,6)
+    this.camera = new T.PerspectiveCamera(verticalFov, 1,.045,180)
+    this.lens = new T.PerspectiveCamera(verticalFov,1,.01,6)
     this.front.add(this.lens)
     this.hands = createHands()
     this.lens.add(this.hands.root)
@@ -278,9 +281,6 @@ export class View {
     if (game.finished === 'lost') camera.position.y -= .18
     camera.rotation.set(game.pitch + this.kick * shake + tremor(),game.yaw + tremor()*.68,
       (this.lean + tremor()) * shake,'YXZ')
-    camera.fov += ((71 + (game.dash ? 8 : 0) * shake + Math.abs(this.kick) * 23) - camera.fov) *
-      (1-Math.exp(-dt*14))
-    camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     hands.update(dt, { time:this.elapsed, speed, side:input.x, air:clamp(game.vy/7.7,-1,1),
       slide:game.slide, swayX:input.dx, swayY:input.dy, charge:game.cool })
