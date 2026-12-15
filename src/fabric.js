@@ -18,9 +18,10 @@ const inks = [
   [0x693332,0xeaa752,0xffefb9], // brass
   [0x770923,0xfe2027,0xff6746], // piping
 ]
-export function paintSwatches(geometry, ids) {
+export function paintSwatches(geometry, ids, gilded) {
   // One palette lookup per vertex at build time. Use four channels for
   // the byte attributes so WebGPU doesn't have to pad the triples.
+  // Store the armor trim mask in the spare alpha channel.
   for (const [k,name] of ['shade','baseInk','lightInk'].entries()) {
     const bytes = new Uint8Array(ids.length*4)
     ids.forEach((id,i)=>{
@@ -28,7 +29,7 @@ export function paintSwatches(geometry, ids) {
       bytes[i*4] = ink>>16
       bytes[i*4+1] = ink>>8
       bytes[i*4+2] = ink
-      bytes[i*4+3] = 255
+      bytes[i*4+3] = gilded[i] ? 255 : 0
     })
     geometry.setAttribute(name,new Uint8BufferAttribute(bytes,4,true))
   }
@@ -62,6 +63,13 @@ export function suitColor(worldNormal,motion,impact) {
     const light = smoothstep(.15,.89,tone).mul(.72).add(smoothstep(.49,.55,tone).mul(.28))
     const color = mix(mix(attribute('shade','vec4').rgb,attribute('baseInk','vec4').rgb,fill),
       attribute('lightInk','vec4').rgb,light).toVar()
+    // Restore the normal suit on the frame that armor breaks. Each actor
+    // owns the impact uniform even when two suits share a geometry.
+    const trim = attribute('shade','vec4').a
+    const amber = mix(mix(vec3(.50,.10,.06),vec3(.97,.37,.07),fill),vec3(1,.67,.16),light)
+    const gold = mix(mix(vec3(.36,.15,.06),vec3(.89,.62,.19),fill),vec3(1,.96,.66),light)
+    const intact = impact.w.mul(id.lessThan(.5).select(1,trim))
+    color.assign(mix(color,mix(amber,gold,trim),intact))
     color.mulAssign(attribute('costume','vec4').z)
     const crosshatch = hatch.mul(smoothstep(-.65,.52,tone).oneMinus())
     color.mulAssign(thread.mul(near).mul(.061).add(1).sub(crosshatch.mul(.17)))
@@ -71,7 +79,7 @@ export function suitColor(worldNormal,motion,impact) {
     const reflected = n.mul(n.dot(eye).mul(2)).sub(eye)
     const glint = n.dot(eye.add(sun).normalize())
     const gleam = smoothstep(.89,.98,glint).mul(.2).add(smoothstep(.982,.994,glint))
-    const sheen = metal.select(.77,silk.select(.245,skin.select(.11,.062)))
+    const sheen = metal.select(.77,silk.select(.245,skin.select(.11,.062))).max(trim.mul(impact.w).mul(.8))
     color.addAssign(vec3(1,.89,.75).mul(sheen.mul(gleam)))
     const windowLight = smoothstep(.28,.35,reflected.y).mul(smoothstep(.5,.58,reflected.y).oneMinus())
     color.addAssign(vec3(.16,.2,.23).mul(windowLight).mul(silk.select(.53,.09)))

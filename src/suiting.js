@@ -35,7 +35,7 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
       [95,coat?495:511],[apex-19,539],[94,578],[73,603]].map(([x,y])=>point(side*x,y,9))
     const ridge = seams.map(y=>point(side*(spread(y)+Math.min(9,(y-belt)*.1)),y,17))
     ribbon(line,ridge,short?scarlet:black,false)
-    ribbon(ridge,fold,facing,false)
+    ribbon(ridge,fold,facing,false,true)
     strip(fold,side*2,0,coat?wine:scarlet)
     // Notch and upper collar curl past the shoulder towards the nape.
     const start = point(side*96,coat?495:511,18)

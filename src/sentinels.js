@@ -23,13 +23,20 @@ const cache = new Map()
 function sculpt(kind) {
   const heavy = kind === 'warden', fast = kind === 'runner'
   const neighbours = new Map()
-  const pos = [], joint = [], flow = [], chips = [], tint = [], codes = []
+  const pos = [], joint = [], flow = [], chips = [], tint = [], codes = [], gilded = []
   let pivot = HIP, finger = 0
-  function tri(a,b,c,value=1) {
+  function tri(a,b,c,value=1,lapel=false) {
     if (a===b || b===c || a===c) return
     const seed = (pos.length * .468232739) % 1
     const mid = [0,1,2].map(i => (a[i]+b[i]+c[i])/3000)
+    // Gold facings and a sleeve band give the intact suit a second cue
+    // beyond its hue. Use whole strips so the trim deforms with the arm.
+    const upper = pivot===ARM || pivot===ARM+SIDE
+    const cuff = pivot===WRIST || pivot===WRIST+SIDE
+    const trim = lapel || (upper && mid[1] < -.115 && mid[1] > -.193) ||
+      (cuff && mid[1] < -.274 && value === (heavy ? 5 : 6))
     for (const point of [a,b,c]) {
+      gilded.push(trim)
       const [x,y,z,t=0] = point
       if (!neighbours.has(point)) neighbours.set(point,[])
       neighbours.get(point).push(joint.length)
@@ -53,16 +60,16 @@ function sculpt(kind) {
     }
   }
   const span = (u,v) => (u[0]-v[0])**2+(u[1]-v[1])**2+(u[2]-v[2])**2
-  function ribbon(a,b,value,wrap=true) {
+  function ribbon(a,b,value,wrap=true,lapel=false) {
     const end = wrap ? a.length : a.length-1
     for (let j=0;j<end;j++) {
       const k = (j+1)%a.length
       if (span(a[j],b[k]) < span(a[k],b[j])) {
-        tri(a[j],a[k],b[k],value)
-        tri(a[j],b[k],b[j],value)
+        tri(a[j],a[k],b[k],value,lapel)
+        tri(a[j],b[k],b[j],value,lapel)
       } else {
-        tri(a[j],a[k],b[j],value)
-        tri(a[k],b[k],b[j],value)
+        tri(a[j],a[k],b[j],value,lapel)
+        tri(a[k],b[k],b[j],value,lapel)
       }
     }
   }
@@ -174,7 +181,7 @@ function sculpt(kind) {
   }
   geometry.setAttribute('costume',new THREE.BufferAttribute(costume,4))
   geometry.setAttribute('chip', new THREE.Float32BufferAttribute(chips,4))
-  paintSwatches(geometry,codes)
+  paintSwatches(geometry,codes,gilded)
   geometry.computeVertexNormals()
   // A partially polished facet still has its own plane. Average the normals
   // across neighbouring cuts but stop at a sharp lip or a fold in the cloth.
@@ -279,7 +286,7 @@ export function createSentinel(kind = 'ranger') {
   joints[HAND].add(socket)
   if (!cache.has(kind)) cache.set(kind, sculpt(kind))
   const motion = uniform(new THREE.Vector4())
-  const impact = uniform(new THREE.Vector3())
+  const impact = uniform(new THREE.Vector4())
   const finish = tailoring(joints, motion, impact)
   const mesh = new THREE.Mesh(cache.get(kind), finish)
   root.name = kind
@@ -297,7 +304,7 @@ export function createSentinel(kind = 'ranger') {
   const controls = [HIP,CHEST,FACE,HAND,HAND+SIDE,BOOT,BOOT+SIDE]
   function animate({
     id = 0, time = 0, phase = 0, speed = 0, charge = 0, attack = 0,
-    stun = 0, armed = true, aim = 0, death = 0, strafe = 0, melee = fast || heavy, pose,
+    stun = 0, armed = true, armored = false, aim = 0, death = 0, strafe = 0, melee = fast || heavy, pose,
     kind: item = 'pulse', gait, reel, pickup, pos, dead = death>0, firingPose,
   } = {}) {
     if (gait) {
@@ -573,7 +580,9 @@ export function createSentinel(kind = 'ranger') {
     for (const j of joints) j.updateMatrix()
     motion.value.set(time + id * .36, move, strafe, focus)
     if(reaction) motion.value.lerp(reaction.motion,1-blend)
-    impact.value.set(max(stun ** 12 * .62, death ? .31 + .52 * death : 0), death, pickup && !pickup.held ? .6*scoop : blend*(dead ? 1 : ramp(stun*1.86)))
+    const openHand = pickup && !pickup.held ? .6*scoop : blend*(dead ? 1 : ramp(stun*1.86))
+    impact.value.set(max(stun ** 12 * .62, death ? .31 + .52 * death : 0),
+      death, openHand, armored ? 1 : 0)
   }
   animate()
   const pair = index => [joints[index],joints[index+SIDE]]
