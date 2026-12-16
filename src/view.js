@@ -1,3 +1,5 @@
+import { ReplayActor } from './replay-actor.js'
+import { ReplayCamera } from './replay-camera.js'
 import { inkBurst, inkCharge, inkPulse } from './breaker.js'
 import { vaultMarker } from './vault.js'
 import { hasDuet, duetPose } from './barrage.js'
@@ -278,7 +280,16 @@ export class View {
     this.backend = backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2'
   }
 
+  endReplay() {
+    if(!this.replayActor) return
+    this.replayActor.dispose()
+    this.replayActor=this.director=null
+    this.camera.fov=verticalFov
+    this.camera.updateProjectionMatrix()
+  }
+
   beginFall(game) {
+    this.endReplay()
     this.fall ??= new Fall(this.scene)
     this.fall.begin(game,this.camera)
     this.burst.visible=false
@@ -292,7 +303,13 @@ export class View {
     this.pipeline.render(this.scene,this.camera,this.quality,this.front,this.lens,settings.optics)
   }
 
-  start(game,settings) {
+  start(game,settings,playback) {
+    this.endReplay()
+    if(playback) {
+      this.director=new ReplayCamera(playback.reduced)
+      this.replayActor=new ReplayActor(this.scene)
+      this.replayActor.update(game,0)
+    }
     if (this.fall) this.fall.root.visible=false
     this.hands.root.visible=true
     this.resetTime=null
@@ -335,7 +352,14 @@ export class View {
 
   event(name,data,game) {
     const fx = this.effects
-    if (name === 'throw') {
+    if (this.replayActor) {
+      this.replayActor.event(name,data,game)
+      if(name==='throw' && this.replayActor.item?.visible) {
+        const hand=transferPose(this.replayActor.item,new T.Matrix4())
+        hand.origin=data.pos.clone()
+        this.releases.set(data,hand)
+      }
+    } else if (name === 'throw') {
       // Evaluate the exact release between frames, even on a slow display.
       this.hands.update(0,{windup:1})
       const hand=transferPose(this.hands.item,this.camera.matrixWorld)
@@ -358,9 +382,9 @@ export class View {
     }
     // A blade block is already moving through contact. Don't restart
     // the generic guard pose and interrupt the rest of that swing.
-    if (name==='disarm') {
+    if (!this.replayActor && name==='disarm') {
       if(!data.thrown && !data.punched) this.hands.play('punch')
-    } else if(name!=='parry' || !data.blade) this.hands.play(name)
+    } else if(!this.replayActor && (name!=='parry' || !data.blade)) this.hands.play(name)
     switch (name) {
       case 'rearm': {
         const model=this.figures.get(data.drop)?.model
@@ -371,6 +395,7 @@ export class View {
         break
       }
       case 'fire':
+        if(this.replayActor) break
         this.launch = { ...data.shot, depth:data.depth, scale:data.scale }
         this.burst.position.copy(data.shot.source)
         this.flash = .045
@@ -435,14 +460,14 @@ export class View {
     }
   }
 
-  render(game,dt,world,input,settings,target) {
+  render(game,dt,world,input,settings,target,clip) {
     const {camera,hands} = this
     this.elapsed += dt
     this.arena.update(game.time,game.entryCues)
     this.pipeline.weather.set(fabricClock(game.time,game.real),Number(!!game.raining),Number(game.index>=3))
     tickBolts(game.time)
     const seen = new Set()
-    const sync = (obj,make) => {
+    const sync = (obj,make,flight) => {
       seen.add(obj)
       let f = this.figures.get(obj)
       if (!f) {
@@ -450,7 +475,7 @@ export class View {
         this.figures.set(obj,f)
         this.scene.add(f.root)
       }
-      f.update(game.time,target?.obj,game)
+      f.update(game.time,target?.obj,game,flight)
     }
     for (const w of game.warnings) {
       if(w.cue) sync(w.cue.actor,o=>actor(o,this.releases))
@@ -466,47 +491,58 @@ export class View {
       if(e.leap) sync(e.leap,()=>vaultMarker(e))
     }
     for (const d of game.drops) if (!d.remove) sync(d,makeDrop)
-    for (const b of game.bolts) sync(b,b.ink && b.hostile ? inkPulse : makeBolt)
+    for (const b of game.bolts) sync(b,b.ink && b.hostile ? inkPulse : makeBolt,clip?.cut?.focus.flight)
     for (const [o,f] of this.figures) if (!seen.has(o)) {
       this.scene.remove(f.root)
       this.figures.delete(o)
       f.dispose?.()
     }
-    const speed = clamp(Math.hypot(input.x,input.z)), shake = settings.shake ? 1 : 0
-    const stride = this.stride.step(speed,dt)
-    this.bob += dt * stride * 12
-    // Angular travel over the whole frame is independent of input polling
-    // rate. It also includes arrow keys, touch gestures and replay turns.
-    const range = Math.max(dt,1/240)*4
-    const swayX = clamp((this.lastYaw-game.yaw)/range,-1,1)
-    const swayY = clamp((this.lastPitch-game.pitch)/range,-1,1)
-    this.lastYaw=game.yaw
-    this.lastPitch=game.pitch
-    this.lean += (-.024 * input.x - this.lean) * (1 - Math.exp(-11*dt))
-    const tremor = () => this.shake * Math.sin(this.elapsed*72) * shake
-    camera.position.copy(game.eye)
-    camera.position.y += Math.sin(this.bob) * stride * .014 * shake
-    camera.rotation.set(game.pitch + this.kick * shake + tremor(),game.yaw + tremor()*.68,
-      (this.lean + tremor()) * shake,'YXZ')
-    camera.updateMatrixWorld()
-    const windup=game.throwing ? 1-game.throwing.left/throwTime(game.throwing.item.kind) : 0
-    hands.update(dt, { windup, time:this.elapsed, speed, side:input.x, air:clamp(game.vy/7.7,-1,1),
-      slide:game.slide, swayX, swayY, launch:this.launch, camera,
-      depth:this.launch?.depth ?? focusDistance(game) })
-    if (this.resetTime!==null) {
-      resetCamera(game,camera,this.resetTime)
-      hands.root.visible=this.resetTime>resetDuration*.48
-      hands.root.position.y=-.62*(1-T.MathUtils.smoothstep(this.resetTime,resetDuration*.48,resetDuration))
-    } else hands.root.position.y=0
-    this.front.visible=!game.intro
-    if (game.intro) introCamera(game.intro,camera)
-    this.slash.update(dt,camera,hands.item)
+    this.front.visible=!game.intro && !clip
+    if(clip) {
+      this.replayActor.root.visible=!game.intro
+      if(game.intro) {
+        camera.fov=verticalFov
+        camera.updateProjectionMatrix()
+        introCamera(game.intro,camera)
+        this.director.reset()
+      } else this.director.update(game,camera,clip,dt)
+      dt=clip.recorded
+    } else {
+      const speed = clamp(Math.hypot(input.x,input.z)), shake = settings.shake ? 1 : 0
+      const stride = this.stride.step(speed,dt)
+      this.bob += dt * stride * 12
+      // Angular travel over the whole frame is independent of input polling
+      // rate. It also includes arrow keys, touch gestures and replay turns.
+      const range = Math.max(dt,1/240)*4
+      const swayX = clamp((this.lastYaw-game.yaw)/range,-1,1)
+      const swayY = clamp((this.lastPitch-game.pitch)/range,-1,1)
+      this.lastYaw=game.yaw
+      this.lastPitch=game.pitch
+      this.lean += (-.024 * input.x - this.lean) * (1 - Math.exp(-11*dt))
+      const tremor = () => this.shake * Math.sin(this.elapsed*72) * shake
+      camera.position.copy(game.eye)
+      camera.position.y += Math.sin(this.bob) * stride * .014 * shake
+      camera.rotation.set(game.pitch + this.kick * shake + tremor(),game.yaw + tremor()*.68,
+        (this.lean + tremor()) * shake,'YXZ')
+      camera.updateMatrixWorld()
+      const windup=game.throwing ? 1-game.throwing.left/throwTime(game.throwing.item.kind) : 0
+      hands.update(dt, { windup, time:this.elapsed, speed, side:input.x, air:clamp(game.vy/7.7,-1,1),
+        slide:game.slide, swayX, swayY, launch:this.launch, camera,
+        depth:this.launch?.depth ?? focusDistance(game) })
+      if (this.resetTime!==null) {
+        resetCamera(game,camera,this.resetTime)
+        hands.root.visible=this.resetTime>resetDuration*.48
+        hands.root.position.y=-.62*(1-T.MathUtils.smoothstep(this.resetTime,resetDuration*.48,resetDuration))
+      } else hands.root.position.y=0
+      if (game.intro) introCamera(game.intro,camera)
+      this.slash.update(dt,camera,hands.item)
+    }
     this.arrivals.update(game.warnings,dt,camera)
     this.brass.update(world,camera,game.space)
     if (this.launch && this.hands.item.name===this.launch.kind) this.brass.release(this.hands.item,camera)
     this.launch = null
     this.burst.visible = this.flash > 0
-    this.foreground.update(game,camera,hands.item,dt,this.flash)
+    if(!clip) this.foreground.update(game,camera,hands.item,dt,this.flash)
     this.burst.scale.setScalar(.128 * this.flash / .045)
     // Let the camera follow the hand over the next few frames.
     const settle=Math.exp(-dt*15), strike=Math.exp(-dt*42)

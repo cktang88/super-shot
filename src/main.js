@@ -311,11 +311,12 @@ function act(id,el) {
     case 'replay':
       playback=tape.playback((name,data) => {
         view.event(name,data,playback.game)
-        audio.event(name,data,playback.game,1)
-      })
+        audio.event(name,data,playback.game,playback.rate)
+      },reduced.matches)
       mode='replay'
       endHold=0
-      view.start(playback.game,settings)
+      view.start(playback.game,settings,playback)
+      replayCaption()
       show('')
       last=performance.now()
       break
@@ -479,7 +480,24 @@ function start(retry=false,repeat=false) {
     }
   }))
 }
+function replayCaption(clip) {
+  const card=$('#highlight')
+  const cut=clip?.cut
+  card.hidden=!cut
+  if(!cut) return
+  const {at}=clip
+  const flight=cut.focus.flight
+  const detail=flight ? Math.round(flight.distance)+' m' : cut.hits.at(-1).style
+  card.querySelector('b').textContent=cut.label
+  card.querySelector('small').textContent=detail===cut.label ? '' : detail
+  const fade=Math.min(1,(at-cut.start)/.12,(cut.end-at)/.16)
+  card.style.opacity=fade
+  card.style.translate=(fade-1)*2+'em 0'
+}
+
 function returnToResults() {
+  view.endReplay()
+  replayCaption()
   playback=null
   mode=game.finished
   audio.update(mode,0)
@@ -828,14 +846,16 @@ function frame(now) {
       title=null
     }
   }
-  audio.update(mode==='replay'?'play':mode,mode==='replay'?1:game?.scale||0,
+  audio.update(mode==='replay'?'play':mode,mode==='replay'?playback.rate:game?.scale||0,
     mode==='replay'?playback.game.raining:game?.raining,level)
   if (mode==='replay') {
     const g=playback.game
     if (!endHold) {
-      const clip=playback.advance(Math.min(elapsed,.25))
-      view.render(g,dt,clip.world,clip.input,settings)
+      const clip=playback.advance(Math.min(elapsed,.25),(game,step,input)=>view.replayActor.update(game,step,input))
+      replayCaption(g.intro ? null : clip)
+      view.render(g,dt,clip.world,clip.input,settings,null,clip)
       if (clip.complete) {
+        replayCaption()
         endHold=dt
         if (g.finished==='lost' && !reduced.matches) view.beginFall(g)
       }

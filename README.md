@@ -42,7 +42,7 @@ These are the base rules. Check the pause menu for any [global events](#global-e
 
 **Punch** connects after 0.13 seconds and **Kick** after 0.19. The next unarmed strike is available 0.55 seconds after starting a punch or 0.80 seconds after starting a kick. Both run on your clock. Switching between them or grabbing another item cannot skip recovery. The target must be within 30° of center when the strike lands. A punch reaches 1.75 game units and a kick reaches 1.95. Cover blocks both.
 
-**Knockdown** gives you time to catch the dropped item or turn to another opponent. Land a punch or kick while a suit is stumbling. The suit falls in the direction of the hit, then pushes back up immediately. Only the struck suit speeds up for the stumble and fall, then eases back into slow motion during the rise. Even at a standstill the suit lands before your next punch can connect. A close melee hit after landing and before they finish standing earns a **Finisher**. Start by aiming down and follow the torso as it rises. Blunt throws stay nonlethal.
+**Knockdown** gives you time to catch the dropped item or turn to another opponent. Land a punch or kick while a suit is stumbling. The suit falls in the direction of the hit, then pushes back up immediately. The first impact eases into a stumble. A second punch brings the suit down in about half a second. A second kick takes about two thirds of a second. Only that suit changes pace, so a follow-up can still connect while the world moves slowly. A close melee hit after landing and before they finish standing earns a **Finisher**. Start by aiming down and follow the torso as it rises. Blunt throws stay nonlethal.
 
 **Blade parries** work throughout the downswing, from 0.033 to 0.275 seconds. One cut can deflect several approaching shots within 1.13 game units. The upward return leaves you exposed. Face both the shooter and the incoming path within 7° for a return along the original path. Wider blocks send the shot harmlessly aside. Each swing takes 0.72 seconds, including the follow-through and recovery.
 
@@ -199,7 +199,9 @@ A thrown item spends the guard in one contact. Melee bypasses it, and a staggere
 
 On your last hit, the camera pulls overhead. Press **R** during the fall to retry, or **Enter**, **Space** or **Esc** to skip to results. Your system’s reduced-motion setting skips the fall and return camera moves.
 
-Choose **Watch replay** on the results screen to see your last run with quiet moments compressed. The replay preserves your inputs, entrances, events and weather for runs up to 60,000 recorded frames. Press **Space**, **Enter** or **Esc** to exit.
+Choose **Watch replay** on the results screen for a third-person cut of your last run. The camera follows the player through the level and compresses quiet stretches. Each run can feature up to three highlights. Chains get a moving camera and a slow-motion finish. For a featured shot that travels at least six game units, the camera follows the projectile and zooms in through impact. Ordinary single eliminations play at the usual replay speed.
+
+**Skip**, **Space**, **Enter** or **Esc** returns to results. With reduced motion enabled, the camera stays with the player and skips the highlight cuts and slow motion. Replays preserve inputs, entrances, events and weather for runs up to 60,000 recorded frames.
 
 ## Graphics and sound
 

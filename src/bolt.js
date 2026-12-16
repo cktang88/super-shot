@@ -128,7 +128,7 @@ export function makeBolt(b) {
   root.add(head,trail,light)
   trail.renderOrder = 1
   head.renderOrder = 3
-  return {root, update() {
+  return {root, update(time,target,game,flight) {
     const palette = paints[+b.hostile]
     if (palette.body !== head.material) {
       head.material = palette.body
@@ -137,7 +137,11 @@ export function makeBolt(b) {
     }
     root.position.copy(b.pos)
     root.quaternion.setFromUnitVectors(along,b.dir)
-    const r = b.hostile ? (b.kind==='lance' ? .046 : .038) : .016
+    // A cut can follow one pellet in a spread. Enlarge just that mark
+    // and its ink wake for the long lens without changing the simulation.
+    const featured=flight && !b.hostile && b.source.distanceToSquared(flight.from)<1e-6 &&
+      b.dir.dot(flight.to.clone().sub(flight.from).normalize())>.999999
+    const r = b.hostile ? (b.kind==='lance' ? .046 : .038) : featured ? .059 : .016
     const len = Math.max(.0001, Math.min(b.hostile ? 3.4 : 2.25,b.pos.distanceTo(b.source)) - r*1.85)
     head.scale.setScalar(r)
     light.scale.setScalar(r * 5.6)

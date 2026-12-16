@@ -410,3 +410,7 @@ body[data-mode=replay] #intro .credit{display:none}
 @media(pointer:coarse) and (orientation:landscape) and (max-width:680px){
   #dodge{left:44%}
 }
+
+#highlight{position:absolute;bottom:5vmin;left:5vmin;padding:.12em .57em .16em .43em;transform:skew(-9deg);font-size:clamp(24px,5.2vmin,56px);line-height:1;letter-spacing:.025em;background:var(--ink);color:var(--ivory);border-left:.17em solid var(--fire);box-shadow:-.11em .1em 0 var(--vermillion)}
+#highlight b{font-weight:800}
+#highlight small:not(:empty){font:500 .41em var(--mono);margin-left:.85em;vertical-align:.27em;letter-spacing:.04em}
