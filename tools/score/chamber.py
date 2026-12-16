@@ -10,6 +10,7 @@ import subprocess
 import numpy as np
 from scipy import signal
 from scipy.io import wavfile
+import warnings
 
 ROOT = 'https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/'
 CACHE = Path.home() / '.cache' / 'last-shot'
@@ -36,7 +37,10 @@ def download(key):
 
 @lru_cache(64)
 def take(key, rate):
-    sr, frames = wavfile.read(CACHE / (key+'.wav'))
+    # Some recordings include instrument and loop metadata. Use the raw take.
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", r"Chunk \(non-data\)", wavfile.WavFileWarning)
+        sr, frames = wavfile.read(CACHE / (key+'.wav'))
     x = frames.astype(np.float32)
     if x.ndim == 2:
         x = x.mean(axis=1)

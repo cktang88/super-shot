@@ -173,6 +173,7 @@ class Studio:
             np.zeros((self.size, 2), np.float32) for _ in range(5))
         self.duck = np.ones(self.size, np.float32)
         self.index = 0
+        self.backbeat = 0
 
     def put(self, buf, at, sample, amp, pan, send=0, echo=0):
         start = round((self.index*16 + at)*self.step * SR)
@@ -202,6 +203,15 @@ class Studio:
                 vol *= self.rng.uniform(.9, 1.03)
                 at += self.rng.uniform(.008, .035)
             send = {'k': 0, 's': .19, 't': .27, 'crash': .14, 'c': .22}.get(voice, .095)
+            if voice == 's':
+                # Alternate two sticks; quieter grace notes get a different take.
+                family = [2, 1, 3, 2, 1][self.kit]
+                take = self.backbeat % 2 if vol > .34 else 2 if vol > .19 else 3
+                self.backbeat += 1
+                snare = chamber.play('snare'+str(family), take, .25, SR)
+                blend = [.49, .64, .52, .74, .84][self.kit]
+                self.put(self.drums, at, snare, vol*blend*.63, pan, send)
+                vol *= 1 - .78*blend
             self.put(self.drums, at, drum(voice, self.kit), vol, pan, send)
 
     def note(self, kind, at, pitch, length, level, pan=0, echo=0):
