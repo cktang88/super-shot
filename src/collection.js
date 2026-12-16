@@ -59,11 +59,32 @@ function bar(m,paint,x,y,z,Y,Z,width,depth=1) {
   m.at(x,y,z,-Math.atan2(dy,dz),0,0,()=>block(m,paint,edge,0,l,depth,width))
 }
 // A trigger guard as one closed loop below the frame: the front bow drops
-// from the frame, the bottom runs back and climbs into the front strap.
+// from the frame, turns a short radius and runs back into the front strap.
+// Square-ended bars overlap at every bend and a round knuckle fills each
+// joint, so the loop keeps its full section all the way round.
 function guard(m,paint,front,top,bottom,rear,rise,width=5,thick=2.6) {
-  ribbon(m,paint,0,top,front,bottom+4,front+3,thick,width)
-  ribbon(m,paint,0,bottom+5,front+2.5,bottom,front+12,thick,width)
-  ribbon(m,paint,0,bottom,front+10,bottom+rise,rear,thick,width)
+  const path=[[top,front],[bottom+5,front+.8],[bottom+1.4,front+2.6],[bottom,front+6.4],[bottom+rise,rear]]
+  for(let i=1;i<path.length;i++) {
+    const [y,z]=path[i-1],[Y,Z]=path[i],l=Math.hypot(Y-y,Z-z),u=(Y-y)/l,v=(Z-z)/l,o=i===1 ? -2 : .4
+    bar(m,paint,0,y-u*o,z-v*o,Y+u*.4,Z+v*.4,thick,width)
+    if(i<path.length-1) m.at(0,Y,Z,0,half,0,()=>m.loft(paint,12,[[-width*.98,thick],[width*.98,thick]]))
+  }
+}
+// A highlight strip seated on one corner (u, v) of a lofted section. It
+// follows the section's rings between z0 and z1, so a taper never leaves
+// it standing off the surface.
+function seam(m,paint,rings,u,v,z0,z1,width=.5,depth=.7) {
+  const full=rings.map(([z,w,h=w,x=0,y=0])=>[z,w,h,x,y])
+  const at=z=>{
+    const i=Math.max(1,full.findIndex(r=>r[0]>=z))
+    const a=full[i-1],b=full[i],t=(z-a[0])/(b[0]-a[0])
+    return a.map((n,k)=>n+(b[k]-n)*t)
+  }
+  const zs=[z0,...full.map(r=>r[0]).filter(z=>z>z0 && z<z1),z1]
+  plane(m,paint,edge,zs.map(z=>{
+    const [,w,h,x,y]=at(z)
+    return [z,width,depth,x+u*w,y+v*h]
+  }))
 }
 // A curved blade with a shoe that faces the finger.
 function trigger(m,z,top,length,paint='ink') {
@@ -107,9 +128,7 @@ function pulse(m,a,b) {
     ribbon(m,'graphite',s*13,59,-122,60.5,-113,2.2,1)
     coin(m,s*12.8,57,-8,2.2,'graphite')
   }
-  guard(m,'carbon',-112,56,21,-38,3,9,5.4)
-  // Squared front of the guard with a small hook for a support finger.
-  ribbon(m,'carbon',0,30,-115,22,-113,2.6,5.6)
+  guard(m,'carbon',-112,56,21,-38,3,6.6,3.8)
   trigger(m,-63,55,22,'ink')
   ribbon(m,'graphite',0,50,-63.6,38,-64.2,.9,1.2)
 
@@ -126,13 +145,23 @@ function pulse(m,a,b) {
   block(a,'ink',edge,18.8,19.6,2.4,3.6,0,82)
   for(const s of sides) {
     // Rear and forward cocking serrations, raked very slightly forward.
-    for(let i=0;i<8;i++) bar(a,'ink',s*14,68,-17+i*4.4,88.6,-18.2+i*4.4,.7,.5)
-    for(let i=0;i<5;i++) bar(a,'ink',s*14,69,-201+i*4.4,88.6,-202.2+i*4.4,.7,.5)
+    // Each cut catches light on its leading edge.
+    for(let i=0;i<8;i++) {
+      bar(a,'ink',s*14,68,-17+i*4.4,88.6,-18.2+i*4.4,.7,.5)
+      bar(a,'polish',s*14,68.6,-15.7+i*4.4,88,-16.9+i*4.4,.22,.45)
+    }
+    for(let i=0;i<5;i++) {
+      bar(a,'ink',s*14,69,-201+i*4.4,88.6,-202.2+i*4.4,.7,.5)
+      bar(a,'polish',s*14,69.6,-199.7+i*4.4,88,-200.9+i*4.4,.22,.45)
+    }
+    // Highlights along the top flat and down the chamfered shoulder.
     bar(a,'polish',s*7.6,98.05,-212,98.05,15,.3,.5)
+    bar(a,'polish',s*13.58,91.6,-213,91.6,14,.3,.45)
     bar(a,'ink',s*14,66.4,-214,66.4,14,.5,.5)
   }
   // Ejection port with the barrel hood squared off inside it.
   plane(a,'ink',port,[[-121,14,16,0,82],[-66,14,16,0,82]])
+  bar(a,'polish',14.3,86.4,-120,86.4,-67,.25,.4)
   block(a,'graphite',slab,-117,-72,5.4,1.2,3.4,97.9)
   block(a,'ink',edge,-118,-114,5.6,1.4,3.4,98.2)
   // Rear sight: a dovetailed block with a square notch and two dots.
@@ -167,30 +196,33 @@ function stream(m,a,b) {
   }
   // Ejection port, then the bolt carrier and bolt head that cycle inside.
   block(m,'ink',edge,-136,-82,1.2,8.2,18.8,95)
-  block(a,'alloy',edge,-133,-104,1.2,6.2,19.6,95)
-  block(b,'graphite',edge,-111,-104,1.4,3.6,20.4,95)
+  block(a,'alloy',edge,-133,-105,1.2,6.2,19.6,95)
+  block(b,'graphite',edge,-111.4,-104,1.4,3.6,20.4,95)
   // Front trunnion, cocking tube and the hooded front sight.
   rod(m,'graphite',[[-284,10.5],[-152,10.5]],0,106,14,.4)
   m.loft('graphite',12,[[-298,13,10,0,98],[-284,14,11.4,0,98],[-276,14,11.4,0,98]],.4)
   m.tube('graphite',14,-296,-286,13,10.2,0,124,true)
   block(m,'graphite',edge,-292,-286,4,7,0,110.5)
-  block(m,'ink',edge,-292,-289,.9,6,0,118)
-  // Cocking handle in its slot on the left, folded forward.
+  block(m,'ink',edge,-292.4,-289,.9,6,0,118)
+  // Cocking lever out of its slot on the left, angled up, with a knob.
   bar(m,'ink',-11,104,-250,104,-168,1,1.2)
-  m.at(-12,106,-238,0,0,-.55,()=>{
-    rod(m,'graphite',[[-3,3],[3,3]],-8,0,8)
-    rod(m,'carbon',[[-4,5.5],[4,5.5]],-17,0,10)
+  m.at(-6.7,106,-238,-.5,-half,0,()=>{
+    rod(m,'graphite',[[0,2.6],[17,2.2]],0,0,8)
+    rod(m,'carbon',[[15,4.6],[17,5.4],[24,5.4],[25.4,4.6]],0,0,10,.35)
   })
   // Barrel stub with three locking lugs and an open crown.
   m.tube('graphite',16,-318,-300,8.4,4.8,0,81)
   rod(m,'graphite',[[-300.2,8.4],[-284,8.4]],0,81)
   for(let i=0;i<3;i++) m.at(0,81,-306,0,0,i*Math.PI*2/3+half,()=>block(m,'graphite',edge,0,8,2.6,3,0,10))
   // Slim handguard, deeper at the receiver, with finger grooves.
-  plane(m,'carbon',stock,[[-268,13,14,0,77],[-262,15.4,16.6,0,76],[-232,16.4,18.4,0,75],
-    [-180,17.4,21.4,0,73.6],[-156,17.6,22,0,73.4],[-152,16.6,21,0,73.6]],.55)
-  for(const s of sides) for(let i=0;i<7;i++) {
-    const z=-252+i*13
-    bar(m,'ink',s*(16.8+i*.14),56+i*.6,z,82,z,.9,.6)
+  const handguard=[[-268,13,14,0,77],[-262,15.4,16.6,0,76],[-232,16.4,18.4,0,75],
+    [-180,17.4,21.4,0,73.6],[-156,17.6,22,0,73.4],[-152,16.6,21,0,73.6]]
+  plane(m,'carbon',stock,handguard,.55)
+  // Finger grooves across the flat of each flank.
+  for(let i=0;i<7;i++) {
+    const z=-252+i*13,k=handguard.findIndex(r=>r[0]>=z),a=handguard[k-1],c=handguard[k]
+    const [w,h,y]=[1,2,4].map(n=>a[n]+(c[n]-a[n])*(z-a[0])/(c[0]-a[0]))
+    for(const s of sides) bar(m,'ink',s*(.98*w+.2),y-.5*h,z,y+.4*h,z,.9,.6)
   }
   // Magazine well with a flared mouth and the paddle release behind it.
   plane(m,'graphite',slab,[[-152,14,10,0,52],[-148,15,11,0,51],[-98,15,11,0,51],[-94,14,10,0,52]],.45)
@@ -210,7 +242,7 @@ function stream(m,a,b) {
   })
   // Trigger housing, guard and ambidextrous selector.
   plane(m,'carbon',slab,[[-92,13.8,6,0,55],[-86,14.4,7,0,54],[14,14.4,7,0,54],[22,13,5.6,0,55]],.45)
-  guard(m,'carbon',-92,52,19.5,-35,3,8.6,4.6)
+  guard(m,'carbon',-92,52,19.5,-35,3,6.4,3.6)
   trigger(m,-60,52,22,'ink')
   for(const s of sides) {
     coin(m,s*14.4,56,-6,3.4,'graphite')
@@ -223,12 +255,12 @@ function stream(m,a,b) {
     m.loft('graphite',14,[[-10.5,10.5],[10.5,10.5]],.4)
     m.loft('ink',14,[[-11,4],[11,4]])
   })
-  for(const s of sides) plane(m,'graphite',edge,[[64,1.4,6,s*13.6,116],[74,1.6,10,s*13.6,120],
-    [92,1.4,10,s*13.6,120],[98,1.2,6,s*13.6,116]])
+  for(const s of sides) plane(m,'graphite',edge,[[64,1.4,6,s*13.6,113],[74,1.6,10,s*13.6,117],
+    [92,1.4,10,s*13.6,117],[98,1.2,6,s*13.6,113]])
   // Retractable stock: two flat struts from channels in the receiver to a
   // hooked butt plate with a rubber face.
   for(const s of sides) {
-    bar(m,'alloy',s*20.4,98,48,98,206,3.4,1.4)
+    bar(m,'alloy',s*20.4,98,48,98,206,4,2.5)
     bar(m,'ink',s*20.4,98,42,98,110,.6,1.6)
     coin(m,s*20.6,98,200,3,'graphite')
   }
@@ -287,15 +319,16 @@ function scatter(m,a,b) {
   for(const s of sides) ribbon(a,'polish',s*16.6,80.4,-362,80.4,-214,.35,.6)
   // Stock: the comb continues the receiver line, the toe drops to a raked
   // pad. Its wrist sits behind the pistol grip, leaving room for the web.
-  plane(m,'walnut',stock,[[18,15.4,28,0,72],[30,15,26,0,74],[70,15.4,27,0,72],
-    [130,16.8,36,0,62],[200,18.4,47,0,50],[262,19.6,57,0,39.5],[288,20,60,0,36]],.62)
+  const butt=[[18,15.4,28,0,72],[30,15,26,0,74],[70,15.4,27,0,72],
+    [130,16.8,36,0,62],[200,18.4,47,0,50],[262,19.6,57,0,39.5],[288,20,60,0,36]]
+  plane(m,'walnut',stock,butt,.62)
   m.at(0,36,290,-.06,0,0,()=>{
     plane(m,'ink',stock,[[-4,19.6,59.6],[10,20,60],[18,19,58.4]],.5)
     for(let i=0;i<3;i++) plane(m,'carbon',stock,[[i*4,20.2,60.4],[i*4+1.4,20.2,60.4]])
   })
-  rod(m,'graphite',[[244,3],[250,3]],0,-4,10)
+  rod(m,'graphite',[[244,3],[250,3]],0,-13.6,10)
   for(const s of sides) {
-    ribbon(m,'polish',s*15.4,99.8,30,96,276,.4,.7)
+    seam(m,'polish',butt,s*.86,.84,30,276,.5,.6)
     coin(m,s*17,80,48,2.4,'graphite')
   }
   // Ghost-ring rear sight and the tang safety slot.
@@ -333,10 +366,11 @@ function lance(m,a,b) {
   rod(m,'graphite',[[-700.2,15],[-694,13.4],[-690,11.6]],0,81,20)
   for(const s of sides) for(const z of [-756,-736,-716]) block(m,'ink',edge,z,z+11,2,8.4,s*14.4,81)
   // Stock: forend and centre section bedded around the action.
-  plane(m,'carbon',stock,[[-478,15,10,0,64],[-470,22,17,0,65.6],[-446,25,21,0,66],
-    [-230,26,23,0,66],[-200,26,23,0,66],[-40,26,23,0,66],[-8,25,22,0,67]],.6)
+  const forend=[[-478,15,10,0,64],[-470,22,17,0,65.6],[-446,25,21,0,66],
+    [-230,26,23,0,66],[-200,26,23,0,66],[-40,26,23,0,66],[-8,25,22,0,67]]
+  plane(m,'carbon',stock,forend,.6)
   for(const s of sides) {
-    ribbon(m,'polish',s*25.2,87,-462,87,-40,.4,.8)
+    seam(m,'polish',forend,s*.86,.84,-440,-40,.5,.7)
     bar(m,'ink',s*26,62,-432,62,-252,1,.8)
     for(let i=0;i<4;i++) bar(m,'ink',s*26,70,-420+i*40,80,-412+i*40,1.4,.8)
     coin(m,s*26.4,74,-180,3)
@@ -346,11 +380,11 @@ function lance(m,a,b) {
   // Skeleton butt: a comb bar from the action, a vertical butt and a
   // lower bar from the heel of the grip close one rigid frame around
   // the thumbhole. The cheek riser stands on two posts.
-  plane(m,'carbon',stock,[[-10,22,15,0,88],[30,20,14,0,90],[110,19,14,0,91],
-    [230,20,15,0,92],[254,21,16,0,92]],.55)
+  const comb=[[-10,22,15,0,88],[30,20,14,0,90],[110,19,14,0,91],[230,20,15,0,92],[254,21,16,0,92]]
+  plane(m,'carbon',stock,comb,.55)
   plane(m,'carbon',stock,[[28,16,11,0,-34],[60,17,10,0,-37],[220,18,10,0,-38],[254,19,11,0,-38]],.55)
   plane(m,'carbon',slab,[[248,15,74,0,34],[254,20,78,0,34],[270,21,78,0,34]],.5)
-  for(let i=0;i<3;i++) plane(m,i%2 ? 'graphite' : 'ink',slab,[[270+i*5,21,78,0,34],[274+i*5,21,78,0,34]])
+  for(let i=0;i<3;i++) plane(m,i%2 ? 'graphite' : 'ink',slab,[[269.8+i*5,21,78,0,34],[275.2+i*5,21,78,0,34]])
   plane(m,'ink',slab,[[285,21,78,0,34],[296,20,76,0,34],[299,17,72,0,34]],.5)
   plane(m,'carbon',stock,[[100,14,5,0,116],[112,17,8,0,117],[222,17,8,0,117],[234,14,5,0,116]],.45)
   for(const z of [136,200]) m.at(0,104,z,-half,0,0,()=>rod(m,'graphite',[[0,4.4],[9,4.4]],0,0,10))
@@ -359,7 +393,7 @@ function lance(m,a,b) {
   ribbon(m,'carbon',0,-27,220,-8,252,6,15)
   for(const s of sides) {
     coin(m,s*20.6,92,196,2.6,'graphite')
-    ribbon(m,'polish',s*19.6,102,0,104.4,240,.4,.7)
+    seam(m,'polish',comb,s*.86,.84,0,240,.5,.6)
   }
   // Detachable box magazine and the guard behind it.
   plane(m,'graphite',slab,[[-176,13,24,0,26],[-170,14,26,0,26],[-96,14,26,0,26],[-90,13,24,0,26]],.5)
@@ -376,7 +410,7 @@ function lance(m,a,b) {
     }
     m.loft('graphite',24,[[-334,26],[-330,28],[-292,28],[-262,15],[-30,15],[-10,17],[10,20],[36,20],[40,18]],.5)
     m.loft('ink',24,[[-322,28.4],[-318,28.4]])
-    m.loft('iris',24,[[-335,22],[-334.4,22]])
+    m.loft('iris',24,[[-334.6,22],[-333.9,22]])
     m.loft('iris',24,[[40.4,13],[41,13]])
     m.at(0,15,-104,-half,0,0,()=>{
       m.loft('graphite',16,[[-2,11],[9.6,11],[12,9]],.4)
