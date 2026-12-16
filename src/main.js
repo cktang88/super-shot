@@ -221,7 +221,8 @@ function act(id,el) {
     case 'replay':
       playback=tape.playback((name,data) => {
         view.event(name,data,playback.game)
-        audio.play(name,data?.kind)
+        if (name==='clatter') audio.clatter(data,playback.game,1)
+        else audio.play(name,data?.kind)
       })
       mode='replay'
       endHold=0
@@ -271,6 +272,7 @@ function notice(text) {
 }
 function event(name,data) {
   view.event(name,data,game)
+  if (name==='clatter') return audio.clatter(data,game)
   const pos = data?.pos
   const pan = pos ? clamp(((pos.x-game.pos.x)*Math.cos(game.yaw)-(pos.z-game.pos.z)*Math.sin(game.yaw))/8,-1,1) : 0
   audio.play(name==='cancel'?'parry':name==='enemySwing'?'swing':name,data?.kind,pan)

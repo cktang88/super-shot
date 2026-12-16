@@ -3,6 +3,25 @@ const clamp = n => Math.min(1, Math.max(0, n))
 const hz = note => 440 * 2 ** ((note - 69) / 12)
 const vary = () => .97 + Math.random() * .06
 
+// Body pitch, rim pitch, decay in seconds and rim level. The short, dry
+// profiles make paper, wood and stone distinct from glass and metal.
+const dropSounds = {
+  book:    [126,  510, .072, .017],
+  brick:   [184,  790, .095, .031],
+  maul:    [163,  461, .163, .072],
+  phone:   [398, 1910, .114, .062],
+  can:     [413, 1290, .212, .094],
+  stapler: [317, 1600, .159, .073],
+  mug:     [506,  885, .336, .121],
+  shard:   [592, 1570, .352, .103],
+  saber:   [326, 1830, .374, .097],
+  disc:    [265,  718, .198, .081],
+  pulse:   [257, 1230, .176, .074],
+  stream:  [221, 1080, .184, .078],
+  scatter: [143,  765, .154, .058],
+  lance:   [168,  918, .203, .069],
+}
+
 function noiseBuffer(ctx, stereo) {
   const buffer = ctx.createBuffer(stereo ? 2 : 1, ctx.sampleRate * (stereo ? 1.8 : 2), ctx.sampleRate)
   for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
@@ -245,6 +264,44 @@ export class Soundscape {
     this.filter.frequency.setTargetAtTime(cutoff,now,.07)
     this.score.update(this.master*this.music>0)
     this.weather(raining && mode==='play' && this.master>0,now)
+  }
+
+  clatter({ kind, pos, speed, normal }, listener, timeScale = listener.scale) {
+    if (!this.ctx || !this.master || !(speed > 0)) return
+    const { eye, yaw } = listener
+    const dx = pos.x - eye.x, dy = pos.y - eye.y, dz = pos.z - eye.z
+    const distance = Math.hypot(dx, dy, dz)
+    const energy = clamp(speed / 6) ** .77
+    const level = energy / (1 + .035 * distance ** 2)
+    if (level < .042) return
+
+    // Limit quiet rebounds separately so a nearby landing can still cut
+    // through. The simulation supplies every bounce, including in replay.
+    const now = this.ctx.currentTime
+    const quiet = level < .28
+    const key = quiet ? 'tap' : 'clatter'
+    if (now - this.last[key] < (quiet ? .062 : .031)) return
+    this.last[key] = now
+    const side = dx * Math.cos(yaw) - dz * Math.sin(yaw)
+    const pan = .84 * side / Math.max(1.8, distance)
+    const out = gain(this.ctx, panTo(this.fx, pan), level)
+
+    // Slow time stretches the ringing tail while keeping the attack sharp.
+    const rate = .63 + .37 * Math.sqrt(clamp(timeScale))
+    const [low, high, decay, ring] = dropSounds[kind] ?? dropSounds.pulse
+    const pitch = vary() * rate
+    const floor = Math.abs(normal.y)
+    const body = low * pitch
+    const rim = high * pitch
+    const length = decay * (.63 + .37 * energy) / rate
+    this.tone(out, now, body, body * .57, .135 / rate, .099 + .058 * floor, 'triangle', .001)
+    this.rush(out, now, (high * 1.56 + 880) * pitch, body, .119 / rate, .21, .001)
+    this.tone(out, now, rim, rim * .997, length, ring, 'sine', .001)
+    if (!quiet) {
+      this.tone(out, now, rim * 2.37, rim * 2.34, length * .58, ring * .47)
+      if (kind === 'book') this.rush(out, now + .014, 1870, 860, .192 / rate, .13, .028)
+      if (kind === 'stapler') this.rush(out, now + .019, 3970, 1220, .067 / rate, .17)
+    }
   }
 
   play(name, kind, pan = 0) {
