@@ -1,3 +1,5 @@
+import { Rain } from './rain.js'
+import { Shafts } from './shafts.js'
 import { exposure, fabricClock } from './drape.js'
 import * as T from 'three/webgpu'
 import { uv, length, smoothstep } from 'three/tsl'
@@ -187,6 +189,8 @@ export class View {
     this.scene.add(this.burst)
     this.effects = new Effects(this.scene)
     this.brass = new Brass(this.scene)
+    this.rain = new Rain(this.scene)
+    this.shafts = new Shafts(this.scene)
     this.arrivals = new Arrivals(this.scene)
     this.props = new Breakables(this.scene,this.effects)
     this.figures = new Map()
@@ -217,6 +221,8 @@ export class View {
 
   renderFall(game,seconds,settings) {
     this.fall.frame(game,this.camera,seconds)
+    this.rain.update(game,this.camera)
+    this.shafts.update(game,this.camera)
     this.pipeline.render(this.scene,this.camera,this.quality,this.front,this.lens,settings.optics)
   }
 
@@ -228,6 +234,8 @@ export class View {
     this.brass.clear()
     this.arrivals.clear()
     this.props.reset(game.map.props)
+    this.shafts.reset(game)
+    this.rain.reset(game)
     for (const f of this.figures.values()) { this.scene.remove(f.root); f.dispose?.() }
     this.figures.clear()
     if (this.stage !== game.index) {
@@ -332,6 +340,7 @@ export class View {
     const {camera,hands} = this
     this.elapsed += dt
     this.arena.update(game.time)
+    this.pipeline.weather.set(fabricClock(game.time,game.real),Number(!!game.raining),Number(game.index>=3))
     tickBolts(game.time)
     const seen = new Set()
     const sync = (obj,make) => {
@@ -393,6 +402,8 @@ export class View {
     this.flash = Math.max(0,this.flash - dt)
     const breaking = game.enemies.some(e => e.dead)
     this.props.update(world,game,camera)
+    this.shafts.update(game,camera)
+    this.rain.update(game,camera)
     this.effects.update(breaking && !game.stop ? Math.max(world,dt * .47) : world,camera)
     this.pipeline.render(this.scene,camera,this.quality,this.front,this.lens,settings.optics)
   }

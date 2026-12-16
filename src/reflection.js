@@ -43,7 +43,7 @@ export function floorMirror(scene,quality,keep,format) {
     const scratch=interleavedGradientNoise(row.yx.mul(vec2(1,.12)).floor())
     const split=grain.add(scratch).sub(1)
     const coord=vec2(uv().x,uv().y.oneMinus()).sub(.5).div(overscan).add(.5)
-      .add(vec2(split.mul(.0024),grain.sub(.5).mul(.0011)))
+      .add(vec2(split.mul(data.weather.y.mul(.0021).add(.0024)),grain.sub(.5).mul(.0011)))
     const mirror=reflected.sample(coord).rgb.toVar()
     // Drag a little wet vermilion through the reflected dark folds. The
     // overscan lets us follow the suit just beyond the bottom of the frame.
@@ -60,7 +60,7 @@ export function floorMirror(scene,quality,keep,format) {
     const z=mix(data.planes.x,data.planes.y,mirroredDepth.sample(coord).r).reciprocal()
     const gap=abs(z.add(p.z))
     const contact=smoothstep(.025,1.42,gap).oneMinus().mul(.69)
-    const amount=max(mix(.43,.99,red),contact.add(.26)).mul(light).mul(fleck)
+    const amount=max(mix(data.weather.y.mul(.17).add(.43),.99,red),contact.add(.26)).mul(light).mul(fleck)
     const polish=mix(shade,shade.mul(1.23),light)
     const wash=mix(polish,min(mirror,1),mix(amount,light.mul(.985),red.mul(fleck).mul(light)))
     return wash

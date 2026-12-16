@@ -1,4 +1,5 @@
-import { glare } from "./highlights.js"
+import { glare } from './highlights.js'
+import { atmosphere } from './atmosphere.js'
 import {
   Color, HalfFloatType, RenderPipeline, UnsignedByteType, Vector2, Vector3,
 } from 'three/webgpu'
@@ -152,6 +153,7 @@ export class Pipeline {
     this.supported = !renderer.backend.isWebGLBackend || renderer.backend.extensions.has('EXT_color_buffer_float')
     this.resources = []
     this.clear = new Color()
+    this.weather = new Vector3()
   }
 
   build(scene, camera, quality, handsScene, handsCamera) {
@@ -182,6 +184,8 @@ export class Pipeline {
     const depth = world.getTextureNode('depth')
     const data = this.data = {
       inverse: uniform(camera.projectionMatrixInverse),
+      world: uniform(camera.matrixWorld),
+      weather: uniform(this.weather),
       projection: uniform(camera.projectionMatrix),
       pixel: uniform(new Vector2()),
       planes: uniform(new Vector2()),
@@ -227,7 +231,7 @@ export class Pipeline {
     let distance=logDistance(depth.r,camera.near,camera.far)
     if (handsScene && handsCamera) {
       this.mirror=floorMirror(scene,quality,keep,format)
-      surface=this.mirror.combine(surface,depth,data)
+      surface=atmosphere(this.mirror.combine(surface,depth,data),depth,data)
       const front = keep(pass(handsScene, handsCamera,format))
       const hands = front.getTextureNode()
       // Use the opaque geometry's depth for coverage. The additive flash
