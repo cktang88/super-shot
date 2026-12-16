@@ -1,3 +1,4 @@
+import { Slash } from './slash.js'
 import { GuardPose } from './guard.js'
 export { prepareGuard } from './guard.js'
 import { flightPose } from './flight.js'
@@ -226,6 +227,7 @@ export class View {
     this.hands = createHands()
     this.foreground = new ForegroundLight(this.hands)
     this.lens.add(this.hands.root)
+    this.slash=new Slash(this.lens)
     this.burst = boltSprite(false)
     this.scene.add(this.burst)
     this.effects = new Effects(this.scene)
@@ -272,6 +274,7 @@ export class View {
     this.hands.root.visible=true
     this.resetTime=null
     this.effects.clear()
+    this.slash.left=0
     this.brass.clear()
     this.arrivals.clear()
     this.props.reset(game.map.props)
@@ -372,7 +375,10 @@ export class View {
         fx.impact(data.pos,data.dir.clone().negate(),data.kind==='mug'?0xffffff:ivory,.87)
         break
       case 'parry':
-        if(data.blade) fx.bladeSpark(data.pos,ivory,data.pos.distanceTo(game.eye))
+        if(data.blade) {
+          fx.bladeSpark(data.pos,ivory,data.pos.distanceTo(game.eye))
+          this.slash.strike(data.pos)
+        }
         else fx.flash(data.pos,ivory,1.45)
         this.kick=data.blade ? .018 : .048
         break
@@ -448,6 +454,7 @@ export class View {
       hands.root.visible=this.resetTime>resetDuration*.48
       hands.root.position.y=-.62*(1-T.MathUtils.smoothstep(this.resetTime,resetDuration*.48,resetDuration))
     } else hands.root.position.y=0
+    this.slash.update(dt,camera,hands.item)
     this.arrivals.update(game.warnings,dt,camera)
     this.brass.update(world,camera,game.space)
     if (this.launch && this.hands.item.name===this.launch.kind) this.brass.release(this.hands.item,camera)
