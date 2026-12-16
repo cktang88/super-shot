@@ -1,7 +1,8 @@
 import { foyer } from './foyer.js'
 import { glazing } from './glazing.js'
 import * as T from 'three/webgpu'
-import { avenue, sideboard, satchel, looseForms, partitions, planter, paperTrail, print, supplyTray } from './workday.js'
+import { avenue } from './avenue.js'
+import { sideboard, satchel, looseForms, partitions, planter, paperTrail, print, supplyTray } from './workday.js'
 import { Masonry, paint, paper, patina, randomGenerator, palettes, panorama, stroke, brush, wash, haze } from './kit.js'
 
 // Banking hall, customer desks and mezzanine. The upper floor spans three staircases.
@@ -224,7 +225,6 @@ function lobby(b,parent) {
   const sky=panorama(parent,palettes[0],0,randomGenerator(146),{x:-.18,y:.438,radius:.19})
   sky.position.set(0,1.62,0)
   sky.rotation.y=0
-  avenue(parent,true)
   // The bank has two open street frontages. Keep the cash machines
   // grouped on the east side and leave the west windows unobstructed.
   for (const s of sides) {
@@ -467,6 +467,7 @@ export function build(scene) {
   sign(parent,10.39,5.31,-7.85,0,2.18,.44,'02    TRUST','#35505d',led)
   lobby(b,parent)
   const animate=bankingHours(parent,b)
+  avenue(parent,'bank',animate)
   const texture=patina()
   animate.push(foyer(parent,b,texture,entries[0],0,-15.02,{lift:true,bank:true}),
     foyer(parent,b,texture,entries[1],privateOffice,-15.02,{bank:true}))

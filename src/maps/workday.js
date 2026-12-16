@@ -1,6 +1,7 @@
 // Details for the public floors share the existing static architecture batch.
 // Flat paper and inlays are painted in metres into the polished floor itself.
 import * as T from 'three/webgpu'
+import { frond } from '../exteriors.js'
 import { Masonry, paint, paper, randomGenerator, stroke, wash } from './kit.js'
 
 const { PI, sin }=Math
@@ -19,13 +20,11 @@ export function planter(b,x,y,z,yaw,count,seed) {
     for(let i=0;i<count;i++) {
       const u=(i-(count-1)/2)*.49
       // Folded leaves have a dark underside and a strip of reflected sky.
-      for(let j=0;j<18;j++) b.at(u+random()*.19-.09,.16,random()*.16-.08,random()*2*PI,()=>{
-        const h=.11+random()*.37, d=.14+random()*.28, w=.04+random()*.054
-        const a=[0,0,0], m=[0,h*.82,d*.46], t=[0,h*.69,d]
+      for(let j=0;j<10;j++) {
+        const h=.11+random()*.37, d=.14+random()*.28
         const col=[leaf,'#73866e','#48625c','#718977'][j%4]
-        b.face([a,[-w,h*.67,d*.45],t,m],col,1.24,.36)
-        b.face([a,[w,h*.67,d*.45],t,m],col,.74,.53)
-      })
+        frond(b,u+random()*.19-.09,.16,random()*.16-.08,random()*2*PI,d,h*1.72,h,.036+random()*.032,col)
+      }
       // Most tendrils stay short to leave the line of sight below the bridge.
       const length=3+Math.floor(random()**2*9)
       let a=u, h=.206
@@ -260,136 +259,4 @@ export function looseForms(b,x,y,z,yaw,bank=false) {
       for(let j=0;j<3;j++) b.box(-w*.076,.006,d*(.19*j-.118),w*.54,.002,d*.038,'#63737a')
     })
   })
-}
-
-// A single mipmapped sheet of occupied and shaded bays wraps the actual
-// facades. Each tower spans a whole number of storeys and window modules.
-function curtainWall(parent,rng) {
-  const c=paper(512,1024)
-  c.fillStyle='#a7a8a7'
-  c.fillRect(0,0,512,1024)
-  const blinds=['#888a90','#73777d','#a4a6ac','#bcbcb9','#797b80']
-  for(let j=0;j<8;j++) for(let i=0;i<8;i++) {
-    const x=i*64, y=j*128
-    c.fillStyle=blinds[Math.floor(rng()*5)]
-    c.fillRect(x+3,y+13,58,95)
-    c.fillStyle='#555862'
-    c.fillRect(x+3,y+13,58,5)
-    c.fillStyle='#d8d6cd'
-    if(rng()<.47) c.fillRect(x+4,y+18,56,rng()*61+6)
-    c.fillRect(x,y,64,4)
-    c.fillRect(x,y+107,64,3)
-    c.fillRect(x+30,y+14,3,93)
-  }
-  const skin=paint(c)
-  skin.wrapS=skin.wrapT=T.RepeatWrapping
-  const pos=[],uv=[],colors=[],idx=[]
-  return {
-    wall(b,w,h,shade) {
-      const col=new T.Color(shade), start=pos.length/3
-      const u=rng(), v=rng()
-      for(const [x,y] of [[0,0],[1,0],[1,1],[0,1]]) {
-        pos.push(...b.world([(x-.5)*w,y*h,0]))
-        uv.push(Math.floor(u*8)/8+x*Math.round(w/1.7)/8,Math.floor(v*8)/8+y*Math.round(h/3.36)/8)
-        colors.push(col.r,col.g,col.b)
-      }
-      idx.push(start,start+1,start+2,start,start+2,start+3)
-    },
-    finish() {
-      const geom=new T.BufferGeometry()
-      geom.setIndex(idx)
-      geom.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-      geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-      geom.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-      parent.add(new T.Mesh(geom,new T.MeshBasicMaterial({vertexColors:true,map:skin})))
-    },
-  }
-}
-
-function building(b,skin,w,d,top,kind) {
-  const masonry=['#959797','#c1c2c1','#87898a'][kind]
-  b.box(0,2,0,w,4,d,masonry)
-  // Keep each ribbon on a solid spandrel. Use one quad per elevation,
-  // without stacking thousands of trim decals at long viewing distances.
-  for(let side=0;side<4;side++) b.at(0,0,0,side*PI*.5,()=>{
-    const width=side%2 ? d : w, face=(side%2 ? w : d)*.5
-    b.at(0,4,face,0,()=>skin.wall(b,width,top-4,side%2?'#bbbbbb':'#ffffff'))
-    for(let i=0;i<=5;i++) {
-      const x=(i/5-.5)*(width-.23)
-      b.box(x,top*.5,face,.21,top,.27,masonry)
-    }
-    b.box(0,4,face,width,.29,.47,ink)
-    b.box(0,top,face,width,.69,.49,white)
-    if(kind!==2) for(let i=1;i<5;i++)
-      b.box((i/5-.5)*width,2,face,.14,3.95,.25,ink)
-  })
-  b.box(0,top-.15,0,w,.31,d,'#818589')
-  b.box(0,top+.82,0,w*.55,1.64,d*.48,masonry)
-  b.box(-w*.16,top+1.95,0,w*.18,.62,d*.26,ink)
-  for(let i=0;i<3;i++) b.box(-w*.16,top+1.8+i*.17,d*.132,w*.15,.07,.09,white)
-  if(kind===1) b.box(w*.16,top+3,0,.085,4.32,.085,ink)
-}
-
-function parkedCar(b,colour) {
-  b.box(0,.45,0,4.54,.61,1.83,colour,.19)
-  b.box(-.16,.985,0,2.9,.55,1.68,'#545969',.17,.78)
-  b.box(-.16,1.261,0,2.33,.083,1.38,colour,.12)
-  b.box(-.32,.98,0,.113,.522,1.71,colour,.024,.81)
-  for(const s of [-1,1]) {
-    b.box(s*2.19,.54,0,.22,.18,1.51,white,.058)
-    for(const r of [-1,1]) b.at(s*1.44,.34,r*.834,r<0 ? PI:0,()=>{
-      b.ring(0,0,.13,.34,.235,'#353b43',12)
-      b.ring(0,0,.136,.156,.115,'#b2b2af',10)
-      b.panel(0,0,.132,.13,.13,ink)
-    })
-  }
-}
-
-// Headquarters overlooks a lower podium level. Northbank sits directly
-// on the avenue. All facades, curbs and street furniture share one datum.
-export function avenue(parent,bank) {
-  const rand=randomGenerator(bank?3355:6524)
-  const base=bank?-.31:-54, center=bank?22:28
-  const b=new Masonry(), skin=curtainWall(parent,rand)
-  if(!bank) b.box(0,base-.33,0,196,.66,196,'#555a60')
-  for(const side of bank?[1,3]:[0,1,2,3]) b.at(0,base,0,side*PI/2,()=>{
-    // Leave a clear well beneath the bank for the mirrored floor camera.
-    if(bank) b.box(0,-.33,-50,158,.66,72,'#555a60')
-    const reach=bank?49:22
-    // A continuous curb and stoop run right up to the curtain wall.
-    const lip=bank?13.98:16
-    b.box(0,.088,-(lip+center-4)/2,bank?2*reach:(side%2 ? 31.97:48),.176,center-4-lip,'#a6aaae')
-    b.box(0,.088,-center-6,2*reach,.176,4,'#acafb1')
-    for(let x=-reach+1;x<reach;x+=4) b.box(x,.013,-center,1.87,.026,.106,'#e3d9c5')
-    for(const s of [-1,1]) {
-      for(let j=-3;j<=3;j++) b.box(s*(reach-1.5),.014,j-center,2.6,.028,.48,'#e0ded7')
-      b.at(s*10,0,-center+s*2.78,s>0?0:PI,()=>parkedCar(b,s>0?'#917e68':'#aeb0b6'))
-    }
-    if(!bank) {
-      // The outer wall continues below the sill past the service wing.
-      b.box(0,26.93,side%2?-15.91:-16.9,side%2?34:32,53.86,.3,'#737981')
-      b.box(0,53.86,side%2?-16.34:-17.34,side%2?34:32,.2,1.03,'#a6a9aa')
-    }
-    for(const j of [-2,-1,0,1,2]) {
-      const gap=bank?17:14
-      const front=center+8+rand()*3
-      const h=bank?13+rand()*17:38+rand()*42
-      b.at(j*gap,0,-front-7,0,()=>building(b,skin,gap-1.6,14,h,(j+3+side)%3))
-      if(!bank) continue
-      b.box(j*gap,2,-front+.05,gap-2.2,3.4,.07,'#595d65')
-      b.box(j*gap,3.43,-front+.53,gap-1.8,.31,1.28,'#797977')
-      for(let k=-3;k<=3;k++) b.box(j*gap+k*2,1.68,-front+.13,.087,3,.17,white)
-      b.at(j*gap+4,.17,-center-5,0,()=>{
-        b.box(0,2.65,0,.132,5.3,.132,ink)
-        b.box(0,5.23,.76,.109,.115,1.68,ink)
-        b.box(0,5.13,1.61,.41,.17,.77,white)
-        b.box(0,1.74,0,.24,3.3,.246,'#666c72',.049,.56)
-      })
-    }
-    if(!bank) for(let j=-3;j<=3;j++) {
-      b.at(j*16.33,0,-69,0,()=>building(b,skin,13,17,48+rand()*46,(j+4)%3))
-    }
-  })
-  b.mesh(parent)
-  skin.finish()
 }

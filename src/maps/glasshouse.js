@@ -1,7 +1,8 @@
 import { foyer } from './foyer.js'
 import { glazing } from './glazing.js'
 import * as T from 'three/webgpu'
-import { avenue, sideboard, satchel, looseForms, partitions, planter, paperTrail, print, supplyTray } from './workday.js'
+import { avenue } from './avenue.js'
+import { sideboard, satchel, looseForms, partitions, planter, paperTrail, print, supplyTray } from './workday.js'
 import { Masonry, brush, paint, paper, patina, randomGenerator, palettes, panorama, stroke, wash } from './kit.js'
 
 const gallery = 3.6
@@ -417,7 +418,7 @@ function floorStructure(b) {
 function district(group) {
   const sky=panorama(group,palettes[0],0,randomGenerator(49),{x:.238,y:.535,radius:.18})
   sky.position.set(0,1.62,13)
-  avenue(group,false)
+  avenue(group,'office')
 }
 
 function sign(group,x,y,z,yaw,w,h,text,background,foreground,brand=false) {
@@ -742,7 +743,7 @@ export function build(scene) {
   scene.add(group)
   const background=scene.background, fog=scene.fog
   scene.background=new T.Color('#d8eafa')
-  scene.fog=new T.Fog('#e0eaf4',18,87)
+  scene.fog=new T.Fog('#e0eaf4',18,99)
   const key=new T.DirectionalLight('#f3fafc',2.25)
   key.position.set(-12,15,-5)
   const fill=new T.DirectionalLight('#b6e3f5',.72)

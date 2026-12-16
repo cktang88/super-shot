@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import { Masonry, brush, paint, paper, patina, randomGenerator, stroke, wash } from './kit.js'
-import { avenue, satchel } from './workday.js'
+import { avenue } from './avenue.js'
+import { satchel } from './workday.js'
 
 // Preserve the entire central dance floor. All equipment lives along
 // the walls so the first opponent can be seen from any standing mark.
@@ -226,8 +227,8 @@ export function build(scene) {
   const {background,fog}=scene
   scene.add(group)
   scene.background=new T.Color('#f6f4ea')
-  scene.fog=new T.Fog('#eef2ef',12,54)
-  avenue(group,false)
+  scene.fog=new T.Fog('#e0e4e0',13,77)
+  avenue(group,'studio')
   floor(group,randomGenerator(39857))
   const b=new Masonry()
   windows(b)
