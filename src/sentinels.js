@@ -502,9 +502,11 @@ export function createSentinel(kind = 'ranger') {
       hip.rotation.x-=.22*hang-.22*sit
     }
     torso.position.copy(hip.position)
+    // Keep the walking cycle centered on its original jacket angle.
+    // Ease the shoulders square as the stride settles or the arms rise.
     const wind = !armed ? leading*(.27*focus-.42*lunge) :
       maul ? -.16-.12*focus+.41*lunge : close ? .06-.46*focus+.41*lunge :
-      compact ? -.066+.051*focus : -.21-.09*focus
+      compact ? -.066+.051*focus-.144*carry : -.21-.09*focus
     torso.rotation.set(
       .068 + (close ? .156 : .081)*move + .122*focus + .19*lunge - .018*breath -
       .074*kick - (reel ? .47*back-.38*brace : .6*stun) + .35*stagger - 1.05*fall,
