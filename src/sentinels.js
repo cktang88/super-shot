@@ -241,7 +241,7 @@ function sculpt(kind) {
 
 // Paint is specified in display space for art direction. The key tracks the
 // arena sun, with stepped shadows and a thin warm reflection on grazing edges.
-function tailoring(joints, drape, impact) {
+function tailoring(joints, drape, impact, guardState) {
   const material = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })
   const bones = uniformArray(joints.map(j => j.matrix), 'mat4')
   const air=uniform(drape.air), drive=uniform(drape.drive)
@@ -296,7 +296,7 @@ function tailoring(joints, drape, impact) {
   })()
 
   const reach = varying(bone.mul(vec4(positionGeometry,1)).z)
-  material.colorNode = suitColor(worldNormal,impact,reach)
+  material.colorNode = suitColor(worldNormal,impact,reach,guardState)
   return material
 }
 
@@ -340,7 +340,8 @@ export function createSentinel(kind = 'ranger') {
   if (!cache.has(kind)) cache.set(kind, sculpt(kind))
   const drape = new Drape(kind)
   const impact = uniform(new THREE.Vector4())
-  const finish = tailoring(joints, drape, impact)
+  const guardState = uniform(new THREE.Vector2())
+  const finish = tailoring(joints, drape, impact, guardState)
   const mesh = new THREE.Mesh(cache.get(kind), finish)
   root.name = kind
   const feet = [new THREE.Object3D(),new THREE.Object3D()]
@@ -348,17 +349,19 @@ export function createSentinel(kind = 'ranger') {
 
   const grip = new THREE.Quaternion(), rollPose = new THREE.Euler()
   const carryOffset = new V()
+  const carried = {position:new V(), quaternion:new THREE.Quaternion()}
   const localYaw = new THREE.Quaternion(), upAxis = new V(0,1,0)
 
   // Disarming changes the animation set immediately. Capture the previous
   // body and end effectors, then blend those targets before solving the limbs.
   // A fatal hit also has its own clock during slow motion and hit-stop.
-  let reaction, wasDead=false, previousStun=0, previousFocus=0, previousStrafe=0
+  let reaction, wasDead=false, previousStun=0, previousGuard=0, previousFocus=0, previousStrafe=0
   const controls = [HIP,CHEST,FACE,HAND,HAND+SIDE,BOOT,BOOT+SIDE]
   function animate({
     id = 0, time = 0, clothTime=time, windStrength=1, phase = 0, speed = 0, charge = 0, attack = 0,
     stun = 0, armed = true, armored = false, aim = 0, death = 0, strafe = 0, melee = fast || heavy, pose, collapse,
     kind: item = 'pulse', gait, reel, pickup, pos, dead = death>0, firingPose,
+    deflector = false, guard = 0,
   } = {}) {
     if (gait) {
       speed=gait.speed
@@ -368,8 +371,12 @@ export function createSentinel(kind = 'ranger') {
     const cycle=gait?.cycle
     const stride = gait?.forward ?? sqrt(max(0,1-strafe*strafe))
     const turn = gait?.turn ?? 0, look = gait?.look ?? 0
-    if ((dead && !wasDead) || stun>previousStun) {
-      reaction={focus:previousFocus,strafe:previousStrafe}
+    // A parry interrupts a charge instantly in the simulation. Preserve
+    // its last visual pose so the wrists never jump back to idle first.
+    const blocking=deflector && !dead && !stun && guard>previousGuard
+    previousGuard=guard
+    if (blocking || (dead && !wasDead) || stun>previousStun) {
+      reaction={focus:previousFocus,strafe:previousStrafe,blocking}
       for(const key of controls) {
         const j=joints[key]
         reaction[key]={ p:j.position.clone(), q:j.quaternion.clone() }
@@ -378,7 +385,9 @@ export function createSentinel(kind = 'ranger') {
     previousStun=stun
     wasDead=dead
     const progress=1-stun
-    const blend=dead ? ramp(death/.66) : ramp(progress/(reel ? .095 : .235))
+    const elapsed=1-guard
+    const blend=dead ? ramp(death/.66) : reaction?.blocking ? ramp(elapsed/.075)
+      : ramp(progress/(reel ? .095 : .235))
     if(blend===1) reaction=undefined
     function react(index) {
       if(!reaction) return
@@ -386,6 +395,12 @@ export function createSentinel(kind = 'ranger') {
       j.position.lerp(reaction[index].p,1-blend)
       j.quaternion.slerp(reaction[index].q,1-blend)
     }
+    // The guard clock is normalized to one on impact and zero at ready.
+    // Twist into the raised sleeve, sweep out and settle well before
+    // the cuff markings return. Stagger and falls override the gesture.
+    const block = !deflector || dead || stun || pickup ? 0 : 1-ramp((elapsed-.112)/.159)
+    const sweep = ramp((elapsed-.063)/.091)
+    guardState.value.set(Number(deflector),1-ramp(guard/.12))
     const move = speed * (1 - stun) * (1 - death)
     const close = melee || !armed
     const maul = item==='maul' && armed
@@ -451,6 +466,11 @@ export function createSentinel(kind = 'ranger') {
       .074*kick - (reel ? .47*back-.38*brace : .6*stun) + .35*stagger - 1.05*fall,
       1.07*twistStep + .71*twist + wind + look*.48 + turn*.068 + .042*balance + .5*stagger + .78*fall,
       roll,'YXZ')
+    if (block) {
+      torso.rotation.x-=.118*block
+      torso.rotation.y+=(.47-.81*sweep)*block
+      torso.rotation.z+=.14*block
+    }
     if (pickup) {
       torso.rotation.x+=(.99-torso.rotation.x)*dip
       torso.rotation.y+=(.24-torso.rotation.y)*dip
@@ -524,7 +544,7 @@ export function createSentinel(kind = 'ranger') {
           hand.rotateX(-.24*kick)
           hand.rotateZ(-.056*kick)
         } else {
-          const lead=joints[HAND]
+          const lead=block ? carried : joints[HAND]
           if (compact) carryOffset.set(.061,-.019,.018)
           else carryOffset.set(.027,.028,item==='stream'?.168:.235)
           offset.copy(carryOffset).applyQuaternion(lead.quaternion)
@@ -551,7 +571,7 @@ export function createSentinel(kind = 'ranger') {
           hand.rotation.set(-.51 - .96 * focus + .55 * lunge + .72 * follow - .53*heightStep,
             1.09 - .91 * focus - 1.02 * lunge + .10*sway, .88 + .14 * sway, 'YXZ')
         } else {
-          const right = joints[HAND]
+          const right = block ? carried : joints[HAND]
           offset.set(0, 0, .214).applyQuaternion(right.quaternion).add(right.position).sub(torso.position)
           hand.quaternion.copy(right.quaternion)
           hand.rotateZ(PI)
@@ -569,6 +589,23 @@ export function createSentinel(kind = 'ranger') {
         hand.rotation.set(-.38-.96*leadStep,-.33+.14*step,-.55-.72*leadStep)
       }
       hand.position.copy(offset).add(torso.position)
+      if (block) {
+        // Clear the supporting hand from the carried item, then bring
+        // the contrasting cuff across the face in a short hooked arc.
+        if(i===0) {
+          // Retain the unmodified carry pose as the other hand's
+          // starting point. Using the displaced hand doubles the turn.
+          carried.position.copy(hand.position)
+          carried.quaternion.copy(hand.quaternion)
+          offset.set(-.296,h+.253,.349)
+          rollPose.set(.52,-.19,-.19,'YXZ')
+        } else {
+          offset.set(-.097+.568*sweep,h+.685-.107*sweep,.398+.116*sin(sweep*PI))
+          rollPose.set(-1.19+.42*sweep,-.85+1.33*sweep,-.71+.86*sweep,'YXZ')
+        }
+        hand.position.lerp(offset,block)
+        hand.quaternion.slerp(grip.setFromEuler(rollPose),block)
+      }
       if (dead) {
         hand.position.set((.455+.12*fall)*side,h+.23+.27*fall+side*.11,.31-.28*fall)
         hand.rotation.set(-.32+.6*fall,-.48*side,.75*side)

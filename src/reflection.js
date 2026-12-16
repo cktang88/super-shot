@@ -54,26 +54,29 @@ export function floorMirror(scene,quality,keep,format) {
     const read=d=>reflected.sample(coord.add(d)).rgb
     const mirror=read(step).add(read(step.negate())).add(read(offset))
       .add(read(offset.negate())).mul(.25).toVar()
-    // Drag a little wet vermilion through the reflected dark folds. The
+    // Drag the two wet spot inks through the reflected dark folds. The
     // overscan lets us follow the suit just beyond the bottom of the frame.
-    const vermilion=c=>smoothstep(.035,.33,c.r.sub(max(c.g,c.b).mul(2)))
+    const spot=c=>smoothstep(.035,.33,vec2(c.r.sub(max(c.g,c.b).mul(2)),
+      c.b.sub(max(c.r,c.g).mul(2))))
     // Extend broad strokes only. Isolated texels previously repeated at
     // two distant offsets, leaving a dotted trail behind a moving glint.
     const stride=vec2(0,grain.mul(.006).add(.009).negate())
     const reach=vec2(step.x.mul(1.6),0)
     const adjacent=read(stride.add(reach)).add(read(stride.sub(reach))).mul(.5)
-    const stroke=vermilion(adjacent).mul(.64).mul(smoothstep(.034,.37,luma(mirror)).oneMinus())
-    const red=max(vermilion(mirror),stroke)
-    mirror.assign(mix(mirror,vec3(.82,.012,.002),red.mul(.74)))
+    const stroke=spot(adjacent).mul(.64).mul(smoothstep(.034,.37,luma(mirror)).oneMinus())
+    const dyes=max(spot(mirror),stroke).toVar()
+    const strength=max(dyes.x,dyes.y)
+    const dye=mix(vec3(.82,.012,.002),vec3(.006,.094,.84),smoothstep(-.06,.06,dyes.y.sub(dyes.x)))
+    mirror.assign(mix(mirror,dye,strength.mul(.74)))
     const fleck=smoothstep(.30,.61,scratch).mul(.14).add(.86)
     // A dark sole or the foot of a wall touches its reflected image. As
     // those surfaces recede underneath the floor, expose more paper.
     const z=mix(data.planes.x,data.planes.y,mirroredDepth.sample(coord).r).reciprocal()
     const gap=abs(z.add(p.z))
     const contact=smoothstep(.025,1.42,gap).oneMinus().mul(.69)
-    const amount=max(mix(data.weather.y.mul(.17).add(.43),.99,red),contact.add(.26)).mul(light).mul(fleck)
+    const amount=max(mix(data.weather.y.mul(.17).add(.43),.99,strength),contact.add(.26)).mul(light).mul(fleck)
     const polish=mix(shade,shade.mul(1.23),light)
-    const wash=mix(polish,min(mirror,1),mix(amount,light.mul(.985),red.mul(fleck).mul(light)))
+    const wash=mix(polish,min(mirror,1),mix(amount,light.mul(.985),strength.mul(fleck).mul(light)))
     return wash
   })()}
 }

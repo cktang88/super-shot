@@ -51,7 +51,16 @@ export function print(display,high,data,effects=high) {
     const vermilion=mix(ink,vec3(.655,.041,.008),smoothstep(.21,.68,c.r))
       .add(vec3(.302,.119,.046).mul(smoothstep(.69,1,c.r)))
     const red=mix(vermilion,ink,edge.mul(.94))
-    const print=mix(mix(ink,stock,tone),red,plate).toVar()
+    // Keep a separate spot plate for the deflector suit. Neutral blue
+    // shadows remain on the paper plate, including after lens effects.
+    const blue=c.b.sub(max(c.r,c.g).mul(1.33))
+    const cobalt=smoothstep(.055,.29,blue).mul(smoothstep(.23,.52,c.b))
+    const indigo=mix(ink,vec3(.021,.151,.62),smoothstep(.2,.69,c.b))
+      .add(vec3(.074,.282,.35).mul(smoothstep(.68,1,c.b)))
+    const spot=mix(indigo,ink,edge.mul(.94))
+    const print=mix(mix(mix(ink,stock,tone),red,plate),spot,cobalt).toVar()
+
+    plate.assign(plate.max(cobalt))
 
     // Fine screen tone on the washes, coarser broken fibres in the stock.
     // Screen-locked dots keep their spacing as the camera changes distance.
@@ -64,7 +73,7 @@ export function print(display,high,data,effects=high) {
     const texture=pulp.mul(wash.mul(.67).add(.33)).sub(stipple)
     if(effects) {
       // A fraction of a pixel of red/blue misregistration near the edge.
-      // Reuse the nib samples. Protect ink, red suits and the hand pass.
+      // Reuse the nib samples. Protect ink, both suit colors and the hand pass.
       const slope=vec2(luma(right.rgb).sub(luma(left.rgb)),luma(below.rgb).sub(luma(above.rgb)))
       const distant=smoothstep(.38,.47,center.a).mul(smoothstep(.84,.94,center.a).oneMinus())
       const weight=field.mul(distant).mul(middle).mul(plate.oneMinus())

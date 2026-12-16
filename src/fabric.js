@@ -5,7 +5,7 @@ import {
 } from 'three/tsl'
 
 // Display values for the black, midtone and sunlit areas of each surface.
-// The final print pass supplies the paper tint. Only the jacket gets red.
+// The final print pass supplies the paper tint. Only the suit carries a spot color.
 const inks = [
   [0x0b0807,0x9b0e05,0xfc2810], // vermilion
   [0x111111,0x242424,0x505050],
@@ -36,7 +36,7 @@ export function paintSwatches(geometry, ids, markings) {
   }
 }
 
-export function suitColor(worldNormal,impact,reach) {
+export function suitColor(worldNormal,impact,reach,guardState) {
   return Fn(()=>{
     const n = negateOnBackSide(worldNormal.normalize()).toVar()
     const sight = cameraPosition.sub(positionWorld)
@@ -44,7 +44,9 @@ export function suitColor(worldNormal,impact,reach) {
     const sun = vec3(-.56,.73,.405).normalize()
     const key = n.dot(sun)
     const costume = attribute('costume','vec4')
-    const id = costume.w
+    // Ink IDs are discrete per triangle. Perspective interpolation can
+    // drift a fraction off the integer on long cloth strips.
+    const id = costume.w.round()
     const cloth = id.lessThan(.5).or(id.equal(6)).or(id.equal(8))
     const satin = id.equal(5).or(id.equal(3))
     const metal = id.equal(7)
@@ -82,6 +84,22 @@ export function suitColor(worldNormal,impact,reach) {
     // A few long, tapered strokes catch the key along the outer leg.
     // The same creases go dark again when the armor breaks.
     color.assign(mix(color,vec3(.94),lit.a.mul(impact.w)))
+    // Blue suits keep the same garment shadows, hatching and rim light.
+    // Ivory chevrons wrap both upper sleeves and fade to navy during
+    // recovery. The lapels stay pale for recognition between blocks.
+    const cobalt=mix(vec3(.019,.065,.23),vec3(.026,.238,.735),fill)
+    const blue=mix(cobalt,vec3(.098,.433,1),light)
+    const lining=id.equal(6).select(.75,1)
+    const sleeve=costume.x.equal(3).or(costume.x.equal(9))
+    const cut=p.y.add(p.z.abs().mul(.51))
+    const stripe=smoothstep(.018,.026,cut.add(.094).abs())
+      .min(smoothstep(.018,.026,cut.add(.162).abs())).oneMinus()
+    const ivory=mix(vec3(.68),vec3(1),fill)
+    const bands=sleeve.select(stripe,base.a)
+    const facingColor=mix(blue.mul(lining),ivory.mul(.94),shade.a)
+    const trim=mix(vec3(.03,.074,.196),ivory,guardState.y)
+    const jacket=mix(facingColor,trim,bands)
+    color.assign(mix(color,jacket,cloth.or(shade.a.greaterThan(.5)).select(guardState.x,0)))
     color.mulAssign(costume.z)
     const hatch = smoothstep(.37,.74,grain).mul(close)
     const penumbra = smoothstep(.01,.31,tone.sub(terminator).abs()).oneMinus()

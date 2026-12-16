@@ -172,7 +172,8 @@ export function preview(w,tex) {
   const rim=smoothstep(.014,.105,line.abs()).oneMinus()
   const core=smoothstep(.005,.047,line.abs()).oneMinus()
   const glow=vec3(2.36,.19,.009).mul(rim).add(vec3(2.1,1.44,.43).mul(core))
-  const amber=vec3(.66,.076,.015).mul(smoke.r.add(.52))
+  const wash=w.deflector ? vec3(.018,.136,.93) : vec3(.66,.076,.015)
+  const underpainting=wash.mul(smoke.r.add(.52))
   const opacity=mix(smoke.r.mul(.24).add(.036),1,lit.max(rim)).mul(phase.y)
   const surfaces=[]
   // The rig owns its suit, whereas item materials are shared with live actors.
@@ -181,7 +182,7 @@ export function preview(w,tex) {
     if (!mesh.isMesh) return
     const mat=mesh.material
     mat.transparent=mat.forceSinglePass=true
-    mat.colorNode=mix(amber,mat.colorNode,lit).add(glow)
+    mat.colorNode=mix(underpainting,mat.colorNode,lit).add(glow)
     mat.opacityNode=opacity
     mesh.renderOrder=-1
     surfaces.push(mat)
