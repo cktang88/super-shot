@@ -37,6 +37,7 @@ test('drops, ripples, occlusion and light shafts follow the active location and 
   assert.ok(streaks.mesh.visible && rings.mesh.visible)
   assert.ok(tracks.some(t=>t.end<1 && !t.splash))
   assert.ok(tracks.some(t=>t.end===1 && t.splash))
+  assert.ok(tracks.every(t=>t.dx>0 && t.start.x+t.dx*t.enter>=-wet.map.bounds[0]))
   assert.equal(scene.children.length,2)
   const sample=()=>streaks.pos.array.slice(0,240)
   const initial=sample()

@@ -6,6 +6,7 @@ test('tie pivots at the collar and preserves its length through gusts, turns and
   for (const kind of ['ranger','runner','warden']) {
     const drape=new Drape(kind)
     const {path,tail}=drape
+    assert.ok(path.at(-1)[0]>0, "The opening crosswind carries each tie to the right")
     let excursion=0
     for(let i=0;i<180;i++) {
       const t=i/60

@@ -7,7 +7,7 @@ const sections=[[36,593,-62,23],[93,606,-82,15],[142,620,-95,9],
   [456,718,-230,14],[507,725,-241,0]]
 
 export function tiePattern(kind) {
-  const scale=kind==='runner' ? -1 : kind==='warden' ? .88 : 1
+  const scale=kind==='runner' ? .86 : kind==='warden' ? .88 : 1
   return sections.map(([x,y,z,w])=>[x*scale,y,z,w])
 }
 

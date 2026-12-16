@@ -32,9 +32,9 @@ function makeTrack(rand,xLimit,zLimit) {
   const size=rand()**1.4
   // Larger drops fall faster and bend less under a common crosswind.
   const speed=4.15+4.68*size, fall=ceiling/speed
-  const dx=-(1.84+rand()*.82)*fall, dz=(.24+rand()*.54)*fall
+  const dx=(1.84+rand()*.82)*fall, dz=(.24+rand()*.54)*fall
   const start=vec(x-dx,ceiling,z-dz)
-  const enter=max(0,(xLimit-.06-start.x)/dx,(-zLimit+.06-start.z)/dz)
+  const enter=max(0,(-xLimit+.06-start.x)/dx,(-zLimit+.06-start.z)/dz)
   return {x,z,size,speed,fall,dx,dz,start,enter,
     period:fall+lifetime+rand()*1.26,phase:rand(),angle:rand()*6.28,bright:rand()<.34}
 }
