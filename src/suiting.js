@@ -29,6 +29,7 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck,armored,boss,
   const white=4, black=3, silk=5, wine=6, gold=7, scarlet=8
   const shirt = short || boss==='duet' || boss==='drummer' ? black : white
   const facing = coat ? black : short ? wine : scarlet
+  const redLining=armored && !boss
   const belt = coat ? 284 : short ? 315 : 233
   const profile = [[-40,waist+10,126*bulk],[80,waist+6,122*bulk],[260,waist+1,117*bulk],
     [324,width-14,121*bulk],[381,width-9,131*bulk+4],[433,width,139*bulk+6],
@@ -139,9 +140,17 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck,armored,boss,
       if (previous) {
         // Ink falls under the forearm and into the flipped-back lining.
         ribbon(band.slice(0,2),previous.slice(0,2),11,false)
-        ribbon(band.slice(1,6),previous.slice(1,6),i<4 ? 6 : 1,false)
+        // A flash of scarlet along the inside lining and the back seam
+        // keeps the armored silhouette readable as it turns away.
+        if (redLining) {
+          ribbon(band.slice(1,3),previous.slice(1,3),vermilion,false)
+          ribbon(band.slice(2,6),previous.slice(2,6),i<4 ? 6 : 1,false)
+        } else ribbon(band.slice(1,6),previous.slice(1,6),i<4 ? 6 : 1,false)
         ribbon(band.slice(5,8),previous.slice(5,8),11,false)
-        ribbon(band.slice(7),previous.slice(7),1,false)
+        if (redLining) {
+          ribbon(band.slice(7,23),previous.slice(7,23),1,false)
+          ribbon(band.slice(22),previous.slice(22),vermilion,false)
+        } else ribbon(band.slice(7),previous.slice(7),1,false)
       }
       const [x,y,z,f]=band[0]
       edge.push([x,y,z+1,f])
@@ -221,7 +230,7 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck,armored,boss,
     if(boss==='ghost' || boss==='vault') path.forEach(point=>point[3]*=1.86)
     const row=sign=>path.map(([x,y,z,w],i)=>[x,y+sign*w,z+sign*w*.5,2+i])
     const low=row(-1), high=row(1)
-    ribbon(low,high,boss==='ghost' ? vermilion : boss==='counter' || boss==='vault' ? ivory : 11,false)
+    ribbon(low,high,redLining || boss==='ghost' ? vermilion : boss==='counter' || boss==='vault' ? ivory : 11,false)
     // A narrow silk reflection rolls along one folded edge.
     const fold=high.map(([x,y,z,k],i)=>[x,y-path[i][3]*.23,z+1,k])
     ribbon(high,fold,5,false)

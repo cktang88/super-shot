@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createSentinel} from '../src/sentinels.js'
 import {seamDepth, shirtFront} from '../src/suiting.js'
+import {vermilion} from '../src/boss-clothes.js'
 
 const roles=['ranger','runner','warden']
 
@@ -72,5 +73,30 @@ test('the folded chest panel matches every contact triangle through a stride',()
     actor.animate({deflector:true})
     assert.equal(mesh.geometry,base)
     assert.equal(actor.landmarks.opening,0)
+  }
+})
+
+test('scarlet lining follows the armored coat on both sides without recoloring the shirt or ordinary suits',()=>{
+  for(const kind of roles) {
+    const actor=createSentinel(kind)
+    const mesh=actor.root.children[0]
+    function lining(pose) {
+      actor.animate(pose)
+      const {position,costume,baseInk}=mesh.geometry.attributes
+      const sides=new Set()
+      for(let i=0;i<costume.count;i++) {
+        if(costume.getX(i)!==1 || costume.getW(i)!==vermilion) continue
+        assert.ok(costume.getY(i)<13,'the moving shirt seam retains its linen ink')
+        assert.ok(baseInk.getX(i)>.8 && baseInk.getY(i)<.2)
+        if(costume.getY(i)===1) {
+          const vent=position.getZ(i)>0 ? 'front' : 'back'
+          sides.add(vent+Math.sign(position.getX(i)))
+        }
+      }
+      return sides
+    }
+    assert.deepEqual(lining({armored:true}),new Set(['front-1','front1','back-1','back1']))
+    assert.equal(lining({deflector:true}).size,0)
+    assert.equal(lining({}).size,0)
   }
 })

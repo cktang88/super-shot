@@ -1,6 +1,6 @@
 import { Uint8BufferAttribute } from 'three/webgpu'
 import {
-  Fn, attribute, varying, positionGeometry, cameraPosition, positionWorld,
+  Fn, If, attribute, varying, positionGeometry, cameraPosition, positionWorld,
   negateOnBackSide, vec3, mix, smoothstep, sRGBTransferEOTF,
 } from 'three/tsl'
 
@@ -81,17 +81,30 @@ export function suitColor(worldNormal,impact,reach,guardState) {
     const base = attribute('baseInk','vec4')
     const lit = attribute('lightInk','vec4')
     const color = mix(mix(shade.rgb,base.rgb,fill),lit.rgb,light).toVar()
-    // Satin lapels keep the border around the open shirt dark, leaving
-    // the white paper for the exposed linen and face. Scarlet bands on
-    // both sleeves distinguish a turned back from the cobalt guards.
-    const lapel = shade.a.mul(impact.w)
-    const band = base.a.mul(impact.w)
-    const black = mix(vec3(.042),vec3(.22),fill.mul(.46).add(light.mul(.54)))
-    color.assign(mix(color,black,impact.w.mul(cloth.select(1,0))))
-    color.assign(mix(color,mix(vec3(.11),vec3(.31),fill),lapel))
-    color.assign(mix(color,mix(vec3(.57,.036,.01),vec3(1,.105,.035),fill),band))
-    // A few long, tapered strokes catch the key along the outer leg.
-    color.assign(mix(color,vec3(.59),lit.a.mul(impact.w)))
+    const facing = n.dot(eye).abs()
+    const reflected = n.mul(n.dot(eye).mul(2)).sub(eye)
+    If(impact.w.greaterThan(.5),()=>{
+      // The print pass crushes greys below .29. Break up the dark silhouette
+      // with broad graphite planes, then sweep a silver strip across the
+      // crests of the folds. The reflection follows the camera and garment.
+      const graphite=mix(vec3(.076),vec3(.31),fill)
+      const sky=reflected.dot(vec3(-.36,.89,.28)).add(rake.mul(.032))
+      const broad=smoothstep(.16,.38,sky)
+      const strip=smoothstep(.43,.5,sky).mul(smoothstep(.585,.665,sky).oneMinus())
+      const spill=smoothstep(.34,.62,facing).oneMinus()
+      const panels=mix(graphite,vec3(.46),light)
+      const steel=panels.max(broad.mul(.54)).max(spill.mul(.56))
+      // Keep long flat panels ink-black under the waist. A broad
+      // reflection across the entire vent would look like white linen.
+      const vent=joint.equal(1).select(smoothstep(.21,.33,p.y).oneMinus(),0)
+      const polish=mix(steel,vec3(.728),strip).mul(vent.mul(.205).oneMinus())
+      color.assign(mix(color,polish,cloth.select(1,0)))
+      // Brushed facings are narrower and darker than the exposed linen.
+      const lapel=mix(vec3(.235),vec3(.486),fill).add(strip.mul(.147))
+      color.assign(mix(color,lapel,shade.a))
+      color.assign(mix(color,mix(vec3(.58,.036,.01),vec3(1,.105,.035),fill),base.a))
+      color.assign(mix(color,vec3(.68),lit.a))
+    })
     // Blue suits keep the same garment shadows, hatching and rim light.
     // Ivory chevrons wrap both upper sleeves and fade to navy during
     // recovery. The lapels stay pale for recognition between blocks.
@@ -123,12 +136,10 @@ export function suitColor(worldNormal,impact,reach,guardState) {
     const paper=mix(vec3(.8),vec3(1),fill)
     color.assign(mix(color,paper,linen.select(impact.w,0)))
     color.assign(mix(color,mix(vec3(.54),vec3(1),fill),skin.select(impact.w.mul(.72),0)))
-    const facing = n.dot(eye).abs()
     const glint = n.dot(eye.add(sun).normalize())
     const gleam = smoothstep(.963,.977,glint.add(rake.mul(.012)))
     const sheen = metal.or(glove).select(1,satin.select(.62,.018))
     color.addAssign(vec3(1).mul(sheen.mul(gleam)))
-    const reflected = n.mul(n.dot(eye).mul(2)).sub(eye)
     const window = smoothstep(.23,.25,reflected.y).mul(smoothstep(.33,.38,reflected.y).oneMinus())
     color.addAssign(vec3(.51).mul(window).mul(satin.select(1,0)))
     // A strip of paper just inside the inked silhouette suggests bounced
