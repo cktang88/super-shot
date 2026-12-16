@@ -64,6 +64,7 @@ const views = [
     [6.73,0,-3.7,2.35,0],
     [0,0,13,0,0.18],
     [10,2.06,5,1.57,0],
+    [10,3.6,0,1.57,.1],
   ],
   [ // Canal Street
     [14,0,-3,1.57,0.02],
@@ -76,8 +77,44 @@ const views = [
     [0,0,15.8,0,0],
     [0,0,11,3.14,0.1],
     [12,3.6,-17,-1.12,0.03,3],
+    [0,0,16.8,3.14,-.19],
+    [15.1,0,1,1.57,.04,28],
+    [15.3,0,-16,.24,.06,30],
+  ],
+  [ // Night Mail. Keep the last three views together to check the moving scenery.
+    [0,0,20,-1.57,.08],
+    [1.33,0,-3,1.15,.08,2.1],
+    [-1.1,0,-16,-1.57,.05,6],
+    [1.36,0,2,1.57,.05,.27],
+    [1.36,0,2,1.57,.05,.47],
+    [1.36,0,2,1.57,.05,.67],
+  ],
+  [ // Steam House
+    [0,0,12.65,-.66,-.23],
+    [-7,0,-6,-1.58,-.51],
+    [2,0,-6,.49,-.29],
+    [0,0,-7.29,0,-.16],
+    [7.47,0,4.3,1.19,-.52],
+  ],
+  [ // Backstage
+    [0,0,3.6,-1.53,-.14],
+    [0,3.6,1.42,.38,-.18],
+    [5,3.6,-11,1.57,-.14],
+    [1.75,3.6,1.31,-.11,-.14],
+    [-4.72,0,-5.17,-.03,-.06],
+  ],
+  [ // Rehearsal
+    [-4,0,1,-1.57,.2],
+    [-3.6,0,4.85,-1.09,-.23],
   ],
 ]
+
+// The opposite block, the roofline, then the street seen over the railing.
+for (const map of [0,1,2]) {
+  const x=[10.55,9.47,12.42][map]
+  views[map].push([x,0,3,1.58,-.2],[-x,0,5,-1.26,-.2],
+    [x,0,-6,1.32,.46],[-5.8,0,10,2.65,-.21])
+}
 
 const { values } = parseArgs({ options:{
   quality:{type:'string',default:'low'},
@@ -112,7 +149,7 @@ try {
   const backend=await page.evaluate(async quality=>{
     const { View }=await import('/src/view.js')
     const { Game }=await import('/src/game.js')
-    const { campaign }=await import('/src/levels.js')
+    const { campaign, studio }=await import('/src/levels.js')
     const canvas=document.querySelector('canvas')
     const view=new View(canvas)
     await view.init()
@@ -123,7 +160,7 @@ try {
     window.drawShot=({map,pose:[x,y,z,turn,tilt,time=.27]})=>{
       const start=map!==game?.index
       if(start) {
-        game=new Game(campaign[map][0],map,2,false,(name,data)=>view.event(name,data,game))
+        game=new Game(campaign[map]?.[0] ?? studio,map,2,false,(name,data)=>view.event(name,data,game))
         game.raining=false
         view.start(game,settings)
       }
