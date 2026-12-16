@@ -29,6 +29,8 @@ Starting in level two, watch for **black suits** with ivory lapels and red armba
 
 [All six locations in Red Ink](docs/locations.webp) · [Floorplans and sightlines](docs/sightlines.svg) · [The Rooftop art reference](docs/art/rooftop-red-ink.png)
 
+Each new run on Rooftop, High Line or The Works has a 25% chance of rain. Replays preserve the weather. Watch for splashes on exposed flooring and drifts of dust under the indoor lights.
+
 ### Earlier builds and motion studies
 
 The following videos and model comparisons show the animation work before Red Ink. [Pickup locations](docs/pickups.webp) and [side routes](docs/routes.webp) also use the earlier palette.
@@ -86,6 +88,7 @@ After a run, **Watch replay** resimulates the same inputs and random seed with p
 - [Three.js r187](https://threejs.org/) uses WebGPU with a WebGL2 fallback. The [TSL pipeline](src/pipeline.js) combines the world and foreground in linear light. [The print pass](src/print.js) reads their shared depth contours, separates the red and black inks, and adds paper grain and halftone to the washes. **Print effects** toggles screen tone, grain and edge distortion. The character, scenery and prop artwork remains inked at every setting.
 - [Planar reflections](src/reflection.js) use a second camera mirrored across the ground, so the floor can show moving figures and architecture outside the main view. The depth gap between the floor and the virtual image controls how sharply they meet. Higher quality settings raise reflection resolution. Medium and High add screen-space bounce light and ray-marched gallery reflections, limited to visible surfaces. High adds denoised [GT-VBAO](https://github.com/norio/three-gtvbao) and FXAA.
 - [The live cover](src/title.js) uses a reverse portrait camera for the two large shards. During play, broken panes sample the current image with a different offset on each rotating facet. The [framing study](docs/references.md#field-of-view-and-motion) explains the 60° vertical field of view and how the two camera passes line up.
+- [Rain](src/rain.js) follows crosswinds and checks the cover above each impact. [Indoor shafts](src/shafts.js) follow the skylight, west windows and station fixtures. [Haze and surface wear](src/atmosphere.js) use the scene depth before the foreground is drawn. [Weather studies](docs/references.md#weather-wear-and-light) explain the visual references and approximations.
 - [Surface scan credits](docs/textures.md) explain how the TSL materials use diffuse, roughness and projected normal data. [Arena dimensions](docs/scale.md) list the references for furniture, stairs and props.
 - `npm test` runs the framing, simulation and replay tests. These include an input-driven clear on all three difficulty settings for every location. `npm run build` produces the static site and replaces the contents of `dist/`.
 - [Reference notes](docs/references.md) cover motion, color and level studies. [Project skills](.agents/skills) and [Codex agents](.codex/agents) cover shader development, animation review, gameplay QA and independent playtesting.
