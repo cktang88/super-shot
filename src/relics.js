@@ -224,6 +224,15 @@ function glove(m) {
     m.loft('suede',8,[[-15,2,3,x+8,y],[2,3,6,x+5,y*.94],[29,2,2,x+1,y*.75]])
   }
 }
+// The folded leather at the base of the thumb fans out as the palm
+// turns up. Taper into the web rather than exposing a hole behind it.
+function thenar(m) {
+  m.loft('hide',14,[[-39,14,13,2,9],[-32,21,19,-8,9],[-21,29,18,-12,9],
+    [-8,28,19,-15,7],[5,23,19,-14,6],[16,18,18,-10,5],
+    [28,10,15,-6,1],[34,6,9,-3,0]],.45)
+  m.loft('suede',9,[[-23,2,3,-4,20],[-15,5,4,-12,21],
+    [-2,11,4,-21,21],[12,7,2,-18,20],[22,3,2,-10,16]])
+}
 function thumb(m,segment) {
   // Three overlapping cuts cover the saddle, first knuckle and terminal
   // pad. Round both ends at each pivot so flexing the thumb exposes a
@@ -293,12 +302,19 @@ function hold(offset, angles, spread, fingers, thumb, cuff) {
 const holds = {
   pulse:hold([-.021,-.017,-.012],[.31,-.13,-.22],.12,
     [.14,.045,-.04,-.08],[-.5,-.58,-.14],[-.009,-.013,.055]),
-  stream:hold([-.017,.046,-.197],[.24,-.32,.89],.21,
-    [.025,-.04,-.06,-.04],[-.36,.21,-.29],[-.012,-.008,.054]),
-  scatter:hold([-.018,.041,-.266],[.24,-.21,1.14],.22,
-    [.075,.01,-.04,-.06],[-.48,.28,-.14],[-.012,-.007,.055]),
-  lance:hold([-.016,.033,-.285],[.25,-.27,.99],.16,
-    [.095,.03,-.04,-.06],[-.35,.26,-.19],[-.011,-.005,.055]),
+  stream:hold([-.023,.027,-.204],[-1.36,-.17,1.78],.21,
+    [.025,-.04,-.06,-.04],[.12,.39,.32],[.005,-.006,.06]),
+  scatter:hold([-.022,.020,-.28],[-1.35,-.17,1.76],.22,
+    [.075,.01,-.04,-.06],[.39,.65,.29],[.005,-.006,.06]),
+  lance:hold([-.025,.013,-.306],[-1.31,-.19,1.78],.16,
+    [.095,.03,-.04,-.06],[.18,.32,.34],[.005,-.006,.06]),
+}
+// In a cupped hand each joint follows a separate arc. The distal
+// pads turn across the palm later than the first row of knuckles.
+const cradle={
+  stream:[[.16,.86,.76],[.21,.85,.86],[.26,.89,.88],[.30,.85,.85]],
+  scatter:[[.13,.65,.71],[.15,.63,.82],[.2,.66,.91],[.22,.73,.79]],
+  lance:[[.12,.82,.66],[.2,.89,.86],[.23,.91,.9],[.26,.9,.8]],
 }
 function hand(root, side) {
   const pivot = new THREE.Group(), body = part('glove', glove)
@@ -326,6 +342,19 @@ function hand(root, side) {
     chain[2].position.z = i===3 ? -.021 : -.025
     return chain
   })
+  const web=side<0 ? part('thenar',thenar) : null
+  if(web) {
+    web.name='left thumb web'
+    web.position.set(-.009,.012,.01)
+    web.scale.setScalar(0)
+    web.visible=false
+    body.add(web)
+  }
+  function contour(weight) {
+    saddle.position.set(-.017+.004*weight,.020-.003*weight,.027-.011*weight)
+    web.visible=weight>.001
+    web.scale.setScalar(weight)
+  }
   const arm = part('sleeve' + side, m => sleeve(m, side))
   pivot.name = side===1 ? 'right palm' : 'left palm'
   arm.name = side===1 ? 'right sleeve' : 'left sleeve'
@@ -338,7 +367,7 @@ function hand(root, side) {
     pivot,
     snapshot() {
       return {joints:joints.map(j=>j.quaternion.clone()), offset:body.position.clone(), position:arm.position.clone(),
-        rotation:arm.quaternion.clone(), scale:arm.scale.clone()}
+        rotation:arm.quaternion.clone(), scale:arm.scale.clone(), web:web?.scale.x}
     },
     blend(previous,weight) {
       joints.forEach((j,i)=>j.quaternion.slerp(previous.joints[i],weight))
@@ -346,8 +375,11 @@ function hand(root, side) {
       arm.position.lerp(previous.position,weight)
       arm.quaternion.slerp(previous.rotation,weight)
       arm.scale.lerp(previous.scale,weight)
+      if(web) contour(THREE.MathUtils.lerp(web.scale.x,previous.web,weight))
     },
     update(spread, twist = 0, brace = 0, hold, kind) {
+      const arcs=hold && cradle[kind]
+      if(web) contour(arcs ? ease(brace) : 0)
       body.rotation.y = twist
       // Lift the near glove within its animation pivot without moving
       // the prop. Carry the same displacement through the cuff and sleeve.
@@ -361,6 +393,12 @@ function hand(root, side) {
         proximal.rotation.set(fan[i]*reach, a+(.075-a)*reach, -.035*i, 'YXZ')
         middle.rotation.y=b+(.095-b)*reach
         distal.rotation.y=c+(.11-c)*reach
+        if (arcs) {
+          const [a,b,c]=arcs[i]
+          proximal.rotation.y+=brace*(a-proximal.rotation.y)
+          middle.rotation.y+=brace*(b-middle.rotation.y)
+          distal.rotation.y+=brace*(c-distal.rotation.y)
+        }
         if (!i && close) {
           // The curled index tip previously appeared beside the thumb
           // as a second lit oval from the game camera.
@@ -394,9 +432,9 @@ function hand(root, side) {
         saddle.rotation.x+=(x-saddle.rotation.x)*blend
         saddle.rotation.y+=(y-saddle.rotation.y)*blend
         saddle.rotation.z+=(z-saddle.rotation.z)*blend
-        knuckle.rotation.x+=((tucked ? -.06 : -.17)-knuckle.rotation.x)*blend
-        knuckle.rotation.y+=((tucked ? -.14 : -.25)-knuckle.rotation.y)*blend
-        pad.rotation.y+=((tucked ? .28 : -.33)-pad.rotation.y)*blend
+        knuckle.rotation.x+=((tucked ? -.06 : .17)-knuckle.rotation.x)*blend
+        knuckle.rotation.y+=((tucked ? -.14 : .31)-knuckle.rotation.y)*blend
+        pad.rotation.y+=((tucked ? .28 : -.23)-pad.rotation.y)*blend
         arm.position.lerp(direction.fromArray(cuff),brace)
       }
       arm.position.applyQuaternion(body.quaternion).add(body.position).applyQuaternion(pivot.quaternion).add(pivot.position)
@@ -408,8 +446,17 @@ function hand(root, side) {
       if (hold===holds.pulse) {
         elbow.lerp(direction.set(-.086,-.57,.009),brace)
       }
+      // Carry the forearm along the heel of the palm. Keep the elbow
+      // below the crop without stretching the leather at the wrist.
+      if (arcs) {
+        const target=direction.set(0,0,.49).applyQuaternion(pivot.quaternion).add(arm.position)
+        target.z=Math.max(-.31,target.z)
+        target.y=Math.min(-.49,target.y)
+        elbow.lerp(target,brace)
+      }
       direction.subVectors(elbow, arm.position)
       arm.scale.z = Math.max(.88, direction.length()/.378)
+      if (arcs) arm.scale.z=THREE.MathUtils.lerp(arm.scale.z,1.14,brace)
       arm.quaternion.setFromUnitVectors(axis, direction.normalize())
       arm.rotateZ(.38*side + pivot.rotation.z*.39)
     },

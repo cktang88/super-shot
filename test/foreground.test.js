@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Box3, PerspectiveCamera, Scene } from 'three/webgpu'
+import { Box3, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
 import { createHands, makeRelic } from '../src/relics.js'
 import { Brass } from '../src/brass.js'
 
@@ -110,6 +110,41 @@ test('each thumb joint bends locally through parry and release',()=>{
       hands.update(.076,side==='left' ? {} : {windup:1})
       joints.forEach((joint,i)=>assert.ok(
         joint.quaternion.angleTo(rest[i])>.05,kind+' '+joint.name))
+    }
+  }
+})
+
+test('cupped support hands retain contact and a relaxed wrist through animated movement',()=>{
+  const hands=createHands()
+  const camera=new PerspectiveCamera(60,16/9,.01,6)
+  camera.add(hands.root)
+  const palm=hands.root.getObjectByName('left palm')
+  const sleeve=hands.root.getObjectByName('left sleeve')
+  const web=hands.root.getObjectByName('left thumb web')
+  const thumb=hands.root.getObjectByName('left thumb distal')
+  const axis=part=>new Vector3(0,0,1).applyQuaternion(part.quaternion)
+  for (const aspect of [16/9,9/16]) {
+    camera.aspect=aspect
+    for (const kind of ['stream','scatter','lance']) {
+      hands.equip(kind)
+      hands.update(1,{time:2})
+      const grip=()=>hands.item.worldToLocal(thumb.localToWorld(new Vector3(0,0,-.016)))
+      const rest=grip()
+      assert.ok(web.visible && rest.x<-.018 && rest.x>-.06,kind+' thumb')
+      for (const action of ['fire','parry','dash']) {
+        hands.play(action)
+        for (let i=0;i<84;i++) {
+          const previous=palm.quaternion.clone()
+          hands.update(1/120,{time:2+i/120})
+          assert.ok(axis(palm).angleTo(axis(sleeve))<.66,kind+' wrist bend')
+          assert.ok(previous.angleTo(palm.quaternion)<.26,kind+' sudden wrist rotation')
+          if(action==='fire') {
+            assert.ok(sleeve.scale.z<1.25,kind+' stretched sleeve')
+            assert.ok(grip().distanceTo(rest)<1e-6,kind+' loose thumb')
+          }
+        }
+        assert.ok(grip().distanceTo(rest)<1e-6,kind+' hand did not settle')
+      }
     }
   }
 })
