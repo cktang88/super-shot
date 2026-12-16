@@ -44,7 +44,7 @@ function textile(grade,cloth,boot=false) {
   const shine=normalView.dot(vec3(-.49,.72,.49)).add(folds)
   const pool=stroke(shine,.666,1.012)
   const taper=pool.mul(.53).add(.054)
-  const cuts=filaments(phase,taper)
+  const cuts=filaments(phase.mul(1.18),taper.mul(.9))
   const cross=engrave(p.dot(vec3(-311,170,212)).add(warp),pool.mul(.34))
   const wash=pool.mul(.407).add(cuts.mul(.211)).add(cross.mul(.058))
   const leather=wash.mul(mix(1,.72,cloth)).mul(stroke(shine,.58,.774))
@@ -101,7 +101,13 @@ export const propInk=Fn(([drop])=>{
   const cloth=textile(grade,surface.greaterThan(1.5)).toVar()
   const hard=plate(grade).toVar()
   const tone=surface.greaterThan(.5).select(cloth,hard)
-  return expose(tone.mul(drop))
+  // A loose prop can land on solid black ink. Reserve a fine paper cut
+  // on the upper bevel and a muted wash on upward-facing planes only.
+  // The foreground and the actors share the untouched solid ink plate.
+  const bevel=reverse(facing,.10,.26).mul(stroke(sun,-.32,.47)).mul(.8)
+  const bounce=stroke(normalView.y,.32,.88).mul(.46)
+  const edge=float(drop).lessThan(.99).select(bevel.max(bounce),0)
+  return expose(tone.mul(drop).max(edge))
 })
 
 export const bootInk=Fn(()=>{

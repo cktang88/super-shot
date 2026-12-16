@@ -362,7 +362,9 @@ function finish(base, id, indoor, floor = false, hasTimber = false) {
     .sub(128/255).mul(512*.002/2.5).add(vec2(0,grain.mul(.41))),alloy) : slope
   let data=mix(mineral,vec3(brush.r.add(grain),brush.g.sub(grain),0),alloy)
   let rough=mix(data.g.mul(.61).add(floor ? (stone ? .29 : .38) : .49),data.g.mul(.72).add(.31),alloy)
-  let paint=materialColor.rgb
+  // Keep the hand-painted strokes in the plaster. Across a metal door
+  // only a little paper tooth should show through the brushed finish.
+  let paint=mix(materialColor.rgb,vec3(.99,1,1.03),alloy.mul(.86))
   let wood, woodRelief
   if (hasTimber) {
     // Keep the vertical rays and pores of each board clear of the
