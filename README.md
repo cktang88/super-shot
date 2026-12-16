@@ -88,27 +88,35 @@ Each level has three regular waves. The table counts regular opponents on Standa
 
 ### Minibosses
 
-[![In-game entrances for the Twins, Tank, Counter, Ghost and King.](docs/minibosses.webp)](docs/minibosses.webp)
+[![All nine miniboss entrances captured in the game.](docs/minibosses.webp)](docs/minibosses.webp)
 
-Every third mission ends with a miniboss on **all difficulties**. The same schedule applies in Scripted and Shuffle, even when you pick a level directly from **Locations**. Look for the name on the location card. Rehearsal and Endless have no minibosses.
+**Beat all nine to finish the campaign.** Every third mission ends with a miniboss, at Headquarters, The Works and Backstage on each level. A new campaign shuffles the nine names without repeats. **Locations** shows the draw, checkmarks and your saved progress. Scripted and Shuffle share the draw across difficulties. Rehearsal and Endless have no minibosses.
 
-| Location | Level 1 | Level 2 | Level 3 |
-| --- | --- | --- | --- |
-| Headquarters | The Tank | The Ghost | The Twins |
-| The Works | The Counter | The King | The Ghost |
-| Backstage | The Twins | The Tank | The King |
+Pick any mission directly. If you finish Backstage Level 3 early, the next destination points you toward a missed fight. After nine victories, **Play** starts a new draw. Your collection and best scores carry over.
 
-Defeat the last regular opponent to trigger a five-second entrance. The name card gives a hint halfway through, and each [miniboss theme](src/boss-score.js) changes tempo as play resumes. Press **Space** or **Enter**, click the left mouse button or tap **Skip** to jump straight to the fight. You keep your health and equipment. The entrance resets your dash cooldown and gives you a brief grace period when control returns. Defeat the miniboss to clear the mission.
+Clear the final regular wave for a five-second entrance with a [distinct theme](src/boss-score.js) and a hint. Press **Space** or **Enter**, left click or tap **Skip** to jump into the fight. You keep your health and equipment, regain your dash and get a brief grace period.
 
-- **The Tank** wears permanent black armor. Each of the three health marks takes a separate hit to the exposed shirt or head.
-- **The Counter** recovers a deflection in **0.68 world seconds**. Watch the blue bar refill.
-- **The Twins** arrive together. Each has one health mark. Both must fall.
-- **The Ghost** moves at twice the usual enemy speed in deep slow motion.
-- **The King** combines black armor with a blue guard. One exposed hit ends the fight if it gets past the guard.
+| Miniboss | What to watch for |
+| --- | --- |
+| The Vault | A leap locks onto your position. Leave the red circle before the landing. |
+| The Breaker | Slow ink blasts burst on contact. Marked glass partitions can shield you once before shattering. Structural walls hold. |
+| The Duet | Two gold weapons fire alternating shots down the same lane. |
+| The Drummer | A 13-shot burst gives way to 2.8 world seconds of recovery. |
+| The Tank | Permanent black armor and three health marks. Each exposed hit removes one mark. |
+| The Counter | The guard recharges in 0.68 world seconds. Watch the blue bar. |
+| The Twins | Two opponents enter together. Each has one health mark. Both must fall. |
+| The Ghost | Moves at twice the usual enemy speed in deep slow motion. |
+| The King | Combines black armor with a blue guard. One exposed hit gets through when the guard is spent. |
+
+#### Gold collection
+
+Select **Collect** on the victory screen to save the boss’s gold edition. Holding their gold item when you win also collects it. Each boss has a separate entry, including bosses that share a base item. Gold changes the finish and keeps the normal item stats.
+
+A fresh replay of that mission or an earlier cleared mission has a **12% chance** to put one eligible gold item at an existing pickup spot. A toast announces it at the start. Gear restrictions still apply, and **Retry** keeps the same roll. Progress is saved in this browser.
 
 ### Global events
 
-**Settings → Global events** is on by default. A run can have up to two compatible events. Pause to read their effects. Minibosses keep their own defenses, group sizes and entrances during events. Retrying keeps the same seed and events if your settings stay the same. Choosing the location again rolls a new seed.
+**Settings → Global events** is on by default. A run can have up to two compatible events. Pause to read their effects. Minibosses keep their own defenses, group sizes and entrances during events. The Breaker, Duet and Drummer also keep their signature gear. Retrying keeps the same seed and events if your settings stay the same. Choosing the location again rolls a new seed.
 
 Each cell shows **chance of any event / chance of a second event given the first**. Endless uses Level 1 odds. On Expert Level 3, 82% of runs have an event and 32% of those have two, or about 26% of all runs.
 
@@ -142,8 +150,8 @@ Each cell shows **chance of any event / chance of a second event given the first
 | Gun ban | Start with a blade. You cannot use guns. |
 | Double act | Enemies arrive in pairs. Waves with an odd number of opponents gain one more. |
 | Cold open | Enemies appear without warning. |
-| Black tie | Every enemy wears armor. |
-| Blue hour | Every enemy can deflect. |
+| Black tie | Every regular enemy wears armor. |
+| Blue hour | Every regular enemy can deflect. |
 
 [Event weights and pairing rules](src/events.js)
 
