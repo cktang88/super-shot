@@ -1,6 +1,6 @@
 import { glazing } from './glazing.js'
 import * as T from 'three/webgpu'
-import { sideboard, satchel, looseForms, partitions, planter, paperTrail, print, supplyTray } from './workday.js'
+import { avenue, sideboard, satchel, looseForms, partitions, planter, paperTrail, print, supplyTray } from './workday.js'
 import { Masonry, paint, paper, patina, randomGenerator, palettes, panorama, stroke, brush, wash, haze } from './kit.js'
 
 // Banking hall, customer desks and mezzanine. The upper floor spans three staircases.
@@ -158,10 +158,12 @@ function sign(parent,x,y,z,yaw,w,h,text,bg='#465872',fg='#f7faff') {
 
 function fixtures(b) {
   for (const [x,z,w,d,h,y] of gallery) {
-    b.metal.box(x,y+h/2,z,w,h,d,steel)
-    b.metal.box(x,y+.09,z,w+.04,.18,d+.04,ink)
-    b.box(x,y+.196,z,w+.05,.048,d+.05,led)
-    b.box(x,y+h-.05,z,w+.01,.1,d+.01,marble)
+    // Stack each cross section once. The former core had the same
+    // top face as the marble, flickering across the entire upper deck.
+    b.metal.box(x,y+.086,z,w,.172,d,ink)
+    b.box(x,y+.196,z,w,.048,d,led)
+    b.metal.box(x,y+(h+.12)/2,z,w,h-.32,d,steel)
+    b.box(x,y+h-.05,z,w,.1,d,marble)
     for (let t=-2;t<=2;t++) {
       b.box(x+(x?0:t*4.85),y-.02,z+(x?t*2:0),2.5,.04,.16,led)
     }
@@ -176,14 +178,20 @@ function fixtures(b) {
     const n=21
     for (let j=1;j<=n;j++) {
       const h=j*rise/n, at=z+d*.5-(j-.5)*d/n
-      b.metal.box(x,h/2,at,w,h,d/n,steel)
-      b.box(x,h-.018,at,w,.04,d/n+.022,marble)
+      b.metal.box(x,(h-.04)/2,at,w,h-.04,d/n,steel)
+      // Trim the final tread flush to the landing so its top never overlaps.
+      const trim=j===n ? .011 : 0
+      b.box(x,h-.02,at+trim*.5,w+.008,.04,d/n+.022-trim,marble)
       for (const s of sides) {
         b.metal.box(x+s*(w*.5-.12),h+.003,at,.17,.017,d/n+.026,ink)
         b.box(x+s*(w*.5-.2),h-.03,at,.07,.054,d/n+.035,led)
       }
     }
-    for (const s of sides) b.box(x+s*w*.5,.56,z-d*.5,.082,1.1,d*.025,light)
+    for (const s of sides) b.at(x+s*(w*.5-.054),0,z,s*PI/2,()=>{
+      for(const j of [1,7,13,19]) b.metal.box(s*(j/n-.5)*d,j*rise/n+.401,0,.05,.903,.051,ink)
+      b.metal.bar(-s*d*.49,.916,s*d*.49,rise+.844,.048,.081,.096,ink)
+      b.metal.bar(-s*d*.49,.943,s*d*.49,rise+.871,.052,.031,.101,'#caa56c')
+    })
   }
   for (const [x,z,w,d,h,y=0] of [...desks,counter,booth]) {
     b.at(x,y,z,w<d ? -PI*.5*Math.sign(x):0,()=>{
@@ -204,23 +212,16 @@ function fixtures(b) {
   }
 }
 
-function lobby(b,parent,rand) {
+function lobby(b,parent) {
   // A second street of towers recedes behind both glazed walls.
   const sky=panorama(parent,palettes[0],0,randomGenerator(146),{x:-.18,y:.438,radius:.19})
   sky.position.set(0,1.62,0)
   sky.rotation.y=0
-  // Window grid, exterior towers and concrete lintels on the two street walls.
+  avenue(parent,true)
+  // The bank has two open street frontages. Keep the cash machines
+  // grouped on the east side and leave the west windows unobstructed.
   for (const s of sides) {
     b.at(s*14.24,0,0,-s*PI/2,()=>{
-      for (let j=-7;j<=7;j++) {
-        const x=j*3.1, y=rand()*11+1
-        const z=-4-rand()*3
-        b.box(x,y*.5,z,3,y,1.2,'#bcbcbc')
-        b.box(x,y+.16,z,2,.32,1,'#8d8d8d')
-        if(j%3===1) b.box(x+.6,y+.94,z,.055,1.88,.055,'#646464')
-        for (let f=.49;f<y-.34;f++) b.panel(x,f,z+.608,2.94,.69,'#828282')
-        for (let i=-2;i<=2;i++) b.panel(x+i*.52,y*.5,z+.616,.072,y,'#e0e0e0')
-      }
       b.box(0,.45,0,30,.9,.48,slate)
       for (let j=-7;j<=7;j++) {
         b.metal.box(j*2.1,5.6,0,.074,11.2,.37,steel)
@@ -230,8 +231,13 @@ function lobby(b,parent,rand) {
         }
       }
       for (const y of [1,3.6,6.65,9.6]) b.metal.box(0,y,0,30,.096,.29,slate)
-      for (const x of [-11.3,-5,1.3,7.6,13.9]) {
-        b.metal.box(x,1.84,.03,1.67,3.68,.42,steel)
+      b.metal.box(0,11.27,0,30,.53,.54,steel)
+      b.metal.box(0,.96,.179,30,.123,.223,ink)
+      if(s<0) return
+      for (const x of [9.45,11.55]) {
+        b.metal.box(x,1.295,.03,1.67,2.59,.42,steel)
+        b.metal.box(x,2.501,.21,1.68,.128,.46,ink)
+        b.box(x,2.428,.364,1.49,.023,.11,led)
         b.box(x,1.48,.16,1.55,1.63,.32,marble)
         b.panel(x,1.37,.33,.89,.51,ink)
         b.panel(x,1.38,.34,.78,.41,ice)
@@ -257,10 +263,25 @@ function lobby(b,parent,rand) {
       b.metal.box(j*3.6+1.58,y+1.24,.19,.118,.37,.12,steel)
     }
     if(s<0) {
-      b.metal.box(0,1.44,.08,17,2.88,.13,steel)
-      for(let j=-6;j<=6;j++) for(let k=0;k<6;k++) {
-        b.metal.panel(j*1.23,k*.45+.24,.2,1.18,.414,silver)
-        b.metal.panel(j*1.23,k*.45+.24,.21,.19,.05,ink)
+      // A strongroom entrance anchors the back corridor between two private offices.
+      b.metal.box(0,1.48,.12,3.4,2.96,.26,ink)
+      b.metal.panel(0,1.48,.258,3.23,2.87,steel)
+      for(const [r,width,col,z] of [[1.37,.14,ink,.27],[1.235,.084,silver,.276],[.93,.048,ink,.28],[.375,.061,light,.34]]) {
+        b.metal.ring(0,1.47,z,r,width,col)
+      }
+      for(let i=0;i<12;i++) {
+        const a=i*PI/6, dx=Math.sin(a), dy=Math.cos(a)
+        b.metal.box(dx*1.29,1.47+dy*1.29,.289,.061,.061,.048,light)
+        if(i%2===0) b.metal.bar(0,1.47,dx*.348,1.47+dy*.348,.341,.034,.043,silver)
+      }
+      b.metal.box(0,1.47,.31,.154,.154,.106,ink,.049)
+      for(const y of [.77,2.13]) b.metal.box(1.35,y,.302,.51,.24,.115,ink,.03)
+      for(const x of [-4.33,4.33]) {
+        b.metal.box(x,1.45,.114,2.46,2.9,.17,ink)
+        b.metal.panel(x,1.4,.211,2.29,2.77,steel)
+        b.metal.box(x-.84,1.05,.246,.069,.62,.072,light)
+        b.metal.panel(x+.37,1.84,.22,.86,.31,ink)
+        b.metal.panel(x+.37,1.84,.23,.79,.25,silver)
       }
     }
     for(const s of sides) {
@@ -269,11 +290,10 @@ function lobby(b,parent,rand) {
       for(const y of [3.6,6.77]) b.box(s*8.5,y,.21,4.6,.125,.083,light)
     }
   })
-  sign(parent,0,8.26,-14.95,0,10.5,1.74,'N O R T H B A N K','#d7e2e8','#4b5e70')
-  sign(parent,0,4.8,14.95,PI,9.7,1.58,'N O R T H B A N K')
+  sign(parent,0,8.26,-14.95,0,8.53,1.33,'N O R T H B A N K','#142536','#e9e6da')
+  sign(parent,0,3.85,14.95,PI,4.25,.51,'LOBBY     /     EXIT')
   for (const s of sides) {
-    sign(parent, s*11.35, 5.44,-14.97,0,3.08,1.32,s<0?'01   CREDIT':'02   TRUST')
-    sign(parent, s*5.25, 1.86,-14.94,0,3.86,.66,'PRIVATE   /   01')
+    sign(parent, s*4.33, 2.481,-14.97,0,1.67,.32,s<0?'01   PRIVATE':'02   PRIVATE')
   }
   b.box(0,11.7,0,29,.34,31,silver)
   for(let j=-4;j<=4;j++) {
@@ -425,7 +445,8 @@ export function build(scene) {
   sign(parent,-9.22,1.73,-3.53,PI/2,3.41,.47,'SAFE DEPOSIT','#35505d',led)
   sign(parent,9.25,1.73,-6.46,-PI/2,3.41,.47,'PRIVATE BANKING','#35505d',led)
   sign(parent,-10.91,5.31,-10.51,0,2.6,.44,'01    CREDIT','#35505d',led)
-  lobby(b,parent,rand)
+  sign(parent,10.39,5.31,-7.85,0,2.18,.44,'02    TRUST','#35505d',led)
+  lobby(b,parent)
   const animate=bankingHours(parent,b)
   b.mesh(parent,patina())
   haze(parent,[[13,7,-7],[-13,7,-5],[0,11,-8]],{trim:led},rand,animate)

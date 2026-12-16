@@ -1,6 +1,6 @@
 import { glazing } from './glazing.js'
 import * as T from 'three/webgpu'
-import { sideboard, satchel, looseForms, partitions, planter, paperTrail, print, supplyTray } from './workday.js'
+import { avenue, sideboard, satchel, looseForms, partitions, planter, paperTrail, print, supplyTray } from './workday.js'
 import { Masonry, brush, paint, paper, patina, randomGenerator, palettes, panorama, stroke, wash } from './kit.js'
 
 const gallery = 3.6
@@ -356,7 +356,12 @@ function floorStructure(b) {
         b.metal.box(0,.045,0,w,.09,d,ink)
         b.box(0,.245,0,w,.31,d,trim)
         b.metal.box(0,.405,0,w,.024,d,slate)
-        b.metal.box(0,.456,0,w,.078,d,steel)
+        b.metal.box(0,.4385,0,w,.043,d,steel)
+        // A thin fascia meets the tile edge without doubling the upper face.
+        for(const s of [-1,1]) {
+          b.metal.panel(0,.48,s*d*.5,w,.04,steel)
+          b.at(s*w*.5,0,0,PI/2,()=>b.metal.panel(0,.48,0,d,.04,steel))
+        }
         for (let j=0;j<w-1;j+=2.7) {
           for(let k=0;k<d-1;k+=3) b.box(-w*.5+j+1,-.02,-d*.5+k+1.42,.082,.04,1.37,light)
         }
@@ -384,11 +389,18 @@ function floorStructure(b) {
         const y=(i+1)*rise
         const v=d*.5-(i+.5)*stride
         b.box(0,(y-.042)/2,v,w,y-.042,stride,slate)
-        b.box(0,y-.021,v,w+.004,.042,stride+.005,trim)
+        const cut=i===count-1 ? .0025 : 0
+        b.box(0,y-.021,v+cut*.5,w+.004,.042,stride+.005-cut,trim)
         b.metal.box(0,y-.023,v+stride/2,w,.029,.023,white)
         for (const s of [-1,1]) b.box(s*(w*.5-.072),y+.005,v,.141,.01,stride,blue)
       }
+      b.metal.box(0,.058,d*.5+.009,w,.116,.043,steel)
       for(const s of [-1,1]) b.at(s*(w*.5+.016),0,0,s*PI/2,()=>{
+        for(const j of [1,6,11,16,20]) {
+          b.metal.box(s*(j-.5*count-.5)*stride,j*rise+.374,0,.055,.933,.063,slate)
+        }
+        b.metal.bar(-s*d*.49,.906,s*d*.49,h+.836,.046,.08,.095,ink)
+        b.bar(-s*d*.49,.929,s*d*.49,h+.859,.05,.031,.105,'#bc9668')
         b.metal.bar(-s*(d/2-.46),.077,s*d*.5,h-.126,.001,.17,.032,steel)
         b.bar(-s*(d/2-.5),.063,s*d*.5,h-.281,.002,.039,0,light)
       })
@@ -396,40 +408,10 @@ function floorStructure(b) {
   }
 }
 
-// Each bank of neighboring towers is real geometry, so its window lines
-// move against the other buildings as the camera crosses the bridge.
-function district(group,rand) {
-  // The eclipse is visible through the central skylight from reception.
+function district(group) {
   const sky=panorama(group,palettes[0],0,randomGenerator(49),{x:.238,y:.535,radius:.18})
   sky.position.set(0,1.62,13)
-  const city=new Masonry()
-  for(let k=0;k<4;k++) city.at(0,0,0,k*PI/2,()=>{
-    for(let row=0;row<2;row++) {
-      for(let j=-4;j<=4;j++) {
-        const x=j*13+rand()*2+row*7
-        const z=-33-row*22-rand()*9
-        const top=rand()**1.65*21+1+row*6+(j%2?4:0)
-        const w=6+rand()*6
-        const col=['#777777','#969696','#878787','#b2b2b2'][Math.floor(rand()*4)]
-        city.at(x,0,z,(rand()-.5)*.35,()=>{
-          city.box(0,(top-28)*.5,-5,w,top+28,10,col)
-          city.box(.06,top+.48,-4.8,w*.7,1.04,7,steel)
-          if(j%2) city.box(-1.1,top+1.5,-4.5,.075,6,.075,slate)
-          for(let i=0;i<3;i++) city.at(0,0,-5,(i-1)*PI*.5,()=>{
-            const width=i===1?w:10, face=i===1?5:w/2
-            for(let y=top-.21;y>-21;y-=1.29) {
-              city.panel(0,y-.14,face+.014,width,.31,slate)
-              if(rand()>.5) city.panel((rand()-.5)*width*.6,y-.72,face+.018,width*.24,.46,'#c3dded')
-            }
-            for(let a=-width*.45;a<=width*.45;a+=1.03) {
-              city.panel(a,(top-21)*.5,face+.022,.063,top+21,white)
-            }
-          })
-        })
-      }
-    }
-  })
-  city.mesh(group)
+  avenue(group,false)
 }
 
 function sign(group,x,y,z,yaw,w,h,text,background,foreground,brand=false) {
@@ -458,13 +440,14 @@ function sign(group,x,y,z,yaw,w,h,text,background,foreground,brand=false) {
 // numbers and opposite wall finishes help a player orient after turning.
 function elevators(group,b,side) {
   const yaw=side===-1?0:PI
-  const z=side*17.02
+  // The opaque core sits ahead of the curtain wall and its bright mullions.
+  const z=side*16.92
   const front=side<0, center=front?0:-2
   b.at(center,0,z,yaw,()=>{
     b.box(0,4.51,-.33,9.68,9.17,.63,front?white:slate)
-    for(let j=-6;j<=6;j++) {
-      b.metal.panel(j*.68,4.5,.002,.016,9,front?steel:ink)
-      b.metal.panel(j*.68-.025,4.5,.003,.016,9,front?light:steel)
+    b.box(0,-27.06,-.46,9.66,53.88,.73,steel)
+    for(let j=-3;j<=3;j++) {
+      b.metal.box(j*1.36,4.5,-.016,.05,9,.041,front?steel:ink)
     }
     for (const s of [-1,1]) {
       b.at(s*2.4,0,0,0,()=>{
@@ -485,13 +468,19 @@ function elevators(group,b,side) {
     }
     b.metal.box(0,3.47,.049,9.34,.086,.13,slate)
   })
-  sign(group,center,7.06,z-side*.063,yaw,8.86,2.28,front?'VENTRA':'EXECUTIVE',front?'#203754':'#29435e','#e0f7ff',true)
-  sign(group,center,1.73,z-side*.059,yaw,1.42,1.42,'27','#233c5a','#e2f5ff')
+  if(front) sign(group,center,6.94,z+.063,yaw,7.5,1.64,'VENTRA','#203754','#e0f7ff',true)
+  sign(group,center,1.57,z-side*.059,yaw,.59,.59,'27','#233c5a','#e2f5ff')
 }
 
 function officeFloor(b,y,conference) {
-  b.box(0,y-.112,-3,11,.211,6,steel)
-  b.box(0,y+3.285,-3,11,.2,6,trim)
+  b.box(0,y-.12,-3,11,.24,6,steel)
+  b.metal.box(0,y-.084,-.064,11.02,.162,.27,slate)
+  b.metal.box(0,y+.19,-.182,11,.38,.089,ink)
+  for(const s of [-1,1]) {
+    b.metal.box(s*5.36,y+1.6,-.23,.27,3.22,.43,slate)
+    b.metal.box(s*5.36,y+1.589,-3,.28,3.235,.33,steel)
+  }
+  b.box(0,y+3.2675,-3,11,.165,6,trim)
   for(const side of [-1,1]) {
     b.box(side*5.48,y+1.61,-3,.095,3.22,6,white)
     b.box(side*2.49,y+3.13,-3,3.5,.051,.22,light)
@@ -499,7 +488,7 @@ function officeFloor(b,y,conference) {
   if(conference) {
     b.box(0,y+.775,-2.34,6.6,.062,1.48,white,.14)
     for(const s of [-1,1]) {
-      b.metal.box(s*2.38,y+.357,-2.34,.225,.714,1.14,ink)
+      b.metal.box(s*2.38,y+.372,-2.34,.225,.744,1.14,ink)
       for(let j=-2;j<=2;j++) {
         taskChair(b,j*1.174,y,-2.34+s*1.09,s>0?PI:0)
         folder(b,j*1.174,y+.81,-2.34+s*.47,.1-.15*j,steel)
@@ -514,12 +503,17 @@ function officeFloor(b,y,conference) {
     }
     for(let j=0;j<5;j++) b.panel(-1.33,y+2.17-j*.154,-5.645,.62,.056,white)
   } else {
+    // A continuous opaque spandrel, returns and two rails break the view
+    // to the avenue behind the run of studio desks.
+    b.box(0,y+.62,-5.9,10.86,1.24,.194,trim)
+    for(const h of [1.26,2.79]) b.metal.box(0,y+h,-5.91,11,.088,.22,slate)
+    for(let j=-3;j<=3;j++) b.metal.box(j*1.57,y+2.2,-5.89,.075,2,.193,slate)
     for(let j=-2;j<=2;j++) b.at(j*1.89,y,-2,0,()=>{
       b.box(0,.75,0,1.87,.075,1.12,white)
       b.metal.box(-.93,.675,0,.049,1.35,1.13,slate)
       b.metal.box(0,.646,-.54,1.854,1.28,.06,steel)
-      monitor(b,-.24,.81,-.17,.24)
-      monitor(b,.387,.81,-.24,-.173)
+      monitor(b,-.24,.7875,-.17,.24)
+      monitor(b,.387,.7875,-.24,-.173)
       taskChair(b,.118,0,.919,PI+j*.28)
     })
   }
@@ -545,7 +539,18 @@ function facade(group,b) {
         b.metal.panel(0,y+.046,.099,size,.027,white)
       }
       if(k%2) {
-        const shift=k===1 ? .46 : 6.23
+        const shift=k===1 ? -.46 : -6.23
+        // Return the occupied wing to the lower podium and wrap both
+        // ends. No projecting desk slab can be seen suspended in space.
+        b.box(shift,-27.08,-3.04,11.12,53.8,6.08,steel)
+        for(const s of [-1,1]) {
+          b.metal.box(shift+s*5.45,4.38,-5.97,.22,8.92,.23,slate)
+          b.box(shift+s*5.45,7.84,-3,.16,2.18,6,steel)
+        }
+        b.box(shift,8.89,-3,11.12,.31,6.08,white)
+        b.box(shift,7.86,-5.89,11.06,1.77,.15,steel)
+        for(let i=-3;i<=3;i++) b.metal.box(shift+1.57*i,4.39,-6.015,.061,9,.115,slate)
+        for(const y of [0,3.6,6.89,8.67]) b.metal.box(shift,y,-6,11,.129,.17,slate)
         for(const floor of [0,gallery]) b.at(shift,floor,0,0,()=>{
           officeFloor(b,0,(k===3)===(floor===gallery))
           b.box(0,1.073,-.092,11,.08,.022,white)
@@ -570,8 +575,7 @@ function facade(group,b) {
   Object.assign(skin.material,{transparent:true,opacity:.177,depthWrite:false,forceSinglePass:true})
   elevators(group,b,-1)
   elevators(group,b,1)
-  sign(group,-4.21,3.352,-.94,0,3.79,.29,'‹   EXECUTIVE   28','#193757','#f3fcff')
-  sign(group,4.21,3.352,-.94,0,3.79,.29,'28   BOARDROOM   ›','#193757','#f3fcff')
+  sign(group,0,3.326,-.952,0,4.08,.31,'‹    GALLERY       /       BOARDROOM    ›','#193757','#f3fcff')
   sign(group,-15.89,2.624,.52,PI*.5,3.82,.46,'MEETING   27B','#294569','#f5fcff')
   sign(group,15.89,6.248,-6.15,-PI*.5,3.82,.46,'BOARDROOM','#294569','#f5fcff')
 }
@@ -607,8 +611,8 @@ function ceiling(b) {
 // Loose reports hang in the updraft. Advance them on the same clock as
 // the actors, with one buffer upload for all of the folded sheets.
 function reports(group,random) {
-  const seeds=Array.from({length:32},()=>[
-    random()*21-10.5, random()*15-7, random()*6.5, random()*6.28,
+  const seeds=Array.from({length:9},()=>[
+    random()*8-4, random()*8-2, random()*6.5, random()*6.28,
   ])
   const geo=new T.BufferGeometry()
   const pos=new T.BufferAttribute(new Float32Array(18*seeds.length),3)
@@ -651,8 +655,8 @@ function designWeek(group,b) {
       const drop=.48+1.37*(.5+.5*cos(i*.383-.73))
       const y=8.61-drop
       b.box(x,y+.19,-.56,.101,.38,20.52,oak[i%4])
-      b.metal.box(x,8.64-drop/2,-10.41,.032,drop,.035,slate)
-      b.metal.box(x,8.64-drop/2,9.2,.032,drop,.035,slate)
+      b.metal.box(x,8.83-drop/2,-10.41,.032,drop+.36,.035,slate)
+      b.metal.box(x,8.83-drop/2,9.2,.032,drop+.36,.035,slate)
       if(i%5===2) b.box(x,y-.011,-.56,.067,.023,20.24,'#fff3d7')
     }
     // The planting is attached to the outer fascia, clear of travel paths.
@@ -691,9 +695,10 @@ function designWeek(group,b) {
       }
     })
   }
+  b.metal.box(0,9.56,3.1,16,.077,.36,steel)
   const prints=[
-    print(group,b,-6.07,6.45,3.1,1.85,3.12,.14,8.88,false),
-    print(group,b,6.3,6.45,3.1,1.85,3.12,-.14,8.88,false),
+    print(group,b,-6.07,6.45,3.1,1.85,3.12,.14,9.59,false),
+    print(group,b,6.3,6.17,3.1,1.48,2.61,-.14,9.59,false),
   ]
   return time=>{ for (const tick of prints) tick(time) }
 }
@@ -711,7 +716,7 @@ export function build(scene) {
   fill.position.set(8,4,10)
   group.add(key,fill,new T.HemisphereLight('#dcf6ff','#888b9f',1.55))
   const random=randomGenerator(391277)
-  district(group,random)
+  district(group)
   pavement(group,random)
   galleryTiles(group)
   const b=new Masonry()
