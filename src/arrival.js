@@ -210,6 +210,10 @@ export function entryInk(body,item) {
   const edge=height.add(tooth)
   const color=smoothstep(-.08,.08,phase.x.sub(edge))
   const paper=smoothstep(-.2,.3,slash.mul(116).sin()).mul(.102).add(.05)
+  // Break a cancelled figure up across its whole silhouette. The coarse
+  // ink flecks are anchored in space, so a camera turn cannot slide them.
+  const grain=positionWorld.mul(vec3(37,51,37)).floor()
+    .dot(vec3(12.9898,78.233,37.719)).sin().mul(43758.5).fract()
   const materials=[]
   item.traverse(m=>{
     if(!m.isMesh) return
@@ -220,13 +224,13 @@ export function entryInk(body,item) {
     const original=mat.colorNode.rgb
     const wash=original.dot(vec3(.42,.5,.08)).mul(.55).add(paper)
     mat.colorNode=mix(vec3(wash),original,color)
-    mat.maskNode=edge.lessThan(phase.z)
+    mat.maskNode=grain.lessThan(phase.z)
   }
   return {
     update(e) {
       const {age}=e
       const tint=T.MathUtils.smoothstep(age,3.54,warningTime)
-      phase.value.set(tint*2.3-.18,e.pos.y,2.27-2.65*T.MathUtils.smoothstep(age,5,5.36))
+      phase.value.set(tint*2.3-.18,e.pos.y,1-T.MathUtils.smoothstep(age,5,5.36))
     },
     dispose(){ for(const mat of materials) mat.dispose() },
   }

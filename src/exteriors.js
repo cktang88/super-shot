@@ -339,9 +339,10 @@ function garden(b,rand) {
     })
     if(s>0) b.at(7.5,4.62,.4,0,()=>beds(b,rand,1.79))
   }
-  // Ceramic sockets along the light cable over the main aisle.
-  const z=.45
-  const h=x=>4.64-.59*(1-(x/7.5)**2)
+  // String lights between the two near corners of the service towers.
+  // The center lane stays clear for the line and the swinging passenger.
+  const z=1.38
+  const h=x=>4.32-.56*(1-(x/7.5)**2)
   for(let i=0;i<24;i++){
     const x=-7.5+i*15/24, end=x+15/24
     b.bar(x,h(x),end,h(end),z,.031,.021,'#101010')
