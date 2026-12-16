@@ -61,11 +61,11 @@ test('one flight cannot count twice against armor, even on the return path',()=>
 
 test('the disc can cross a second actor on return but stops short of the blade range',()=>{
   const {game,d,advance,start,events}=launch('disc',{spawns:[[0,3],[0,-1],[4,4]]})
-  advance(1)
-  assert.ok(d.returning)
-  assert.ok(start.z-d.pos.z>6 && start.z-d.pos.z<7)
+  advance(.66)
+  assert.ok(d.returning && d.turnAt<.65)
+  assert.ok(start.z-d.pos.z>3 && start.z-d.pos.z<5)
   assert.equal(game.kills,1)
-  game.enemies[2].pos.x=0
+  game.enemies[2].pos.set(0,0,5.3)
   advance(2)
   assert.equal(game.kills,2)
   assert.equal(game.enemies[1].dead,false)
@@ -103,5 +103,39 @@ test('heavy props drop earlier and their arcs remain stable across update rates'
     assert.ok(light.y-baseline.y>.4,kind)
     assert.ok(at(kind,144,.14).y-baseline.y>.5,kind)
     for(const hz of [30,60,120]) assert.ok(baseline.distanceTo(at(kind,hz))<.04,kind)
+  }
+})
+
+test('disc locks the impact position once, then misses a sidestep or meets a player stepping back',()=>{
+  for(const hz of [30,60,144]) for(const stepBack of [false,true]) {
+    const {game,d,advance}=launch('disc',{spawns:[[0,3]]})
+    game.pos.x=1.2
+    while(!d.returning && d.age<1) advance(1/hz,hz)
+    assert.ok(d.turnAt<.65 && game.kills===1)
+    const point=d.pos.clone(), axis=game.eye.sub(point).normalize()
+    game.pos.x=-1.5
+    advance(.25,hz)
+    assert.ok(d.pos.clone().sub(point).normalize().dot(axis)>.999999)
+    if(stepBack) game.pos.x=1.2
+    advance(.7,hz)
+    assert.equal(game.catches,Number(stepBack))
+    assert.equal(game.item.kind,stepBack?'disc':'fists')
+    if(!stepBack) {
+      assert.ok(d.pos.z>game.pos.z && d.vel.clone().normalize().dot(axis)>.999999)
+      advance(4,hz)
+      assert.ok(!d.remove && d.ground)
+    }
+  }
+})
+
+test('wall and range returns keep a straight line too',()=>{
+  for(const boxes of [[],[[0,5,5,.2,3]]]) {
+    const {game,d,advance}=launch('disc',{boxes})
+    while(!d.returning && d.age<1) advance(1/144)
+    const point=d.pos.clone(), axis=game.eye.sub(point).normalize()
+    game.pos.x=3
+    advance(1.2)
+    assert.ok(d.pos.clone().sub(point).normalize().dot(axis)>.999999)
+    assert.ok(!game.catches && d.pos.z>game.pos.z)
   }
 })

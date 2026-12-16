@@ -2,7 +2,7 @@ import { warningTime, beginEntrance, advanceEntrances } from './entrances.js'
 import { LooseItems } from './loose.js'
 import { steerEnemy, followPatrol } from './navigation.js'
 import { recoverItem } from './rearm.js'
-import { landing, prone, touchesActor, grounded, groundTarget } from './landing.js'
+import { landing, prone, touchesActor, canFinish, groundTarget } from './landing.js'
 import { knockdownTime } from './knockdown.js'
 import { Gait } from './gait.js'
 import { Space, vec, clamp, up, flat } from './space.js'
@@ -494,7 +494,6 @@ export class Game {
     const d=this.drop(item,origin,dir.multiplyScalar(speed),true)
     if (item.kind!=='disc') d.vel.y+=.48
     d.vel.clampLength(0,speed)
-    if(item.kind==='disc') d.launch=origin.clone()
     d.grace=.23-throwTime(item.kind)
     this.beat=.25
     this.emit('throw',d)
@@ -519,7 +518,7 @@ export class Game {
     let nearest=barrier ? origin.distanceTo(barrier.point) : reach
     let target,point
     for(const e of this.enemies) {
-      if(e.dead || (e.knockdown && !grounded(e))) continue
+      if(e.dead || (e.knockdown && !canFinish(e))) continue
       // Test the torso at the height of the aim line. A fixed chest
       // point would make a level punch miss at very close range.
       const delta=e.pos.clone().sub(origin)
@@ -531,7 +530,7 @@ export class Game {
       // A low kick starts below the camera. Assess aim from the eye
       // so looking over a fallen opponent cannot trigger a finisher.
       if(e.knockdown) ray.subVectors(p,this.eye)
-      if(distance>nearest || (e.knockdown && ray.y<0 && dir.y>=0) ||
+      if(distance>nearest || (e.knockdown && prone(e)>.5 && ray.y<0 && dir.y>=0) ||
         ray.normalize().dot(dir)<Math.cos(Math.PI/6) ||
         !this.space.clear(origin,p) || this.scenery.obstructs(origin,p)) continue
       nearest=distance
@@ -541,7 +540,7 @@ export class Game {
     if (!target && !barrier) return
     this.stop=kick ? .057 : .038
     if (target) {
-      if(grounded(target)) this.hit(target,dir,target.life,'Finisher')
+      if(canFinish(target)) this.hit(target,dir,target.life,'Finisher')
       else if (!this.breakArmor(target,dir)) this.stagger(target,dir,kind,point)
     } else {
       if(barrier.prop.kind!=='core') this.scenery.break(barrier.prop,barrier.point,dir)
@@ -646,10 +645,10 @@ export class Game {
     if (prop) this.scenery.break(prop.prop,prop.point,dir)
     for (const e of this.enemies) {
       if(e.dead) continue
-      const finish=grounded(e)
+      const finish=canFinish(e)
       const p=finish ? groundTarget(e,eye) : up(e.pos,1.2-prone(e))
       const d=p.clone().sub(eye)
-      if (d.length()>reach || (finish && d.y<0 && dir.y>=0) ||
+      if (d.length()>reach || (finish && prone(e)>.5 && d.y<0 && dir.y>=0) ||
         d.normalize().dot(dir)<(finish ? Math.cos(Math.PI/6) : .2) ||
         !this.space.clear(eye,p) || this.scenery.obstructs(eye,p)) continue
       if(finish) this.hit(e,dir,e.life,'Finisher')
@@ -869,6 +868,16 @@ export class Game {
     }
   }
 
+  turnDisc(d,at=d.age) {
+    // Lock the line once. Even a second contact on the way back must
+    // not steer the disc toward a player who has since moved.
+    if(d.returning) return
+    d.returning=true
+    d.turnAt=at
+    d.returnAxis=this.eye.sub(d.pos).normalize()
+    d.vel.set(0,0,0)
+  }
+
   stepDisc(d,dt) {
     // Coast into the turn and ease back out. Use elapsed world time,
     // not frames, and leave the rotation clock running through a rebound.
@@ -876,11 +885,10 @@ export class Game {
       d.vel.setLength(throwSpeed('disc')*turnEase(discTurn-d.age+dt*.5))
       return
     }
-    d.returning=true
+    this.turnDisc(d,discTurn)
     const eye=this.eye
-    const clear=this.space.clear(d.pos,eye,.19)
-    if (clear || d.launch?.distanceToSquared(d.pos)<.08) d.launch=null
-    if (clear && eye.distanceTo(d.pos)<.45 && !this.scenery.obstructs(d.pos,eye)) {
+    if (eye.distanceTo(d.pos)<.45 && this.space.clear(d.pos,eye,.19) &&
+        !this.scenery.obstructs(d.pos,eye)) {
       if (this.item.kind==='fists' && !this.throwing && !this.kicking && !this.punching) {
         this.item = armed('disc')
         d.remove = true
@@ -894,11 +902,9 @@ export class Game {
       }
       return
     }
-    // Retrace the open lane before steering toward a player who
-    // sidestepped around a corner. Never return through a partition.
-    const speed=discReturn*turnEase(d.age-(d.turnAt ?? discTurn)+dt*.5)
-    d.vel.copy(d.launch || eye).sub(d.pos).normalize().multiplyScalar(speed)
-    if (d.age > discTurn + 6) d.thrown = false
+    const elapsed=d.age-d.turnAt
+    d.vel.copy(d.returnAxis).multiplyScalar(discReturn*turnEase(elapsed+dt*.5))
+    if(elapsed>6) d.thrown=false
   }
 
   stepDrop(d,dt,realDt,batch=false) {
@@ -939,8 +945,7 @@ export class Game {
     d.pos.addScaledVector(delta,clamp(t - .01))
     if (t <= 1) {
       if (d.kind === 'disc' && !d.returning) {
-        d.returning=true
-        d.turnAt=d.age
+        this.turnDisc(d)
         return
       }
       if (d.kind==='mug' || d.kind==='shard') {
@@ -958,8 +963,7 @@ export class Game {
       d.hit.add(e.id)
       if(this.deflect(e,d.pos,dir)) {
         if(d.kind==='disc') {
-          d.returning=true
-          d.turnAt=d.age
+          this.turnDisc(d)
         } else {
           d.thrown=false
           d.vel.set(-dir.x-2.65*e.side*dir.z,.64,-dir.z+2.65*e.side*dir.x)
@@ -968,6 +972,10 @@ export class Game {
       }
       if (objectProfiles[d.kind] || d.kind==='shard') this.emit('objectHit',{kind:d.kind,pos:d.pos.clone(),dir})
       const scatter=this.thrownHit(e,d,dir) ?? 1
+      if(d.kind==='disc') {
+        this.turnDisc(d)
+        return
+      }
       if (d.kind === 'shard') {
         // The bottle still bursts. Neighbours recoil away from its centre.
         for (const other of this.enemies) {
@@ -980,13 +988,11 @@ export class Game {
         d.remove = true
         return
       }
-      if (d.kind !== 'disc') {
-        d.thrown = false
-        if (d.kind==='saber') d.vel.copy(dir).multiplyScalar(.82)
-        else d.vel.set(-dir.x*1.7-dir.z*3.55*scatter,-1.25,-dir.z*1.7+dir.x*3.55*scatter)
-        if (d.kind==='mug') d.remove = true
-        return
-      }
+      d.thrown = false
+      if (d.kind==='saber') d.vel.copy(dir).multiplyScalar(.82)
+      else d.vel.set(-dir.x*1.7-dir.z*3.55*scatter,-1.25,-dir.z*1.7+dir.x*3.55*scatter)
+      if (d.kind==='mug') d.remove = true
+      return
     }
   }
 

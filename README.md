@@ -30,14 +30,14 @@ Choose **Play** to start on Rooftop or **Locations** to jump into any of the **1
 1. **Watch the entrances.** Doors open, lifts arrive and suits step out of trains or descend from the helicopter. Heat and sparks still mark other arrivals. Each entrance gives five seconds of active play before combat, even in slow motion. White arrows point to entrances out of sight. Blocking a spot moves the entrance and restarts the warning.
 2. **Read the trails.** Moving brings the world up to 74% speed. Turning and attacking also speed it up. Your shots travel at the same speed as incoming shots. A bright flash marks the spot an opponent has targeted.
 3. **Look for ivory diamonds.** They mark items you can take. There are no reloads. Swap an empty item for a fresh one or throw it. Mugs, cans, books, staplers, handsets and bricks work too.
-4. **Catch the drop.** Punches, kicks and blunt throws stagger and disarm. A punch or kick during the stagger knocks them down. Look down and land another melee hit to finish them. Only the Blade and Disc are lethal when thrown. When **Catch** appears, press **E** or tap **Grab**. You need a clear path and must be within 1.5 game units. A disarmed opponent will eventually seek another item.
+4. **Catch the drop.** Punches, kicks and blunt throws stagger and disarm. A punch or kick during the stagger knocks them down. Aim at their body and land another melee hit before they stand up. Only the Blade and Disc are lethal when thrown. When **Catch** appears, press **E** or tap **Grab**. You need a clear path and must be within 1.5 game units. A disarmed opponent will eventually seek another item.
 
 <details>
 <summary>Timing, special items and armor</summary>
 
 **Punch** connects after 0.13 seconds and **Kick** after 0.19. The next unarmed strike is available 0.55 seconds after starting a punch or 0.80 seconds after starting a kick. Both run on your clock. Switching between them or grabbing another item cannot skip recovery. The target must be within 30° of center when the strike lands. A punch reaches 1.75 game units and a kick reaches 1.95. Cover blocks both.
 
-**Knockdown** gives you time to catch the dropped item or turn to another opponent. Land a punch or kick while a suit is stumbling. The suit falls in the direction of the hit, then pushes back up immediately. The fall takes 0.74 world seconds and the rise takes 1.04. A close melee hit after landing and before their weight shifts back onto their feet earns a **Finisher**. Blunt throws stay nonlethal.
+**Knockdown** gives you time to catch the dropped item or turn to another opponent. Land a punch or kick while a suit is stumbling. The suit falls in the direction of the hit, then pushes back up immediately. The fall takes 0.74 world seconds and the rise takes 1.04. A close melee hit after landing and before they finish standing earns a **Finisher**. Start by aiming down and follow the torso as it rises. Blunt throws stay nonlethal.
 
 **Blade parries** work throughout the downswing, from 0.033 to 0.275 seconds. One cut can deflect several approaching shots within 1.13 game units. The upward return leaves you exposed. Face both the shooter and the incoming path within 7° for a return along the original path. Wider blocks send the shot harmlessly aside. Each swing takes 0.72 seconds, including the follow-through and recovery.
 
@@ -49,7 +49,7 @@ Loose items tumble, clatter and settle in world time. They can slide off a ledge
 
 Heavy throws arc down sooner. A brick drops faster than a can. A bottle can stagger a group. Walls and intact glass block midair catches.
 
-The **Blade** travels farther than the **Disc**. The Disc turns back after 0.95 world seconds or on contact with a wall. It can hit a different opponent on the way back. An empty hand catches it automatically. If you already picked something up, it drops at your feet.
+The **Blade** travels farther than the **Disc**. The Disc turns at the first enemy or wall, or after 0.95 world seconds. It flies straight toward your position at that moment and can hit another opponent on the way back. Step aside and it will fly past. Step back into its path with empty hands to catch it automatically. With full hands, it drops at your feet.
 
 From level two onward, **black suits** with ivory lapels and red armbands resist disarms and stagger. One hit breaks their armor and turns the suit red. A whole spread counts as one hit.
 

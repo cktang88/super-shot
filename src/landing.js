@@ -51,11 +51,11 @@ export function touchesActor(e,point,radius,height,base=0) {
   return x*x+z*z<=radius*radius
 }
 
-// The body is vulnerable after the hips land and until the push up
-// transfers weight back onto the feet. This follows the existing pose.
-export function grounded(e) {
+// The hips must land first. Recovery stays vulnerable through the last
+// frame of the rise, including the final transfer onto the leading foot.
+export function canFinish(e) {
   const t=e.knockdown?.time
-  return t>=fallTime-.22 && t<fallTime+.52
+  return t>=fallTime-.22 && t<knockdownTime
 }
 
 export function groundTarget(e,origin) {

@@ -162,10 +162,11 @@ for(const kind of ['punch','kick','saber','maul']) {
 
 test('finishers check the landing phase, aim, reach and cover when the blow lands',()=>{
   for(const kind of ['punch','kick']) {
-    for(const t of [.32,.5,.53,.8,1.23,1.28,1.6]) {
+    for(const t of [.32,.5,.53,.8,1.23,1.28,1.6,1.77,1.79]) {
       const {g,e}=onFloor(t)
+      if(t>1.5) g.pitch=-.38
       g.strikeImpact(kind)
-      assert.equal(e.dead,t>=.52 && t<1.26,kind+' time '+t)
+      assert.equal(e.dead,t>=.52 && t<knockdownTime,kind+' time '+t)
     }
     for(const miss of ['back','away','level','distant','covered']) {
       const {g,e}=onFloor()
@@ -180,9 +181,24 @@ test('finishers check the landing phase, aim, reach and cover when the blow land
   }
 })
 
-test('a kick begun on the floor misses when the opponent rises out of it',()=>{
-  const {g,e}=onFloor(1.22)
-  g.kick()
-  g.update(.2,{x:0,z:0})
-  assert.ok(e.knockdown.time>1.26 && !e.dead)
+test('finish at chest height near the end of recovery, never after standing',()=>{
+  for(const kind of ['punch','kick','saber','maul']) for(const time of [1.72,1.79]) {
+    const {g,e,events}=onFloor(time)
+    g.pitch=0
+    if(kind==='punch'||kind==='kick') g.strikeImpact(kind)
+    else g.swingImpact(kind)
+    const finished=events.some(event=>event.name==='kill' && event.data.style==='Finisher')
+    assert.equal(finished,time<knockdownTime,kind+' time '+time)
+  }
+})
+
+test('a kick started during recovery checks the last frame at contact',()=>{
+  const a=onFloor(1.22), b=onFloor(1.776)
+  for(const {g} of [a,b]) {
+    g.pitch=-.5
+    g.kick()
+    g.update(.2,{x:0,z:0})
+  }
+  assert.ok(a.e.knockdown.time>1.26 && a.e.dead)
+  assert.ok(!b.e.knockdown && !b.e.dead)
 })
