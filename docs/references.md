@@ -192,3 +192,24 @@ Inspect both sides of the rig with flat contrasting colors for the thumbs before
 The [Valve finish gallery](https://www.counter-strike.net/workshop/workshopfinishes) shows how the same material reads differently across surface angles. The Prime, Sovereign and Champions images in the [Valorant skin catalogue](https://valorant-api.com/v1/weapons/skins) use broad dark areas to separate bright trim. I used those images to study contrast and highlight size at play distance.
 
 Last Shot uses original raised diamond emblems, ink-black inlays and a procedural engraved pattern. A height field drives shallow parallax and supplies normals. Short rays baked between decorative layers darken seams and gaps. The shader approximates bright sky and dark surroundings analytically so the highlights follow the view in both the world and the separately drawn foreground. This effect does not capture a reflection of individual objects.
+
+## City views from the playable spaces
+
+[![Rooftop fire stairs, a factory at High Line, the view from Night Mail and the street at Northbank](city-views.webp)](city-views.webp)
+
+The district changes as the player travels. The real locations below informed scale, construction and lighting. The buildings and painted window sheets are original.
+
+| Location | Photo study | What to look for |
+| --- | --- | --- |
+| Rooftop | [Flatiron district from above](https://commons.wikimedia.org/wiki/File:Flatiron_District.jpg) and [Lower East Side tenements](https://commons.wikimedia.org/wiki/File:LowerEastSideTenements.JPG) | Roof setbacks, deep shadow on side elevations, closely spaced stone lintels, iron landings, planted edges |
+| High Line | [Chelsea Market](https://commons.wikimedia.org/wiki/File:Chelsea_Market_IMG_9040.JPG) and [High Line north of 19th Street](https://commons.wikimedia.org/wiki/File:High_Line_looking_north_past_19th_Street_Manhattan.jpeg) | Squat lofts overlooking the viaduct, a loading canopy and the sawtooth roof opposite the station |
+| The Works | [Long Island City from the elevated line](https://commons.wikimedia.org/wiki/File:40th_Street_Lowery_Street_Station_024.jpg) | Low service roofs in front of modern glass towers, contrasting mullions and shadow lines |
+| Headquarters | [Seagram Building](https://en.wikipedia.org/wiki/Seagram_Building) | Vertical piers and tinted office glazing, neighboring mechanical terraces visible from above |
+| Northbank | [Haughwout Building](https://commons.wikimedia.org/wiki/File:E._V._Haughwout_Building,_1_(cropped).JPG) and [Fifth Avenue](https://en.wikipedia.org/wiki/Fifth_Avenue) | Arched window surrounds, ground-floor shops, street trees and passing cabs |
+| Canal Street | [Canal Street entrance](https://commons.wikimedia.org/wiki/File:Canal_St_entrance_JZ.jpg) and [Orchard Street](https://commons.wikimedia.org/wiki/File:Orchard_St_looking_south_at_Rivington_St.jpg) | Daylight between tenements at the head of the tiled stair, framed by paired globe lamps |
+| Night Mail | [Sunnyside Yard, Brewster Building and Silvercup Studios](sleeper.md#outside-the-windows) | Utility lines sweep past first, then brick piers, warehouse signs and the distant city |
+| Steam House | [Bathhouse study](baths.md) and [Fujiyoshida](https://commons.wikimedia.org/wiki/File:Fujiyoshida_-_Fujiyoshida6772.jpg) | High clerestories look onto a narrow service court. Mount Fuji stays on the painted wall. |
+| Backstage | [Theatre study](theatre.md) and [Brooklyn Navy Yard dry dock](https://commons.wikimedia.org/wiki/File:Bnydrydockjeh.JPG) | A lighting booth above the backstage rooms and a harbor scene painted on the stage drop |
+| Rehearsal | [SoHo cast-iron façades](https://commons.wikimedia.org/wiki/File:Cast_Iron_Grand_Crosby_jeh_crop.jpg) | A short service alley with the opposite loft and its escape stairs at the height of the studio windows |
+
+For matched views run `node tools/tour.mjs --width 960 --only 0-11,1-11,6-3,4-0`. Use `6-3,6-4,6-5` for a fixed camera in the moving sleeper, or omit `--only` for the complete tour.

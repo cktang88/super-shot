@@ -63,7 +63,7 @@ function audit(geometry, name) {
   return { metal, wood, triangles: index.count / 3 }
 }
 
-for (const [index, name] of arenas.entries()) {
+for (const [index, name] of [...arenas,'Rehearsal'].entries()) {
   const scene = new Scene()
   const arena = buildArena(scene,index)
   try {

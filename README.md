@@ -64,6 +64,8 @@ The **Blade** travels farther than the **Disc**. The Disc turns at the first ene
 
 Play **Level 1 across all nine locations** in the order below, then return to Rooftop for Level 2. The third circuit ends at Backstage, where you can continue into Endless.
 
+[See the city through the windows](docs/references.md#city-views-from-the-playable-spaces) for in-game views and the architectural references behind all ten locations.
+
 [![Four gameplay views. Rehearsal and Night Mail on top, Steam House and Backstage below.](docs/new-locations.webp)](docs/new-locations.webp)
 
 Each level has three regular waves. The table counts regular opponents on Standard and Expert before events. [Minibosses](#minibosses) are extra. Rookie keeps about 60% of each wave in every mode, giving you six opponents on Rooftop Level 1.
