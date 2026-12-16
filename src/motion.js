@@ -1,5 +1,7 @@
 // Seconds on the player's action clock. The object uses world time only once
 // the fingers open, so slow motion cannot stall a windup or a planted kick.
+export const bladeContact = .115
+export const bladeDuration = .72
 export const punchContact = .13
 export const punchDuration = .55
 export const kickContact = .19

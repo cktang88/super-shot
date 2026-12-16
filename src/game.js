@@ -5,12 +5,15 @@ import { Gait } from './gait.js'
 import { Space, vec, clamp, up, flat } from './space.js'
 
 import { objectProfiles } from './objects.js'
-import { kickContact, kickDuration, punchContact, punchDuration, throwTime } from './motion.js'
+import { bladeContact, bladeDuration, kickContact, kickDuration, punchContact, punchDuration, throwTime } from './motion.js'
 import { enemyShot, playerShot, tips, focusDistance } from './shot.js'
 import { Scenery } from './scenery.js'
 import { loadouts } from './levels.js'
 // Bolts share a single speed in world time, including volleys and reversals.
 export const boltSpeed = 7.5
+export const bladeReach = .97
+export const returnAngle = 7
+const returnCosine = Math.cos(returnAngle*Math.PI/180)
 export const guardCooldown = 1.65
 // Tune flight in world seconds, including the return trip. A throw takes
 // longer to cross a lane than a bolt. Heavy props dip sooner on long arcs.
@@ -27,7 +30,7 @@ export const gear = {
   scatter: { name: 'Shotgun', ammo: 3, delay: .54, speed: boltSpeed },
   stream:  { name: 'SMG', ammo: 14, delay: .098, speed: boltSpeed },
   lance:   { name: 'Rifle', ammo: 3, delay: .54, speed: boltSpeed },
-  saber:   { name: 'Blade', range: 2.85, delay: .36 },
+  saber:   { name: 'Blade', range: 2.85, delay: bladeDuration },
   maul:    { name: 'Bat', range: 3.25, delay: .68 },
   fists:   { name: 'Fists', range: 2.15, delay: punchDuration },
   shard:   { name: 'Bottle', ammo: 1 },
@@ -75,7 +78,7 @@ export class Game {
     this.volleyIndex = 0
     this.id = 0
     this.throwing = null
-    this.kicking = this.punching = this.meleeWait = 0
+    this.kicking = this.punching = this.slicing = this.meleeWait = 0
     let stockId = 0
     for (const [x,z,kind,y=0,displayY,yaw] of map.items) {
       // Give the additional dressing its own IDs so it never changes patrol phases.
@@ -224,7 +227,7 @@ export class Game {
     enemy.attack=1
     enemy.flyby=target
     enemy.gait=new Gait(enemy,target)
-    this.bolt(source,axis,enemy.kind,true)
+    this.bolt(source,axis,enemy.kind,true,enemy.id)
   }
 
   look(x, y) {
@@ -365,7 +368,7 @@ export class Game {
   // Rank with both view angle and distance so a tumbling item can be caught
   // after it has passed below the crosshair. Cover always blocks the reach.
   target() {
-    if (this.throwing || this.kicking || this.punching) return
+    if (this.throwing || this.kicking || this.punching || this.slicing) return
     const eye = this.eye, dir = this.dir
     let best, value = -Infinity
     for (const d of this.drops) {
@@ -427,7 +430,7 @@ export class Game {
   }
 
   toss() {
-    if (this.item.kind === 'fists' || this.kicking || this.punching || this.throwing) return
+    if (this.item.kind === 'fists' || this.kicking || this.punching || this.slicing || this.throwing) return
     const item=this.item, duration=throwTime(item.kind)
     // Preserve the point chosen on input while the player sidesteps.
     const target=this.eye.addScaledVector(this.dir,clamp(focusDistance(this),1,14))
@@ -494,14 +497,14 @@ export class Game {
     }
   }
 
-  bolt(pos, dir, kind, hostile = false) {
-    const b = { pos, dir:dir.clone().normalize(), speed:boltSpeed, kind, hostile, hit: new Set(), age: 0, source: pos.clone() }
+  bolt(pos, dir, kind, hostile = false, attackerId) {
+    const b = { pos, dir:dir.clone().normalize(), speed:boltSpeed, kind, hostile, attackerId, hit: new Set(), age: 0, source: pos.clone() }
     this.bolts.push(b)
     return b
   }
 
-  volley(source,axis,kind,hostile=false) {
-    const center=this.bolt(source,axis,kind,hostile)
+  volley(source,axis,kind,hostile=false,attackerId) {
+    const center=this.bolt(source,axis,kind,hostile,attackerId)
     if (kind!=='scatter') return center
 
     // Build the cone around the actual trajectory, including steep shots.
@@ -520,34 +523,82 @@ export class Game {
         .addScaledVector(up,Math.sin(angle)*radius)
       for (const sign of [-1,1]) {
         const dir=n.clone().addScaledVector(offset,sign)
-        this.bolt(source.clone(),dir,kind,hostile).armorHits=center.armorHits
+        this.bolt(source.clone(),dir,kind,hostile,attackerId).armorHits=center.armorHits
       }
     }
     return center
   }
 
+  // A glancing block leaves a short, harmless trail. Both player and
+  // defender use the same spent state, including against glass or cover.
+  glance(b,side) {
+    b.hostile=false
+    b.deflected=true
+    b.source.copy(b.pos)
+    b.age=0
+    const lateral=vec(-b.dir.z,0,b.dir.x).normalize()
+    b.dir.multiplyScalar(-.29).addScaledVector(lateral,side)
+    b.dir.y=-.68
+    b.dir.normalize()
+  }
+
   parry(range) {
-    const dir = this.dir
-    let count = 0
-    for (const b of this.bolts) {
-      const delta = b.pos.clone().sub(this.eye)
-      if (!b.hostile || delta.length() > range || dir.dot(delta.normalize()) < .12 ||
-        !this.space.clear(this.eye,b.pos) || this.scenery.obstructs(this.eye,b.pos)) continue
-      b.hostile = false
+    const dir=this.dir, eye=this.eye, blade=this.item.kind==='saber'
+    if(blade) range=Math.min(range,bladeReach)
+    let count=0, returned=0, contact
+    for(const b of this.bolts) {
+      if (!b.hostile || b.remove) continue
+      const delta=b.pos.clone().sub(eye)
+      if(delta.length()>range || dir.dot(delta.normalize())<(blade ? .52 : .12) ||
+        !this.space.clear(eye,b.pos) || this.scenery.obstructs(eye,b.pos)) continue
+      if(blade) {
+        // Only intercept approaching trails. Require both the shooter
+        // and the actual return path to be close to the reticle. Never
+        // steer the outgoing shot to follow a moving actor.
+        if(delta.dot(b.dir)>=0) continue
+        const shooter=this.enemies.find(e=>e.id===b.attackerId)
+        const aligned=-dir.dot(b.dir)>=returnCosine && (!shooter ||
+          dir.dot(up(shooter.pos,1.32).sub(eye).normalize())>=returnCosine)
+        if(!aligned) {
+          this.glance(b,dir.x*b.dir.z-dir.z*b.dir.x>=0 ? 1 : -1)
+          contact ??= b.pos.clone()
+          count++
+          continue
+        }
+      }
+      b.hostile=false
       b.dir.negate()
-      b.reflected = true
-      b.source = b.pos.clone()
-      b.age = 0
+      b.reflected=true
+      b.source=b.pos.clone()
+      b.age=0
+      contact ??= b.pos.clone()
       count++
+      returned++
     }
-    if (count) {
-      this.stop = .06
-      this.parries += count
-      this.score += count * 100
-      this.focus = .28
-      this.emit('parry', { pos:this.eye.addScaledVector(dir,1.2) })
+    if(count) {
+      this.stop=.06
+      this.parries+=count
+      this.score+=count*100
+      this.focus=.28
+      this.emit('parry',{pos:blade ? contact : eye.addScaledVector(dir,1.2),returned,blade})
     }
     return count
+  }
+
+  swingImpact(kind) {
+    const reach=gear[kind].range
+    if (this.parry(reach+.65)) return
+    const eye=this.eye, dir=this.dir
+    const sweep=dir.clone().multiplyScalar(reach)
+    const prop=this.scenery.first(eye,sweep,.14,Math.min(1,this.space.trace(eye,sweep,.1)))
+    if (prop) this.scenery.break(prop.prop,prop.point,dir)
+    for (const e of this.enemies) {
+      if(e.dead) continue
+      const p=up(e.pos,1.2), d=p.clone().sub(eye)
+      if (d.length()>reach || d.normalize().dot(dir)<.2 ||
+        !this.space.clear(eye,p) || this.scenery.obstructs(eye,p)) continue
+      this.hit(e,dir,kind==='maul' ? 2 : 1,'Cleave')
+    }
   }
 
   attack(forceFist = false) {
@@ -563,22 +614,19 @@ export class Game {
       this.emit('punch',{kind})
       return
     }
+    if (kind==='saber') {
+      if(this.meleeWait>1e-8) return
+      this.slicing=bladeContact
+      this.cool=this.meleeWait=bladeDuration
+      this.beat=.19
+      this.emit('swing',{kind})
+      return
+    }
     this.cool = g.delay
-    const dir = this.dir, eye = this.eye
     if (g.range) {
-      this.beat = .17
-      if (this.parry(g.range + .65)) return
-      this.emit('swing', { kind })
-      const sweep = dir.clone().multiplyScalar(g.range)
-      const prop = this.scenery.first(eye,sweep,.14,Math.min(1,this.space.trace(eye,sweep,.1)))
-      if (prop) this.scenery.break(prop.prop,prop.point,dir)
-      for (const e of this.enemies) {
-        if(e.dead) continue
-        const p = up(e.pos,1.2), d = p.clone().sub(eye)
-        if (d.length() > g.range || d.normalize().dot(dir) < .2 ||
-          !this.space.clear(eye,p) || this.scenery.obstructs(eye,p)) continue
-        this.hit(e,dir,kind === 'maul' ? 2 : 1,'Cleave')
-      }
+      this.beat=.17
+      this.emit('swing',{kind})
+      this.swingImpact(kind)
       return
     }
     if (!this.item.ammo) {
@@ -674,7 +722,7 @@ export class Game {
       return
     }
     const {source:start,axis:aim} = enemyShot(e,e.lock)
-    this.volley(start,aim,e.kind,true)
+    this.volley(start,aim,e.kind,true,e.id)
     if (e.kind === 'stream') {
       e.burst = (e.burst + 1) % 3
       if (e.burst) e.wait = .155
@@ -730,13 +778,7 @@ export class Game {
       if (offset.y < .02 || offset.y > 2.1 || horizontal(offset) > (e.type === 'warden' ? .53 : .435)) continue
       b.hit.add(e.id)
       if(this.deflect(e,b.pos,b.dir)) {
-        b.deflected=true
-        b.source.copy(b.pos)
-        b.age=0
-        const lateral=vec(-b.dir.z,0,b.dir.x).normalize()
-        b.dir.multiplyScalar(-.29).addScaledVector(lateral,e.side)
-        b.dir.y=-.68
-        b.dir.normalize()
+        this.glance(b,e.side)
         return
       }
       if (b.armorHits?.has(e.id)) { b.remove=true; return }
@@ -910,6 +952,10 @@ export class Game {
     if (input.fire && this.item.kind === 'stream' && this.item.ammo) this.attack()
     this.real += dt
     if (this.throwing && (this.throwing.left-=dt)<=1e-8) this.release()
+    if (this.slicing && (this.slicing-=dt)<=1e-8) {
+      this.slicing=0
+      this.swingImpact('saber')
+    }
     if (this.kicking && (this.kicking-=dt)<=1e-8) {
       this.kicking=0
       this.strikeImpact('kick')

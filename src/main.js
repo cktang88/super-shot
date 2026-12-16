@@ -130,7 +130,7 @@ function show(name) {
     }
     case 'gear':
       html = heading('Loadout')+'<p>Grab a mug, soda can, handset, book, brick or stapler. Press '+(touch?'Fire or Toss':'left click or Q')+' to throw it. Mugs shatter on impact.</p><div id="catalog">'+
-        ['Five shots','Fires in a cone','Hold for automatic fire','Pierces multiple targets','Slash, reflect or throw','Sweeping strike','Stagger or disarm','Staggers a group','Returns to your open hand'].map((text,i)=>
+        ['Five shots','Fires in a cone','Hold for automatic fire','Pierces multiple targets','Close parry, slash or throw','Sweeping strike','Stagger or disarm','Staggers a group','Returns to your open hand'].map((text,i)=>
           `<div><strong>${Object.values(gear)[i].name}</strong>${text}</div>`).join('')+'</div>'
       break
     case 'settings':
@@ -303,7 +303,7 @@ function event(name,data) {
       break
     case 'disarm': toast('Disarmed'); break
     case 'deflect': toast('Deflected',.66,true); break
-    case 'parry': toast('Reflected'); break
+    case 'parry': toast(data.returned ? 'Reflected' : 'Deflected'); break
     case 'cancel': toast('Intercepted'); break
     case 'wave': notice('Wave '+game.wave); break
     case 'clear': notice('Wave clear'); break

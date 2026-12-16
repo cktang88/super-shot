@@ -1,6 +1,6 @@
 import { frame } from './collection.js'
 import * as THREE from 'three/webgpu'
-import { Follow, punchContact, punchDuration, kickContact, kickDuration } from './motion.js'
+import { Follow, bladeContact, bladeDuration, punchContact, punchDuration, kickContact, kickDuration } from './motion.js'
 import { createKick } from './kick.js'
 import { objectProfiles } from './objects.js'
 import { neutralPose, tips } from './shot.js'
@@ -574,10 +574,6 @@ export function createHands() {
     const roll = strength * (beat(t,.29,.81) - .14*beat(t-.67,.177,.33))
     const profile = objectProfiles[kind]
     const melee = kind === 'saber' || kind === 'maul', throwing = profile || kind === 'shard' || kind === 'disc'
-    const swing = a.swing/(kind === 'maul' ? 1.35 : 1)
-    const bracing = beat(swing, .065, .128)
-    const slash = beat(swing, .196, .51)
-    const extend = beat(swing, .145, .31)
     const sway = isRanged(kind) ? .48 : 1
     const drift = sin(time*2.7)*.0025, bob = run*sin(step)*.009*sway, stride = run*cos(step*.5)*.012*sway
     let open = 0, support = .05, brace = 0
@@ -596,16 +592,36 @@ export function createHands() {
     } else if (melee) {
       mount.rotation.x = half
       mount.rotation.z = kind === 'maul' ? 1.85 : -.42
-      if (kind === 'maul') place(r, 1, .26, -.196, -.397, -.85, .19, -.39)
-      else place(r, 1, .328, -.213, -.425, -.392, -.08, -.235)
-      place(r, bracing, .352, -.136, -.398, -.35, -.14, -.85)
-      place(r, slash, -.135, -.202, -.422, -1.41, .24, 1.43)
-      r.position.y += extend*.18
-      r.position.z -= extend*.22
-      r.rotation.x -= extend*.29
-      r.rotation.y += extend*.36
-      place(l, extend, -.357, -.16, -.51, .03, -.48, .23)
-      support += extend*.8
+      if(kind==='saber') {
+        // Lead with the wrist. Pass through the reticle at contact,
+        // carry the hand down and across, then lift on a separate arc.
+        const t=a.swing
+        const draw=beat(t,.052,.133)
+        const reach=beat(t,bladeContact,.277)
+        const cut=ease((t-.033)/.151)
+        const low=cut*(1-ease((t-.275)/.365))
+        const wrist=cut*(1-ease((t-.347)/(bladeDuration-.347)))
+        const rollBack=beat(t-.245,.194,bladeDuration-.245)
+        place(r,1,.328+.035*draw-.405*low, -.213+.068*draw+.073*reach-.037*low-.058*rollBack,
+          -.425-.133*reach-.065*low+.053*rollBack,
+          -.392-.079*draw-1.448*wrist, -.08+.12*low-.29*rollBack,
+          -.235-.14*draw+.99*wrist-.41*rollBack)
+        const balance=beat(t,.149,.495)
+        place(l,balance,-.382,-.076,-.449,.34,-.77,.18)
+        support+=balance*.33
+      } else {
+        const swing=a.swing/1.35
+        const extend=beat(swing,.145,.31)
+        place(r,1,.26,-.196,-.397,-.85,.19,-.39)
+        place(r,beat(swing,.065,.128),.352,-.136,-.398,-.35,-.14,-.85)
+        place(r,beat(swing,.196,.51),-.135,-.202,-.422,-1.41,.24,1.43)
+        r.position.y+=extend*.18
+        r.position.z-=extend*.22
+        r.rotation.x-=extend*.29
+        r.rotation.y+=extend*.36
+        place(l,extend,-.357,-.16,-.51,.03,-.48,.23)
+        support+=extend*.8
+      }
       place(r, guard, .217, -.113, -.47, -.31, -.25, 1.14)
       place(l, guard, -.165, -.15, -.50, .09, -.04, -.31)
       support += guard*.65

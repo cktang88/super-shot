@@ -357,7 +357,11 @@ export class View {
         this.releases.set(data.loose,release)
       }
     }
-    if (name!=='disarm' || !(data.thrown || data.punched)) this.hands.play(name === 'disarm' ? 'punch' : name)
+    // A blade block is already moving through contact. Don't restart
+    // the generic guard pose and interrupt the rest of that swing.
+    if (name==='disarm') {
+      if(!data.thrown && !data.punched) this.hands.play('punch')
+    } else if(name!=='parry' || !data.blade) this.hands.play(name)
     switch (name) {
       case 'rearm': {
         const model=this.figures.get(data.drop)?.model
@@ -394,7 +398,11 @@ export class View {
       case 'objectHit':
         fx.impact(data.pos,data.dir.clone().negate(),data.kind==='mug'?0xffffff:ivory,.87)
         break
-      case 'parry': fx.flash(data.pos,ivory,1.45); this.kick = .048; break
+      case 'parry':
+        if(data.blade) fx.bladeSpark(data.pos,ivory,data.pos.distanceTo(game.eye))
+        else fx.flash(data.pos,ivory,1.45)
+        this.kick=data.blade ? .018 : .048
+        break
       case 'disarm': {
         const dir=data.dir || game.dir
         fx.impact(up(data.pos,1.3),dir.clone().negate(),ivory)
@@ -484,7 +492,7 @@ export class View {
     this.props.update(world,game,camera)
     this.shafts.update(game,camera)
     this.rain.update(game,camera)
-    this.effects.update(breaking && !game.stop ? Math.max(world,dt * .47) : world,camera)
+    this.effects.update(breaking && !game.stop ? Math.max(world,dt * .47) : world,camera,dt)
     this.pipeline.render(this.scene,camera,this.quality,this.front,this.lens,settings.optics)
   }
 }

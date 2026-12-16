@@ -176,6 +176,7 @@ class Batch {
     p.q.identity()
     p.dir.copy(up)
     p.tint.set(color)
+    p.realTime = false
     p.life = life
     p.age = p.drag = p.gravity = p.twist = p.offset = 0
     p.width = width
@@ -183,7 +184,7 @@ class Batch {
     p.fade = 1
     return p
   }
-  step(dt, write) {
+  step(world, write, real=world) {
     if (!this.active) return
     const g = this.mesh.geometry
     const {fxCenter: center, fxAxis: axis, fxExtent: extent, fxTint: tint} = g.attributes
@@ -192,6 +193,7 @@ class Batch {
     let used = 0
     for (let j = 0; j < this.active; j++) {
       const p = this.objects[j]
+      const dt=p.realTime ? real : world
       p.age += dt
       if (p.age >= p.life) continue
       const i = used++
@@ -279,11 +281,11 @@ export class Effects {
     this.lights = new Batch(scene, 128, new THREE.PlaneGeometry(2, 2), halo, haloPaint, true, 3)
     this.batches = [this.glass, this.rays, this.smoke, this.lights]
   }
-  update(dt, camera) {
+  update(dt, camera, real=dt) {
     this.glass.step(dt, tumble)
-    this.rays.step(dt, streak)
+    this.rays.step(dt, streak, real)
     this.smoke.step(dt, billow)
-    this.lights.step(dt, glow)
+    this.lights.step(dt, glow, real)
   }
   clear() {
     for (const b of this.batches) {
@@ -344,6 +346,23 @@ export class Effects {
     this.lights.add(pos, color, time, size, size).tint.multiplyScalar(2.1)
     this.lights.add(pos, white, time * .8, size * .056, size * 1.96).twist = a
     this.lights.add(pos, color, time * .66, size * .25, size * .71).twist = a
+  }
+  // Close contacts stay small on screen. The spark follows the wrist
+  // clock so hit-stop cannot leave a white patch over the opponent.
+  bladeSpark(pos, color, distance) {
+    const scale=Math.min(1.35,distance)
+    const glint=this.lights.add(pos,color,.095,.012*scale,.24*scale)
+    glint.realTime=true
+    glint.twist=.19
+    const core=this.lights.add(pos,white,.079,.115*scale,.115*scale)
+    core.realTime=true
+    for(let i=0;i<7;i++) {
+      const p=this.rays.add(pos,i%2 ? color : white,range(.072,.126),.008*scale,range(.052,.125)*scale)
+      p.realTime=true
+      p.dir.randomDirection()
+      p.vel.copy(p.dir).multiplyScalar(1.8*scale)
+      p.offset=-.46
+    }
   }
   flash(pos, color, size = 1) {
     this.flare(pos, color, .59 * size, .12)
