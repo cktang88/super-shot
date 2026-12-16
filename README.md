@@ -1,6 +1,6 @@
 # Last Shot
 
-**[Play in your browser](https://cktang88.github.io/super-shot/)** · [Controls](#controls) · [Locations and modes](#locations-and-modes) · [Global events](#global-events) · [Graphics and sound](#graphics-and-sound) · [Run locally](#run-locally)
+**[Play in your browser](https://cktang88.github.io/super-shot/)** · [Controls](#controls) · [Locations and modes](#locations-and-modes) · [Minibosses](#minibosses) · [Global events](#global-events) · [Graphics and sound](#graphics-and-sound) · [Run locally](#run-locally)
 
 A first-person city thriller drawn in black ink, vermilion and cobalt. Stand still and the world normally slows to **7% speed**. A shot is still coming your way. Step aside, toss a mug and catch what your opponent drops before it hits the floor.
 
@@ -26,6 +26,7 @@ After you finish or skip Rehearsal, **Play** starts on Rooftop. Open **Locations
 | Crouch | C | — |
 | Pause | Esc or P | Pause |
 | Retry | R | Pause → Restart |
+| Skip a miniboss entrance | Space, Enter or left click | Skip |
 
 ### Your first campaign wave
 
@@ -65,7 +66,7 @@ Play **Level 1 across all nine locations** in the order below, then return to Ro
 
 [![Four gameplay views. Rehearsal and Night Mail on top, Steam House and Backstage below.](docs/new-locations.webp)](docs/new-locations.webp)
 
-Each level has three waves. The table shows total opponents on Standard and Expert before events. Rookie keeps about 60% of each wave in every mode, giving you six opponents on Rooftop Level 1.
+Each level has three regular waves. The table counts regular opponents on Standard and Expert before events. [Minibosses](#minibosses) are extra. Rookie keeps about 60% of each wave in every mode, giving you six opponents on Rooftop Level 1.
 
 | Location | Level 1 | Level 2 | Level 3 | Physical entrances |
 | --- | ---: | ---: | ---: | --- |
@@ -85,9 +86,29 @@ Each level has three waves. The table shows total opponents on Standard and Expe
 - **Shuffle** varies entrances, roles and timing while keeping the level’s base wave sizes. Waves advance without markers.
 - **Endless** starts with Level 1, adds escalating waves without markers and restores one life every three waves, up to your starting total.
 
+### Minibosses
+
+[![In-game entrances for the Twins, Tank, Counter, Ghost and King.](docs/minibosses.webp)](docs/minibosses.webp)
+
+Every third mission ends with a miniboss on **all difficulties**. The same schedule applies in Scripted and Shuffle, even when you pick a level directly from **Locations**. Look for the name on the location card. Rehearsal and Endless have no minibosses.
+
+| Location | Level 1 | Level 2 | Level 3 |
+| --- | --- | --- | --- |
+| Headquarters | The Tank | The Ghost | The Twins |
+| The Works | The Counter | The King | The Ghost |
+| Backstage | The Twins | The Tank | The King |
+
+Defeat the last regular opponent to trigger a five-second entrance. The name card gives a hint halfway through, and each [miniboss theme](src/boss-score.js) changes tempo as play resumes. Press **Space** or **Enter**, click the left mouse button or tap **Skip** to jump straight to the fight. You keep your health and equipment. The entrance resets your dash cooldown and gives you a brief grace period when control returns. Defeat the miniboss to clear the mission.
+
+- **The Tank** wears permanent black armor. Each of the three health marks takes a separate hit to the exposed shirt or head.
+- **The Counter** recovers a deflection in **0.68 world seconds**. Watch the blue bar refill.
+- **The Twins** arrive together. Each has one health mark. Both must fall.
+- **The Ghost** moves at twice the usual enemy speed in deep slow motion.
+- **The King** combines black armor with a blue guard. One exposed hit ends the fight if it gets past the guard.
+
 ### Global events
 
-**Settings → Global events** is on by default. A run can have up to two compatible events. Pause to read their effects. Retrying keeps the same seed and events if your settings stay the same. Choosing the location again rolls a new seed.
+**Settings → Global events** is on by default. A run can have up to two compatible events. Pause to read their effects. Minibosses keep their own defenses, group sizes and entrances during events. Retrying keeps the same seed and events if your settings stay the same. Choosing the location again rolls a new seed.
 
 Each cell shows **chance of any event / chance of a second event given the first**. Endless uses Level 1 odds. On Expert Level 3, 82% of runs have an event and 32% of those have two, or about 26% of all runs.
 
@@ -132,7 +153,7 @@ Each cell shows **chance of any event / chance of a second event given the first
 
 Choose **Settings → Difficulty** from the main or pause menu. A change during play takes effect on restart or the next run. The Locations screen tracks clears and best scores separately by mode and difficulty.
 
-| Difficulty | Lives | Blue suits |
+| Difficulty | Lives | Blue suits in regular waves |
 | --- | ---: | --- |
 | Rookie | 4 | None, with smaller waves |
 | Standard | 2 | One per wave after the opening wave of Level 1 |
@@ -140,9 +161,9 @@ Choose **Settings → Difficulty** from the main or pause menu. A change during 
 
 ![Three suit types in a staged rooftop gameplay view. A black suit with a white shirt stands between a red suit and a cobalt defender.](docs/defender.webp)
 
-**Black suits** appear from Level 2 or during Black Tie. Their armor is permanent. Only the head and the exposed white shirt take damage. The shirt moves as the jacket opens and disappears from view when the wearer turns away. A blocked hit throws white sparks and makes a metallic ping. Every pellet in a spread resolves separately. Blunt throws, punches and kicks can still stagger or knock down a black suit. Finishers also need an exposed area.
+In regular waves, **black suits** appear from Level 2 or during Black Tie. Their armor is permanent. Only the head and the exposed white shirt take damage. The shirt moves as the jacket opens and disappears from view when the wearer turns away. A blocked hit throws white sparks and makes a metallic ping. Every pellet in a spread resolves separately. Blunt throws, punches and kicks can still stagger or knock down a black suit. Finishers also need an exposed area.
 
-**Blue suits** turn toward an incoming projectile or thrown item. Watch the ivory cuff rise or dip to meet it. The suit can deflect one contact at a time. Their ivory cuff markings darken and the blue bar refills over **1.65 world seconds**. A spread or a quick follow-up can get past the guard. Melee bypasses it, and a staggering opponent cannot deflect. Blue suits never have black-suit armor.
+**Blue suits** turn toward an incoming projectile or thrown item. Watch the ivory cuff rise or dip to meet it. The suit can deflect one contact at a time. Their ivory cuff markings darken and the blue bar refills over **1.65 world seconds**. A spread or a quick follow-up can get past the guard. Melee bypasses it, and a staggering opponent cannot deflect. Only The King combines both defenses.
 
 ### Retry and replay
 
