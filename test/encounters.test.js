@@ -61,33 +61,33 @@ test('delayed groups wait for both the clock and the earlier group, then get all
   assert.deepEqual(g.enemies[1].pos,vec(4,0,0))
 })
 
-test('armored suits break on the first impact without staggering or surrendering their item',()=>{
-  for (const action of ['throw','kick','punch','pierce']) {
+test('black suits can stagger and lose their item without losing their armor',()=>{
+  for (const action of ['throw','kick','punch']) {
     const {g,e}=trial()
     e.charge=.47
     assert.equal(g.target(),undefined)
     g.take()
-    if(action==='throw') g.thrownHit(e,{kind:'mug',pos:e.pos},g.dir)
-    if(action==='kick') g.strikeImpact('kick')
-    if(action==='punch') g.strikeImpact('punch')
-    if(action==='pierce') g.hit(e,g.dir,2)
-    assert.equal(e.armored,false,action)
-    assert.equal(e.life,1)
     assert.equal(e.kind,'pulse')
-    assert.equal(e.charge,.47)
-    assert.equal(e.stun,0)
-    assert.equal(g.target().action,'Disarm')
-    g.hit(e,g.dir)
-    assert.equal(g.kills,1)
+    if(action==='throw') g.thrownHit(e,{kind:'mug',pos:e.pos},g.dir)
+    else g.strikeImpact(action)
+    assert.equal(e.armored,true,action)
+    assert.equal(e.life,1)
+    assert.equal(e.kind,'fists')
+    assert.equal(e.charge,0)
+    assert.ok(e.stun>0)
+    g.hit(e,g.dir,2,'Cascade')
+    assert.equal(g.kills,0)
   }
 })
 
-test('a single spread cannot break armor and eliminate the same enemy',()=>{
+test('a spread striking only the jacket does not wear it down',()=>{
   const {g,e}=trial()
-  g.item={kind:'scatter',ammo:2}
-  g.attack()
-  g.update(.4,{x:1,z:0})
-  assert.equal(e.armored,false)
+  for(let i=0;i<3;i++) {
+    const group=g.volley(vec(0,.99,5.3),g.dir,'scatter')
+    for(const b of g.bolts) if(!b.remove) g.stepBolt(b,.18)
+    assert.ok(group.remove)
+  }
+  assert.ok(e.armored)
   assert.equal(e.life,1)
   assert.equal(g.kills,0)
 })

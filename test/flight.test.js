@@ -47,14 +47,17 @@ test('both edges finish an armed actor, with one release of the carried item',()
 
 test('one flight cannot count twice against armor, even on the return path',()=>{
   for(const kind of ['disc','saber']) {
-    const {game,events,advance}=launch(kind,{spawns:[[0,3]]})
+    const {game,events,advance,d}=launch(kind,{spawns:[[0,3]]})
     const actor=game.enemies[0]
-    Object.assign(actor,{armored:true,life:2})
+    actor.armored=true
+    // Hold the line below the shirt and isolate the outbound contact.
+    d.pos.set(0,1,4)
+    d.vel.set(0,0,-6)
     advance(3)
-    assert.equal(actor.armored,false)
+    assert.equal(actor.armored,true)
     assert.equal(actor.life,1)
     assert.equal(actor.kind,'stream')
-    assert.equal(events.filter(e=>e.name==='hit' && e.data.armor).length,1)
+    assert.equal(events.filter(e=>e.name==='armor').length,1)
     assert.equal(game.kills,0)
   }
 })

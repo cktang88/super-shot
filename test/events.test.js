@@ -115,7 +115,8 @@ test('uniforms override both ordinary and armored actors, and cold open respects
     assert.ok(g.pending.every(s=>s.armored===(id==='blackout') && s.deflector===(id==='blue')))
     g.reinforce(5)
     const e=g.enemies[0]
-    assert.equal(e.life,id==='blue'?1:2)
+    assert.equal(e.life,1)
+    assert.equal(e.armored,id==='blackout')
     assert.equal(e.deflector,id==='blue')
   }
   const g=play('sudden')

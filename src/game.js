@@ -1,3 +1,4 @@
+import { suitContact, suitPose } from './armor.js'
 import { warningTime, beginEntrance, advanceEntrances } from './entrances.js'
 import { LooseItems } from './loose.js'
 import { steerEnemy, followPatrol } from './navigation.js'
@@ -292,7 +293,7 @@ export class Game {
     }
     const j=slot.j
     const e = {
-      pos:pos.clone(), type, kind, id, armored, deflector:warning.deflector, guard:0, life:armored || type==='warden' ? 2 : 1,
+      pos:pos.clone(), type, kind, id, armored, deflector:warning.deflector, guard:0, life:!armored && type==='warden' ? 2 : 1,
       phase:j*1.55, speed:0, strafe:0, side:j%2?-1:1, attack:0,
       wait:(.45 + (j%4)*.205 + (this.wave>1?.14:0)) / this.threat, charge:0,
       stun:0, dead:false, death:0, path:0, burst:0, aim:0, vy:0,
@@ -367,14 +368,12 @@ export class Game {
     return loose
   }
 
-  thrownHit(e,d,dir) {
-    // An edged throw finishes even an armed opponent. The ordinary hit
-    // path still absorbs the first contact on an armored suit.
+  thrownHit(e,d,dir,contact) {
     if (d.kind==='saber' || d.kind==='disc') {
-      this.hit(e,dir,2,d.kind==='saber' ? 'Blade' : d.returning ? 'Return' : 'Disc')
+      this.hit(e,dir,2,d.kind==='saber' ? 'Blade' : d.returning ? 'Return' : 'Disc',contact)
       return
     }
-    if (this.breakArmor(e,dir)) return
+    if(e.armored && contact?.zone==='coat') this.block(e,dir,contact.pos)
     return this.stagger(e,dir,d.kind,d.pos)
   }
 
@@ -439,18 +438,21 @@ export class Game {
     }
   }
 
-  // An armored suit absorbs one impact without interrupting the actor's
-  // current action. Once it breaks, every ordinary interaction is available.
-  breakArmor(e,dir) {
-    if (!e.armored) return false
-    e.armored=false
-    e.life=1
-    this.emit('hit',{pos:up(e.pos,1.23),dir,enemy:e,armor:true})
-    return true
+  block(e,dir,pos) {
+    // Each pellet still resolves its own surface. Coalesce sparks and
+    // sound without making the whole volley inherit the first contact.
+    if(this.real < e.sparkUntil) return
+    e.sparkUntil=this.real+.065
+    this.emit('armor',{pos:pos?.clone() ?? up(e.pos,1.23-prone(e)),dir:dir.clone(),enemy:e})
   }
 
-  hit(e, dir, strength = 1, style = '') {
-    if (e.dead || this.breakArmor(e,dir)) return
+  hit(e, dir, strength = 1, style = '', contact) {
+    if (e.dead) return
+    if (e.armored) {
+      if (contact?.zone!=='shirt' && contact?.zone!=='head') return this.block(e,dir,contact?.pos)
+      strength=e.life
+      if (!style) style=contact.zone==='head' ? 'Headshot' : 'Precision'
+    }
     e.reel=e.lock=e.pickup=e.seek=null
     e.burst=0
     e.patrol=null
@@ -615,8 +617,13 @@ export class Game {
     if (!target && !barrier) return
     this.stop=kick ? .057 : .038
     if (target) {
-      if(canFinish(target)) this.hit(target,dir,target.life,'Finisher')
-      else if (!this.breakArmor(target,dir)) this.stagger(target,dir,kind,point)
+      if(canFinish(target)) {
+        const contact=target.armored && suitContact(this,target,this.eye,dir.clone().multiplyScalar(reach+.55))
+        this.hit(target,dir,target.life,'Finisher',contact)
+      } else {
+        if(target.armored) this.block(target,dir,point)
+        this.stagger(target,dir,kind,point)
+      }
     } else {
       if(barrier.prop.kind!=='core') this.scenery.break(barrier.prop,barrier.point,dir)
       this.emit(kind+'Hit',{pos:barrier.point,dir})
@@ -641,7 +648,6 @@ export class Game {
     const up=vec().crossVectors(right,n)
     const pairs=hostile ? 2 : 4
     const phase=.58+this.volleyIndex++*2.39996323
-    center.armorHits=new Set()
     for (let i=0;i<pairs;i++) {
       const angle=phase+i*Math.PI/pairs
       const radius=pairs===4 && i%2 ? .09 : .138
@@ -649,7 +655,7 @@ export class Game {
         .addScaledVector(up,Math.sin(angle)*radius)
       for (const sign of [-1,1]) {
         const dir=n.clone().addScaledVector(offset,sign)
-        this.bolt(source.clone(),dir,kind,hostile,attackerId).armorHits=center.armorHits
+        this.bolt(source.clone(),dir,kind,hostile,attackerId)
       }
     }
     return center
@@ -726,8 +732,9 @@ export class Game {
       if (d.length()>reach || (finish && prone(e)>.5 && d.y<0 && dir.y>=0) ||
         d.normalize().dot(dir)<(finish ? Math.cos(Math.PI/6) : .2) ||
         !this.space.clear(eye,p) || this.scenery.obstructs(eye,p)) continue
-      if(finish) this.hit(e,dir,e.life,'Finisher')
-      else this.hit(e,dir,kind==='maul' ? 2 : 1,'Cleave')
+      const contact=e.armored && suitContact(this,e,eye,sweep)
+      if(finish) this.hit(e,dir,e.life,'Finisher',contact)
+      else this.hit(e,dir,kind==='maul' ? 2 : 1,'Cleave',contact)
     }
   }
 
@@ -924,17 +931,20 @@ export class Game {
     }
     for (const e of this.enemies) {
       if (e.dead || b.hit.has(e.id)) continue
-      if (!touchesActor(e,b.pos,e.type==='warden' ? .53 : .435,2.1,.02)) continue
+      let contact
+      if (e.armored) {
+        if (b.pos.distanceToSquared(e.pos)>5.76) continue
+        contact=suitContact(this,e,b.pos.clone().sub(dx),dx,dt)
+        if (!contact) continue
+      } else if (!touchesActor(e,b.pos,e.type==='warden' ? .53 : .435,2.1,.02)) continue
       b.hit.add(e.id)
       if(this.deflect(e,b.pos,b.dir)) {
         this.glance(b,e.side)
         return
       }
-      if (b.armorHits?.has(e.id)) { b.remove=true; return }
-      if (e.armored) b.armorHits?.add(e.id)
       const piercing = b.kind === 'lance'
-      this.hit(e,b.dir,piercing || b.reflected ? 2 : 1,b.reflected ? 'Reversal' : piercing ? 'Pierce' : '')
-      if (!piercing) { b.remove = true; return }
+      this.hit(e,b.dir,piercing || b.reflected ? 2 : 1,b.reflected ? 'Reversal' : piercing ? 'Pierce' : '',contact)
+      if (!piercing || contact?.zone==='coat') { b.remove = true; return }
     }
     for (const other of this.bolts) {
       if (!other.hostile || other.remove || b.pos.distanceTo(other.pos) > .235) continue
@@ -1036,7 +1046,13 @@ export class Game {
       return
     }
     for (const e of this.enemies) {
-      if (e.dead || d.hit.has(e.id) || !touchesActor(e,d.pos,.58,2.16)) continue
+      if (e.dead || d.hit.has(e.id)) continue
+      let contact
+      if(e.armored) {
+        if(d.pos.distanceToSquared(e.pos)>5.76) continue
+        contact=suitContact(this,e,d.pos.clone().sub(delta),delta,dt)
+        if(!contact) continue
+      } else if (!touchesActor(e,d.pos,.58,2.16)) continue
       const dir = d.vel.clone().normalize()
       d.hit.add(e.id)
       if(this.deflect(e,d.pos,dir)) {
@@ -1049,7 +1065,7 @@ export class Game {
         return
       }
       if (objectProfiles[d.kind] || d.kind==='shard') this.emit('objectHit',{kind:d.kind,pos:d.pos.clone(),dir})
-      const scatter=this.thrownHit(e,d,dir) ?? 1
+      const scatter=this.thrownHit(e,d,dir,contact) ?? 1
       if(d.kind==='disc') {
         this.turnDisc(d)
         return
@@ -1167,6 +1183,9 @@ export class Game {
       this.stepEnemy(e,world,dt)
       const facing=e.patrol?.goal || e.pickup?.drop.pos || (e.seek && e.goal) || e.flyby || e.lock || this.pos
       if(!e.knockdown) e.gait.update(e,facing,world,this.space)
+      // Sample before any impact changes the pose. The next step can
+      // then blend a stagger or fall from the actual interrupted motion.
+      if(e.armored && !e.dead) suitPose(this,e)
     }
     for (const b of this.bolts) if (!b.remove) this.stepBolt(b,world)
     for (const d of this.drops) this.stepDrop(d,world,dt,true)
