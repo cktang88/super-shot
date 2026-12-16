@@ -9,6 +9,22 @@ const ease=(t,a,b)=>{
   const k=Math.min(1,max(0,(t-a)/(b-a)))
   return k*k*(3-2*k)
 }
+// The player can punch again after .55s. Get the hips down before
+// that contact, then ease into a slower rise. The same clock moves the
+// root, skeleton and hit volume. Projectiles and bystanders stay in sync
+// with world time, as do staggers from thrown objects.
+export function reactionStep(e,world,elapsed) {
+  if(e.knockdown) {
+    const settle=ease(e.knockdown.time,fallTime-.22,fallTime+.17)
+    return Math.max(world,elapsed*mix(1.55,.34,settle))
+  }
+  if(e.reel?.melee) {
+    const settle=ease(1-e.stun,.15,.63)
+    return Math.max(world,elapsed*mix(1,.28,settle))
+  }
+  return world
+}
+
 const pulse=(t,a,b,c)=>ease(t,a,b)*(1-ease(t,b,c))
 const point=new Vector3(), rotation=new Quaternion(), angles=new Euler()
 const vertical=new Vector3(0,1,0)

@@ -1,14 +1,14 @@
 import { fireInk, stepInk } from './breaker.js'
 import { barrage } from './barrage.js'
 import { stepVault, cancelVault } from './vault.js'
-import { bossFor, startBoss, advanceBoss, guarded, defend, closeCounter } from './bosses.js'
+import { bossFor, startBoss, advanceBoss, defend, closeCounter } from './bosses.js'
 import { suitContact, suitPose } from './armor.js'
 import { warningTime, beginEntrance, advanceEntrances } from './entrances.js'
 import { LooseItems } from './loose.js'
 import { steerEnemy, followPatrol } from './navigation.js'
 import { recoverItem } from './rearm.js'
 import { landing, prone, touchesActor, canFinish, groundTarget } from './landing.js'
-import { knockdownTime } from './knockdown.js'
+import { knockdownTime, reactionStep } from './knockdown.js'
 import { Gait } from './gait.js'
 import { Space, vec, clamp, up, flat } from './space.js'
 
@@ -30,8 +30,8 @@ const guardRadius = .18
 // longer to cross a lane than a bolt. Heavy props dip sooner on long arcs.
 export const throwSpeed = kind => kind==='disc' ? 7.2 : kind==='brick' ? 5.8 : 6.6
 const heavyProps=new Set(['brick','maul','lance','scatter'])
-const throwGravity=kind=>heavyProps.has(kind) ? 2.95 :
-  ['pulse','stream','stapler','book'].includes(kind) ? 2.12 : 1.36
+const throwGravity=kind=>heavyProps.has(kind) ? 2.6 :
+  ['pulse','stream','stapler','book'].includes(kind) ? 1.87 : 1.2
 const spinRate=kind=>kind==='disc' ? 18 : kind==='saber' ? 12 : (objectProfiles[kind]?.spin ?? 14)*.46
 const discTurn = .95
 const discReturn = 7.4
@@ -358,7 +358,9 @@ export class Game {
   }
 
   dislodge(e, toward) {
-    if (e.kind === 'fists') return
+    // The prize belongs to its boss until defeat, even after the last
+    // guard mark. Blunt impacts can still interrupt the actor.
+    if (e.kind === 'fists' || (e.boss && !e.dead)) return
     const d = flat(this.pos.clone().sub(e.pos))
     const speed = toward ? Math.min(5, d.length() * 1.9) : 2.1
     const v = d.normalize().multiplyScalar(speed)
@@ -487,8 +489,8 @@ export class Game {
       this.emit('hit', { pos, dir, enemy: e, style })
       return
     }
-    this.dislodge(e, false)
     e.dead = true
+    this.dislodge(e, false)
     this.kills++
     this.combo = this.time - this.lastKill < 2.65 ? this.combo + 1 : 1
     this.lastKill = this.time
@@ -522,7 +524,7 @@ export class Game {
       if (rank > value) { best = { action: d.ground ? 'Take' : 'Catch', obj:d }; value = rank }
     }
     for (const e of this.enemies) {
-      if (e.dead || e.armored || guarded(this,e) || e.leap || e.kind === 'fists') continue
+      if (e.dead || e.armored || e.boss || e.leap || e.kind === 'fists') continue
       const p = up(e.pos,1.36), ray = p.clone().sub(eye), dist = ray.length()
       if (dist > 2.85 || !this.space.clear(eye,p) || this.scenery.obstructs(eye,p)) continue
       const dot = ray.normalize().dot(dir), rank = 2 * dot - dist * .45 + 1
@@ -1250,7 +1252,8 @@ export class Game {
       this.vy = this.air = 0
     } else this.air = 1
     for (const e of this.enemies) {
-      const actorTime=e.boss==='ghost' ? world*(2-clamp((this.scale-.18)/.36)) : world
+      const pace=e.boss==='ghost' ? world*(2-clamp((this.scale-.18)/.36)) : world
+      const actorTime=this.stop || e.dead ? pace : reactionStep(e,pace,dt)
       this.stepEnemy(e,actorTime,dt)
       const facing=e.patrol?.goal || e.pickup?.drop.pos || (e.seek && e.goal) || e.flyby || e.lock || this.pos
       if(!e.knockdown && !e.leap) e.gait.update(e,facing,actorTime,this.space)

@@ -202,3 +202,34 @@ test('a kick started during recovery checks the last frame at contact',()=>{
   assert.ok(a.e.knockdown.time>1.26 && a.e.dead)
   assert.ok(!b.e.knockdown && !b.e.dead)
 })
+
+test('the next legal melee contact can finish a fall even in deep slow motion',()=>{
+  for (const hz of [30,60,144]) for (const kind of ['punch','kick']) {
+    const {g,e}=scene()
+    const events=[]
+    g.emit=name=>events.push(name)
+    const strike=()=>kind==='kick' ? g.kick() : g.attack(true)
+    // Start in close. Step in again and look down for the finishing hit.
+    g.pos.z=.86
+    strike()
+    const step=()=>g.update(1/hz,{x:0,z:0})
+    while(g.meleeWait>0) step()
+    assert.ok(e.stun>0 && e.reel,kind)
+    strike()
+    for(let i=0;i<hz && !e.knockdown;i++) step()
+    assert.ok(e.knockdown,kind)
+    const time=g.time
+    for(let i=0;i<Math.ceil(.46*hz);i++) step()
+    assert.ok(e.knockdown.time>=.52,kind)
+    assert.ok(g.time-time<.15,'the rest of the world stays slow')
+    const landed=e.knockdown.time
+    while(g.meleeWait>0) step()
+    assert.ok(e.knockdown.time<landed+.45)
+    g.pos.z=e.pos.z+1.1
+    g.pitch=-.87
+    strike()
+    for(let i=0;i<Math.ceil(.22*hz);i++) step()
+    assert.equal(e.dead,true,kind+' at '+hz)
+    assert.equal(events.filter(n=>n==='kill').length,1)
+  }
+})

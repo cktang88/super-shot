@@ -235,3 +235,42 @@ test('camping in a ranged boss’s personal space draws a visible, avoidable res
     assert.equal(g.life,dodge?2:1)
   }
 })
+
+test('every living miniboss keeps its gear after guard break and drops it exactly once on defeat',()=>{
+  for(const id of Object.keys(bosses)) {
+    const g=shortTake(2).create()
+    g.finale=id
+    g.update(.03,idle)
+    g.skipIntro()
+    g.boss.marks=0
+    // Isolate the actors from regular pickups and test each Twin separately.
+    g.drops=[]
+    for (const actor of g.boss.actors) {
+      const kind=actor.kind
+      g.pos.copy(actor.pos).add(vec(0,0,1.3))
+      g.yaw=g.pitch=0
+      assert.notEqual(g.target()?.action,'Disarm',id)
+      g.take()
+      assert.equal(actor.kind,kind)
+      const point=up(actor.pos,1.2)
+      g.thrownHit(actor,{kind:'brick',pos:point},g.dir)
+      assert.ok(actor.reel && actor.stun,id)
+      g.stagger(actor,g.dir,'punch',point)
+      assert.ok(actor.knockdown,id)
+      assert.equal(actor.kind,kind)
+      assert.equal(actor.gold,id)
+      assert.equal(g.drops.length,0)
+      assert.equal(g.score,0)
+      for(let n=0;n<4;n++) {
+        g.hit(actor,g.dir,1,'',{zone:'shirt'})
+        g.time+=.3
+      }
+      assert.ok(actor.dead,id)
+      assert.equal(g.drops.length,1)
+      assert.equal(g.drops[0].kind,kind)
+      assert.equal(g.drops[0].gold,id)
+      g.drops=[]
+      g.score=0
+    }
+  }
+})

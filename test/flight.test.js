@@ -142,3 +142,12 @@ test('wall and range returns keep a straight line too',()=>{
     assert.ok(!game.catches && d.pos.z>game.pos.z)
   }
 })
+
+test('reduced throw gravity preserves the light, medium and heavy arcs',()=>{
+  for(const [kind,gravity] of [['can',1.2],['book',1.87],['brick',2.6]]) {
+    const {d,start,advance}=launch(kind)
+    const vy=d.vel.y
+    advance(.5,120)
+    assert.ok(Math.abs(d.pos.y-(start.y+vy*.5-gravity*.125))<.003,kind)
+  }
+})
