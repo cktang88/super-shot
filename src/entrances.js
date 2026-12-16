@@ -12,7 +12,7 @@ export function stageEntrances(map,entries,index) {
   const first=map.spawns.length
   const waves=map.waves.map((wave,n)=>{
     // Preserve the tutorial's choreographed opening and near miss.
-    if(index===0 && !map.stage && n===0) return wave
+    if(n===0 && (map.checkpoints || (index===0 && !map.stage))) return wave
     const route=n===1 ? 0 : 1
     const slot=n===0 ? wave.length-1 : 0
     const end=point(entries[route].to)

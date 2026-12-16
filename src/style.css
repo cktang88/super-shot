@@ -301,3 +301,14 @@ body[data-mode=resetting] #art{animation-duration:.62s}
 @keyframes flash{from{opacity:.69}to{opacity:0}}
 @keyframes matte-in{from{transform:scaleY(0)}}
 @keyframes matte-out{from{transform:scaleY(5)}to{transform:scaleY(0)}}
+
+.practice{position:absolute;right:6%;top:clamp(20px,4vh,54px);font-size:.85em;text-transform:uppercase}
+.practice:hover,.practice:focus-visible{color:var(--vermillion)}
+#route{transform:translate(-50%,-50%);padding:.25em .56em;background:var(--ink);color:var(--paper);font:500 13px var(--mono);border:1px solid var(--paper)}
+#route:before{content:"";display:block;width:20px;height:14px;background:var(--fire);margin:0 auto .2em;clip-path:polygon(50% 0,100% 100%,50% 72%,0 100%);rotate:var(--angle)}
+@media(min-width:881px){
+  body[data-panel=arenas] #panel{width:min(92vw,91vh,940px);padding:2.6vh 3.4vh;font-size:clamp(15px,2vh,20px)}
+  #stages img{aspect-ratio:2.53}
+  #stages span{padding:.27em .48em .12em}
+  #stages button{padding-bottom:.43em}
+}

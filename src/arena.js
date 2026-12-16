@@ -414,9 +414,9 @@ export function deckSurface(mesh) {
 }
 
 function architecturalFinish(parent, geom, base) {
-  const stone = parent.name === 'Northbank' || parent.name === 'Headquarters'
+  const stone = ['Northbank','Headquarters','Steam House'].includes(parent.name)
   const industrial = parent.name === 'The Works'
-  const indoor = stone || parent.name === 'Subway'
+  const indoor = stone || ['Subway','Rehearsal','Night Mail','Backstage'].includes(parent.name)
   const floors=new Map()
   for (const ground of parent.children.filter(deckSurface)) {
     if (!ground.geometry.attributes.normal) ground.geometry.computeVertexNormals()

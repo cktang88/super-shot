@@ -48,7 +48,7 @@ try {
     if (msg.type()==='error' || msg.text().includes('THREE.TSL:')) errors.push(msg.text())
   })
   await page.addInitScript(q => {
-    localStorage.setItem('last-shot', JSON.stringify({quality:q, muted:true}))
+    localStorage.setItem('last-shot', JSON.stringify({quality:q, muted:true, tutorialComplete:true, events:false}))
     // Keep native browser timestamps and real draws. Once seven paints have
     // passed after the entrance, hold this tab on that frame so that slow
     // software rasterizers don't queue extra draws during readback.

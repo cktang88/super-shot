@@ -1,11 +1,12 @@
 import { Game } from './game.js'
-import { campaign } from './levels.js'
+import { tutorial } from './itinerary.js'
+import { campaign, studio } from './levels.js'
 
 // An input replay preserves the original substep boundaries and the exact order
 // of mouse moves, throws and catches, even when several land on the same frame.
 export class Take {
   constructor(level, difficulty, endless, shuffle, stage=0) {
-    this.options = [campaign[level][endless ? 0 : stage],level,difficulty,endless]
+    this.options = level===tutorial ? [studio,tutorial,0,false] : [campaign[level][endless ? 0 : stage],level,difficulty,endless]
     this.shuffle = shuffle
     this.seed = Math.floor(Math.random() * 4294967296)
     this.frames = []

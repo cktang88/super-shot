@@ -246,6 +246,11 @@ function wrap(angle) {
 function playFrame(game, dt) {
   const distance = e => e.pos.distanceTo(game.pos)
   const active = game.enemies.filter(e => !e.dead).sort((a, b) => distance(a) - distance(b))
+  if(game.destination) {
+    const p=game.space.waypoint(game.pos,game.destination.point)
+    const angle=game.yaw-Math.atan2(game.pos.x-p.x,game.pos.z-p.z)
+    return game.update(dt,{x:Math.sin(angle),z:Math.cos(angle)})
+  }
   if (!active.length) {
     // A shot can outlive its owner while reinforcements are pending.
     if (game.bolts.some(b => b.hostile && b.pos.distanceTo(game.eye) < 2.1)) game.attack(true)

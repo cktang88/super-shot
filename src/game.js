@@ -67,7 +67,8 @@ export class Game {
     this.yaw = this.pitch = this.vy = this.slide = this.air = 0
     // Rise from the low rooftop entrance stance on the first step.
     this.entry = index===0 && !map.stage && !shuffle && map.spawns.length>10 ? .28 : 0
-    this.item = armed(loadouts[index])
+    this.item = armed(map.tutorial ? 'pulse' : loadouts[index])
+    if(map.tutorial) this.item.ammo=Infinity
     this.real = this.time = this.beat = this.stop = this.focus = 0
     this.cool = this.invuln = this.dash = this.dashWait = this.turn = 0
     this.scale = idleRate
@@ -105,6 +106,15 @@ export class Game {
   get dir() { return forward(this.yaw, this.pitch) }
   get remaining() { return this.enemies.filter(e => !e.dead).length }
   get threat() { return 1 + Math.min(this.index,3) * .078 + (this.difficulty - 1) * .16 + Math.min(.7, .065 * (this.wave - 1)) }
+
+  startSection() {
+    this.destination=null
+    this.spawnWave()
+    const stock=this.drops.filter(d=>d.stock)
+    const loose=this.drops.filter(d=>!d.stock && (!d.ground || d.age<20))
+    this.drops=stock.concat(loose.slice(-24))
+    if (this.endless && this.wave % 3 === 1) this.life = Math.min(this.maxLife,this.life + 1)
+  }
 
   spawnWave() {
     const i = this.wave++
@@ -407,6 +417,7 @@ export class Game {
   // Rank with both view angle and distance so a tumbling item can be caught
   // after it has passed below the crosshair. Cover always blocks the reach.
   target() {
+    if(this.map.tutorial) return
     if (this.throwing || this.kicking || this.punching || this.windingBlade) return
     const eye = this.eye, dir = this.dir
     let best, value = -Infinity
@@ -470,6 +481,7 @@ export class Game {
   }
 
   toss() {
+    if (this.map.tutorial) return
     if (this.item.kind === 'fists' || this.kicking || this.punching || this.windingBlade || this.throwing) return
     this.slicing=0
     const item=this.item, duration=throwTime(item.kind)
@@ -738,6 +750,7 @@ export class Game {
       if (e.push.lengthSq()<.01 && e.pos.y===floor) e.push=null
     }
     if (e.knockdown || e.reel || e.stun > .15) { e.speed = 0; return }
+    if (this.map.tutorial) return
     if ((e.kind==='fists' || e.pickup) && recoverItem(this,e,dt)) return
     // Commit to the point signalled by the glint. A burst shares one
     // world-space target, even when the player crosses the room mid-volley.
@@ -1100,23 +1113,28 @@ export class Game {
       if (this.waveStart!==null && !this.remaining) this.waveStart -= dt-world
       this.reinforce(warningStep)
     }
-    if (this.next !== null) {
+    if (this.destination) {
+      // A doorway beyond a wall or on another floor cannot be reached
+      // by brushing the opposite side of the same partition.
+      const {point}=this.destination
+      if(this.pos.distanceTo(point)<1.25 && this.space.clear(up(this.pos,.9),up(point,.9)))
+        this.startSection()
+    } else if (this.next !== null) {
       this.next -= dt
       if (this.next <= 0) this.finished = 'won'
     } else if (!this.pending.length && !this.remaining && !this.finished) {
       this.bolts.forEach(b => { b.remove = true })
       this.beat = .47
       this.emit('clear')
-      if (this.wave === 3 && !this.endless) {
+      if ((this.wave === 3 || this.map.tutorial) && !this.endless) {
         this.next = 1.32
         return
       }
-      // The warning interval doubles as the intermission between waves.
-      this.spawnWave()
-      const stock=this.drops.filter(d=>d.stock)
-      const loose=this.drops.filter(d=>!d.stock && (!d.ground || d.age<20))
-      this.drops=stock.concat(loose.slice(-24))
-      if (this.endless && this.wave % 3 === 1) this.life = Math.min(this.maxLife,this.life + 1)
+      const stop=!this.endless && !this.shuffle && this.map.checkpoints?.[this.wave-1]
+      if(stop) {
+        const [label,x,z,y=0]=stop
+        this.destination={label,point:vec(x,y,z)}
+      } else this.startSection()
     }
   }
 }

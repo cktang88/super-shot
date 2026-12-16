@@ -13,7 +13,7 @@ export function tiePattern(kind) {
 
 // Wind moves more slowly during a time stop, with enough drift to read
 // against a still body. Each location shelters its cast to a different degree.
-export const exposure=[1,.77,.89,.32,.27,.54]
+export const exposure=[1,.77,.89,.32,.27,.54,.43,.24,.38,.22]
 export const fabricClock=(time,real)=>.56*time+.44*real
 
 // Store offsets per cross-section, shared by both edges. The knot stays

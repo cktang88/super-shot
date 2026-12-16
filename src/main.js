@@ -20,6 +20,7 @@ import { Soundscape } from './audio.js'
 import { Take } from './replay.js'
 import { objectProfiles } from './objects.js'
 import { gear, dashCooldown, guardCooldown, waveSize } from './game.js'
+import { itinerary, tutorial, nextStop } from './itinerary.js'
 import { arenas, loadouts, campaign } from './levels.js'
 import { fallDuration,resetDuration } from './fall.js'
 import { View } from './view.js'
@@ -30,7 +31,7 @@ const canvas = $('#world')
 const panel = $('#panel')
 const body = document.body
 const touch = matchMedia('(pointer:coarse)').matches
-const posters = ["/arena-0.webp","/arena-1.webp","/arena-2.webp","/arena-3.webp","/arena-4.webp","/arena-5.webp"]
+const posters = ["/arena-0.webp","/arena-1.webp","/arena-2.webp","/arena-3.webp","/arena-4.webp","/arena-5.webp","/arena-6.webp","/arena-7.webp","/arena-8.webp"]
 const load = () => {
   try { return JSON.parse(localStorage.getItem('last-shot')) ?? {} }
   catch { return {} }
@@ -69,8 +70,9 @@ const resetInput = () => {
 // Preserve existing level-one scores. Shuffle and Endless have their own boards.
 const rankKey = (id,loop,diff) => [id,shuffle ? 2 : +loop,diff].join('.') +
   (!loop && stage ? '.'+stage : '')
-const stageLabel = () => endless ? 'Endless' : 'Level '+(stage+1)
-const hasNextStage = () => stage+1 < campaign[level].length
+const stageLabel = () => level===tutorial ? 'Tutorial' : endless ? 'Endless' : 'Level '+(stage+1)
+const next = () => nextStop(level,stage,campaign[0].length)
+const locationName=()=>level===tutorial?'Rehearsal':arenas[level]
 const primary = (id,text) => `<button class="action primary" data-act="${id}">${icon('play')}${text}${icon('go')}</button>`
 const action = (id,text) => `<button class="action" data-act="${id}">${text}</button>`
 const heading = title => `<button class="back" data-act="back">${icon('back')} Back</button><h2>${title}</h2>`
@@ -94,7 +96,7 @@ function show(name) {
   if (!name) { panel.replaceChildren(); delete body.dataset.panel; return }
   body.dataset.panel = name
   let html
-  const arenaName = arenas[level]
+  const arenaName = locationName()
   switch(name) {
     case 'loading':
       html = `<h2>${arenaName}</h2><div class="loader"></div><p>Loading location</p>`
@@ -108,13 +110,14 @@ function show(name) {
         <button data-act="endless" aria-pressed="${endless}">Endless</button></div>`
       const levels = endless ? '' : '<div class="row levels" aria-label="Level">'+campaign[0].map((_,i)=>
         `<button data-act="stage" data-stage="${i}" aria-pressed="${stage===i}">Level ${i+1}</button>`).join('')+'</div>'
-      html = heading('Locations')+`<div class="options">${modes}${levels}</div><div id="stages">${arenas.map((a,i)=>{
+      html = heading('Locations')+'<button class="practice" data-act="tutorial">↻ Tutorial</button>'+`<div class="options">${modes}${levels}</div><div id="stages">${itinerary.map((i,n)=>{
+        const a=arenas[i]
         const key = rankKey(i,endless,settings.difficulty)
         const best = settings.scores[key]
         const count = campaign[i][endless?0:stage].waves.reduce((n,w)=>n+waveSize(w.length,settings.difficulty),0)
         const caption = endless ? gear[loadouts[i]].name : count+' enemies'
-        return `<button data-act="level" data-level="${i}"><img src="${posters[i]}" alt=""><span><small>0${i+1}</small>${a}${settings.clears[key]?'<b aria-label="Cleared">✓</b>':''}</span><small>${caption}${best?'  /  Best '+fmt(best):endless?'  /  Start':'  /  '+gear[loadouts[i]].name}</small></button>`
-      }).join('')}</div><p>${endless?'Survive escalating waves. Recover one life every three waves.':(shuffle?'Random entrances, roles and timing. ':'Three waves per level. ')+(stage?'Black suits resist disarms. Break the armor with one hit, then finish the fight.':'Clear each level to advance or jump straight to a harder one.')}</p>`
+        return `<button data-act="level" data-level="${i}"><img src="${posters[i]}" alt=""><span><small>0${n+1}</small>${a}${settings.clears[key]?'<b aria-label="Cleared">✓</b>':''}</span><small>${caption}${best?'  /  Best '+fmt(best):endless?'  /  Start':'  /  '+gear[loadouts[i]].name}</small></button>`
+      }).join('')}</div><p>${endless?'Survive escalating waves. Recover one life every three waves.':(shuffle?'Random entrances, roles and timing. ':'Three waves per level. ')+(stage?'Black suits resist disarms. Break the armor with one hit, then finish the fight.':'Visit every location before the next level begins.')}</p>`
       break
     }
     case 'controls': {
@@ -145,18 +148,24 @@ function show(name) {
       break
     case 'pause':
       html = `<small>${arenaName} · ${stageLabel()} &nbsp; / &nbsp; ${difficulties[game.difficulty].name} · Wave 0${game.wave}</small><h2>Paused</h2>`+
-        primary('resume','Resume')+action('retry','Restart')+action('controls','How to play')+
+        primary('resume','Resume')+(level===tutorial?action('next','Skip tutorial'):'')+action('retry','Restart')+action('controls','How to play')+
         action('settings','Settings')+action('home','Main menu')
       break
     case 'won':
     case 'lost': {
       const won = name==='won'
+      if(level===tutorial) {
+        html='<small>Rehearsal  /  Tutorial</small><h2>Scene complete</h2><p>Move to speed up time. Stand still to plan. In the city, ammo is limited. Take a replacement when you run out.</p>'+
+          primary('next','Start Rooftop')+action('retry','Practice again')+action('home','Main menu')
+        break
+      }
+      const stop=next()
       const best = settings.scores[rankKey(level,endless,game.difficulty)]
       html = `<small>${arenaName} · ${stageLabel()} &nbsp; / &nbsp; Wave ${game.wave}</small>
-        <h2>${won?(hasNextStage()?'Level clear':'Area clear'):'Run over'}</h2><div class="total">${fmt(game.score)} <small>PTS &nbsp; / &nbsp; Best ${fmt(best)}</small></div>
+        <h2>${won?(stop?'Location clear':'Campaign clear'):'Run over'}</h2><div class="total">${fmt(game.score)} <small>PTS &nbsp; / &nbsp; Best ${fmt(best)}</small></div>
         <div id="stats"><div>${game.kills}<small>Eliminations</small></div><div>×${game.bestCombo}<small>Best chain</small></div>
         <div>${game.catches}<small>Catches</small></div><div>${game.parries}<small>Parries</small></div></div>`+
-        (won?primary('next',hasNextStage()?'Next level':level===arenas.length-1?'Endless':'Next location')+action('retry','Play again'):primary('retry','Try again'))+
+        (won?primary('next',stop?arenas[stop.level]+' · Level '+(stop.stage+1):'Endless')+action('retry','Play again'):primary('retry','Try again'))+
         (tape.frames?.length?action('replay','Watch replay'):'')+action('home','Main menu')
       break
     }
@@ -221,17 +230,21 @@ function act(id,el) {
       show('arenas')
       break
     case 'level': level = +el.dataset.level; start(); break
-    case 'play': level=stage=0; endless=shuffle=false; start(); break
-    case 'retry': start(mode==='lost'); break
-    case 'next':
-      if (hasNextStage()) stage++
-      else {
-        stage=0
-        if (level === arenas.length-1) { endless=true; shuffle=false }
-        else level++
-      }
+    case 'tutorial': case 'play':
+      level=id==='tutorial'||!settings.tutorialComplete ? tutorial : itinerary[0]
+      stage=0
+      endless=shuffle=false
       start()
       break
+    case 'retry': start(mode==='lost'); break
+    case 'next': {
+      const stop=next()
+      if(level===tutorial) { settings.tutorialComplete=true;save() }
+      if(stop) { level=stop.level; stage=stop.stage }
+      else { endless=true; shuffle=false; stage=0 }
+      start()
+      break
+    }
     case 'replay':
       playback=tape.playback((name,data) => {
         view.event(name,data,playback.game)
@@ -307,7 +320,7 @@ function event(name,data) {
     case 'parry': toast(data.returned ? 'Reflected' : 'Deflected'); break
     case 'cancel': toast('Intercepted'); break
     case 'wave': notice('Wave '+game.wave); break
-    case 'clear': notice('Wave clear'); break
+    case 'clear': notice(game.map.tutorial?'Well done':game.map.checkpoints?'Section clear':'Wave clear'); break
     case 'dry': toast('Empty  ·  Throw item'); break
   }
 }
@@ -356,7 +369,7 @@ function start(retry=false) {
       // pipelines. Keep the loading screen up until the next paint so none
       // of that time is charged to the opening entrance countdown.
       await new Promise(requestAnimationFrame)
-      $('#place').textContent = arenas[level]+'  /  '+stageLabel()
+      $('#place').textContent = locationName()+'  /  '+stageLabel()
       if (reset) {
         mode='resetting'
         show('')
@@ -378,8 +391,11 @@ function returnToResults() {
 function finish() {
   mode=game.finished
   const key = rankKey(level,endless,game.difficulty)
-  if (mode==='won') settings.clears[key]=true
-  settings.scores[key] = Math.max(settings.scores[key]||0,game.score)
+  if(level===tutorial) settings.tutorialComplete=true
+  else {
+    if (mode==='won') settings.clears[key]=true
+    settings.scores[key] = Math.max(settings.scores[key]||0,game.score)
+  }
   save()
   release()
   audio.play(mode==='won'?'win':'lose')
@@ -400,6 +416,25 @@ function bars(el,n,max) {
   el.dataset.count=n+'/'+max
 }
 
+// Point at the next visible bend in the route, including stair landings.
+// Keep the arrow inside the frame even with a target behind the camera.
+function updateRoute(g) {
+  const el=$('#route')
+  el.hidden=!g.destination
+  if(!g.destination) return
+  const end=g.destination.point, point=g.space.waypoint(g.pos,end)
+  const bearing=Math.atan2(point.x-g.pos.x,g.pos.z-point.z)+g.yaw
+  const p=point.clone()
+  p.y+=.85
+  p.project(view.camera)
+  const visible=p.z<1 && p.z>-1 && Math.abs(p.x)<.82 && Math.abs(p.y)<.48
+  const side=Math.sin(bearing)<0?-1:1
+  el.style.left=(visible?50+p.x*50:Math.cos(bearing)>.7?50:50+side*38)+'%'
+  el.style.top=(visible?50-p.y*50:Math.cos(bearing)>.7?66:50)+'%'
+  el.style.setProperty('--angle',(visible||Math.cos(bearing)>.7?180:side*90)+'deg')
+  change(el,Math.ceil(g.pos.distanceTo(end))+' m')
+}
+
 function updateHud(dt,target) {
   const g = game
   damage=Math.max(0,damage-dt*1.8)
@@ -409,7 +444,8 @@ function updateHud(dt,target) {
   $('#reticle').style.setProperty('--space',Math.min(g.cool*15,6)+'px')
   $('#notice').style.opacity=clamp((noticeEnd-g.real)*4)
   $('#toast').style.opacity=clamp((messageEnd-g.real)*5)
-  change($('#wave'),'Wave '+g.wave+(endless?'  ∞':' / 3')+'   ·   '+(g.remaining+g.pending.length)+' left')
+  updateRoute(g)
+  change($('#wave'),g.map.tutorial?'Practice  /  No damage':g.destination?'Move to the marker':(g.map.checkpoints&&!endless&&!shuffle?'Section ':'Wave ')+g.wave+(endless?'  ∞':' / 3')+'   ·   '+(g.remaining+g.pending.length)+' left')
   change($('#score'),String(g.score).padStart(6,'0'))
   change($('#combo'),g.combo>1?'×'+g.combo+' Chain':'')
   bars($('#health'), g.life,g.maxLife)
@@ -466,7 +502,15 @@ function updateHud(dt,target) {
     blueHintEnd = g.real+5
   }
   let tip = ''
-  if (!ammo) tip=touch?'Toss empty weapon':'Right click   /   Throw empty weapon'
+  if(g.map.tutorial) {
+    if(g.kills) tip=''
+    else if(g.warnings.length) tip=touch?'Drag left to move · Swipe right to look':'WASD to move  ·  Mouse to look'
+    else if(g.bolts.length) tip='Move to speed up time  ·  Stop to slow it down'
+    else if(kind==='fists') tip=touch?'Get close and tap Punch':'Get close and click to punch'
+    else tip=touch?'Aim at the red suit  ·  Tap Fire':'Aim at the red suit  ·  Click to fire'
+  }
+  else if(g.destination) tip='Follow the arrow  /  '+g.destination.label
+  else if (!ammo) tip=touch?'Toss empty weapon':'Right click   /   Throw empty weapon'
   else if (g.real<blueHintEnd) tip='Blue suits  ·  Deflect one shot or throw'
   else if (throwable && !touch) tip='Click or Q  ·  Throw'
   else if (g.real<9 && (g.warnings.some(w=>w.armored) || g.enemies.some(e=>e.armored))) tip='Black suit  ·  Hit once to break armor'
