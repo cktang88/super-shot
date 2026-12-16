@@ -281,3 +281,10 @@ cannon-es
  * OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
  * WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
+
+Music recordings
+
+Instrument samples from VS Chamber Orchestra 2 Community Edition (CC0 1.0).
+Recorded by Sam Gossner and Simon Dalzell. Sample cutting by Elan Hickler
+of Soundemote. https://github.com/sgossner/VSCO-2-CE
+https://creativecommons.org/publicdomain/zero/1.0/

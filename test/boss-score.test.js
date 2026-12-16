@@ -120,3 +120,55 @@ test('trophy, leap, slam and ink burst are distinct short effects on the master 
   }
   assert.equal(signatures.size,4)
 })
+
+test('all fights develop a pitched opening, a drum break and a transformed return before repeating',()=>{
+  for (const id of ['tank','counter','twins','ghost','king','vault','breaker','duet','drummer']) {
+    const {sound,cue,notes}=studio()
+    sound.play('bossFight',id)
+    const bar=n=>{
+      notes.length=0
+      for (let i=0;i<16;i++) cue.beat(i*cue.interval,16*n+i)
+      if(id==='drummer') assert.ok(notes.every(note=>note.t<12*cue.interval))
+      return notes.map(note=>note.hz)
+    }
+    const bars=Array.from({length:24},(_,n)=>bar(n))
+    const start=bars.findIndex(notes=>!notes.includes(146))
+    const seconds=start*16*cue.interval
+    assert.ok(seconds>=12 && seconds<=16,id)
+    assert.ok(new Set(bars.slice(0,start).map(notes=>notes[1])).size>1,id)
+    assert.ok(!bars[start+1].includes(146))
+    assert.ok(bars[start+2].includes(146))
+    assert.ok(bars[start+4].length>bars[start].length)
+    assert.notDeepEqual(bars[start+4],bars[0])
+    assert.deepEqual(bars[start+12],bars[0])
+  }
+})
+
+test('the chamber bank releases before the next slot at any playback rate',()=>{
+  const {cue,sound}=studio()
+  const ctx=sound.ctx
+  const notes=[]
+  ctx.createBufferSource=()=>({
+    playbackRate:{},connect(env){this.env=env},
+    start(t,offset){this.offset=offset},
+    stop(t){this.end=t;notes.push(this)},
+  })
+  ctx.createGain=()=>({connect(){},gain:{
+    setValueAtTime(v,t){this.hold=t},
+    linearRampToValueAtTime(v,t){this.end=t;this.value=v},
+  }})
+  cue.band={}
+  cue.interval=15/162
+  cue.sample(1,0,0,1,.2)
+  cue.sample(4,0,24,16,.2)
+  assert.equal(notes[0].offset,3)
+  assert.equal(notes[0].end,cue.interval)
+  assert.ok(notes[0].end-notes[0].env.gain.hold>=.04)
+  assert.equal(notes[1].offset,12)
+  assert.equal(notes[1].playbackRate.value,4)
+  assert.ok(notes[1].end*4<3)
+  for(const n of notes) {
+    assert.equal(n.env.gain.value,0)
+    assert.equal(n.env.gain.end,n.end)
+  }
+})
