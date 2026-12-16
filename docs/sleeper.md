@@ -10,4 +10,15 @@ This fictional overnight service combines three cars in a 48 m playable section.
 
 The interior is widened to 4.16 m and each car shortened to 16 m to allow sidesteps and keep the walk between encounters brief. Some diner seats give way to service cabinets. These are game proportions. The postal section is a present-day reinterpretation of a historic traveling post office.
 
-Bridge girders and apartment façades pass the windows at the same speed in simulation time. Their different distances produce parallax. The cars stay fixed in world space so foot contacts, dropped objects and the two door sequences share the same coordinates. All geometry and materials were authored for the game.
+## Outside the windows
+
+Night Mail passes over an industrial district as the first light hits the loft windows. Eight 24 m street sections move together at 11.4 metres per world second. The service rail, open bridge trusses, near brick façades and opposite street move at one speed. Their actual distances create the parallax. The cars themselves stay fixed so foot contacts, dropped objects and both entry sequences share the same coordinates.
+
+| Reference photographs | Details in the passing district |
+| --- | --- |
+| [Sunnyside Yard](https://commons.wikimedia.org/wiki/File:Sunnyside_Yard_East_jeh.JPG) and [railway power plant](https://commons.wikimedia.org/wiki/File:Sunnyside_Yard_powerplant_jeh.JPG) | Adjacent track, sagging feeder lines, ceramic insulators, stepped factory rooflines and twin chimneys |
+| [Brewster Building from the station platform](https://commons.wikimedia.org/wiki/File:Brewster_Building_from_Queensboro_Plaza_Platform.jpg) | Brick piers, arched multi-pane windows, continuous limestone bands and windows around the returns |
+| [Silvercup Studios from the Queensboro Bridge](https://commons.wikimedia.org/wiki/File:Silvercup_Studios_and_Citicorp_Building_from_Queensboro_Bridge.jpg) | The fictional FOUNDRY letters sit on an open steel lattice above a low mill. The distant skyline remains visible through the lettering. |
+| [Lower East Side tenements](https://commons.wikimedia.org/wiki/File:LowerEastSideTenements.JPG) | Zigzag fire escapes, paired sash windows, blinds and occasional window air conditioners |
+
+The procedural atlas stores four families of window bays with eight variations each. Piers, cornices, steelwork, rooftop tanks and fire escapes project out of those façades. The first street and the taller blocks across the intersecting streets share a longer atmospheric fade than the interior. Each street section wraps while it is in the haze, even when the player looks along the track from the last car.

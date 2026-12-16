@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import { Masonry, patina, paper, paint, randomGenerator, stroke } from './kit.js'
+import { trackside } from './trackside.js'
 import { glazing } from './glazing.js'
 
 const side=[-1,1], pi=Math.PI
@@ -302,39 +303,6 @@ function post(b,group,animate,rand) {
   sliding(group,animate,entries[1],0,-24.01,0,.8)
 }
 
-// Stationary carriage coordinates keep physics independent of the trip.
-// Near bridge girders and more distant apartment blocks share one speed.
-// Long sightlines fade into paper before the periodic seam comes into view.
-function trackside(group,animate,rand) {
-  const b=new Masonry()
-  for(const s of side) {
-    for(let j=0;j<8;j++) {
-      const z=j*5
-      b.at(s*4.6,0,z,-s*pi/2,()=>{
-        b.metal.box(0,1,0,.168,5.87,.172,iron)
-        b.bar(-.015,-.996,5,3.34,0,.166,.164,iron)
-        b.box(2.5,-.241,0,5,.517,.209,iron)
-        b.box(2.5,.416,0,5,.087,.154,rail)
-      })
-      const height=rand()*8+4
-      b.at(s*(12+rand()*4),0,z,-s*pi/2,()=>{
-        b.box(0,height/2-3,0,4.86,height,3,cloth)
-        b.box(0,height-3,0,4.994,.169,3.25,rail)
-        for(let i=0;i<height-1;i++) for(let k=-2;k<=2;k++) {
-          b.panel(k*.847,i-2.43,1.514,.495,.519,rand()>.46?dark:ivory)
-        }
-      })
-    }
-    b.box(s*14,-2.94,17.5,26,.29,40,iron)
-  }
-  const first=b.mesh(group)
-  for(let i=-3;i<2;i++) {
-    const part=i?first.clone():first
-    if(i) group.add(part)
-    animate.push(t=>{part.position.z=(t*11.4)%40+i*40})
-  }
-}
-
 export function build(scene) {
   const group=new T.Group()
   group.name='Night Mail'
@@ -349,7 +317,7 @@ export function build(scene) {
   cabins(b,group,animate)
   post(b,group,animate,rand)
   b.mesh(group,patina())
-  trackside(group,animate,rand)
+  trackside(group,animate)
   const key=new T.DirectionalLight('#fffade',2.1)
   key.position.set(-7,9,-3)
   group.add(key,new T.HemisphereLight('#fff5df','#757789',1.69))
