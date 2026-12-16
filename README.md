@@ -285,6 +285,6 @@ These clips and stills predate the current red-ink treatment. They document move
 
 - [Character motion comparison](docs/stride.mp4) · [Fall and retry](docs/fall.mp4) · [Landing study](docs/references.md#stumble-and-landing)
 - [Rooftop opening](docs/rooftop.mp4) · [Midair catch and recovery](docs/recovery.mp4) · [Stagger and follow-through](docs/stagger.mp4)
-- [Prop silhouettes](docs/profiles.jpg) · [Pickup locations](docs/pickups.webp) · [Side routes](docs/routes.webp)
+- [Prop silhouettes](docs/profiles.jpg) · [Service-arm profiles](docs/arsenal.webp) · [Pickup locations](docs/pickups.webp) · [Side routes](docs/routes.webp)
 
 </details>

@@ -101,6 +101,29 @@ class Shape {
     make(0)
     if (outline) make(outline * 1.32)
   }
+  // A hollow tube along +Z, open at z0. The bore is lined in ink and stops
+  // at a dark plug at z1, unless the tube is open at both ends like a hood.
+  tube(paint, sides, z0, z1, outer, inner, x = 0, y = 0, through = false) {
+    const vertex = (u, v, z) => new V(x + u, y + v, z).applyMatrix4(this.frame)
+    const ring = (r, z) => Array.from({ length: sides }, (_, i) => {
+      const a = i * tau / sides + PI / sides
+      return vertex(r * cos(a), r * sin(a), z)
+    })
+    const rim = ring(outer, z0), back = ring(outer, z1)
+    const lip = ring(inner, z0), deep = ring(inner, z1)
+    const plug = vertex(0, 0, z1)
+    for (let i = 0; i < sides; i++) {
+      const k = (i + 1) % sides
+      this.face(rim[i], rim[k], back[k], paint, back[i])
+      this.face(rim[k], rim[i], lip[i], paint, lip[k])
+      this.face(lip[k], lip[i], deep[i], 'ink', deep[k])
+      this.face(back[i], back[k], deep[k], paint, deep[i])
+      if (!through) {
+        this.face(plug, deep[k], deep[i], 'ink')
+        this.face(plug, deep[i], deep[k], paint)
+      }
+    }
+  }
   mesh() {
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))

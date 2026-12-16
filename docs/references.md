@@ -161,6 +161,19 @@ Item 5 of the [Mini-BESTest](https://www.bestest.us/files/7413/6380/7277/MiniBES
 | Shotgun | 4.09 | 5.25 |
 | Rifle | 3.50 | 4.67 |
 
+### Service-arm reference pass
+
+The [current studio profiles](arsenal.webp) replace the sculpted props with stylized versions of real service arms. Each prop keeps its muzzle point, grip origin and support-hand contact, so the shot origin, hands and animation pivots are unchanged. The [muzzle views](arsenal-muzzles.webp) show the open bores. Every barrel is a hollow tube with an inked lining, so shots and the title screen's flash leave through a visible bore.
+
+| In-game prop | Reference | What carries over |
+| --- | --- | --- |
+| Pistol | [Glock 17 Gen5](https://eu.glock.com/en/products/pistols/g17-gen5): 202 mm long, 114 mm barrel | Flat-topped slide with a chamfered nose, front and rear serrations, ejection port over the chamber, squared polymer trigger guard, accessory rail and a short tang over the web of the hand |
+| SMG | [HK MP5A3](https://en.wikipedia.org/wiki/Heckler_%26_Koch_MP5): 700 mm with the stock out, 225 mm barrel | Magazine well ahead of the trigger guard, a 30-round magazine that curves toward the muzzle, cocking tube over the barrel, hooded front ring, drum rear sight and two struts on the bore line ending in a hooked butt plate |
+| Shotgun | [Remington 870](https://www.nordicmarksman.com/Remington-870-Police-18-Ghost-Ring-Parkerized.html): 18 in barrel, 14 in length of pull | Receiver with ejection and loading ports, magazine tube that stops short of the muzzle, a pump riding on action bars, a cross-bolt safety, and a stock whose comb continues the receiver line before it drops to a square pad |
+| Rifle | [Accuracy International AWM](https://en.wikipedia.org/wiki/Accuracy_International_AWM): 686 mm barrel | Closed thumbhole stock that loops from the grip back to the butt, raised cheekpiece, spacers behind the pad, straight box magazine ahead of the trigger, flat-bottomed forend clear of a fluted barrel, two-port muzzle brake and a scope centered over the action |
+
+The props stay shorter than their references where the game's muzzle and hand points require it. The rifle's length of pull is about 360 mm, inside the AWM's adjustable range. Loose props size their physics boxes from these meshes. The [comparison tool](../tools/arsenal.mjs) renders flat-shaded side, quarter, rear and muzzle plates with `node tools/arsenal.mjs --grid`.
+
 ## Foreground hand studies
 
 The [submitted animation preview](https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d) was the wrist overlap reference for the opening pose. Keep the two sleeves visually connected across the lower right. The game uses its own lens and original glove meshes. The [WebXR hand skeleton](https://www.w3.org/TR/webxr-hand-input-1/#skeleton) distinguishes the thumb metacarpal, proximal and distal joints. All three blend during an item change.

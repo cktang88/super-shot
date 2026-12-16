@@ -18,42 +18,47 @@ function band(m,z,r,h=r) {
 export function ornament(kind,m,a,b) {
   switch(kind) {
     case 'pulse':
-      signet(a,0,78,46.3,7.4,6.4)
-      // A double pinline around the recessed black panel.
+      // Raised lozenges on both flanks of the slide, between the port and
+      // the rear serrations, with a double pinline along the lower edge.
       for(const s of [-1,1]) {
-        a.loft('ink',8,[[-108,1,1,16*s,75],[-94,1.25,1.5,16*s,75],[-49,1.3,1.5,17*s,75]])
-        a.loft('brass',8,[[-101,.8,.65,17*s,75],[-48,.8,.65,18*s,75]])
+        signet(a,14*s,78,-46,8.4,4.6,0,s*half)
+        a.loft('ink',8,[[-196,.9,1.2,14.1*s,70.6],[-22,.9,1.2,14.1*s,70.6]])
+        a.loft('brass',8,[[-192,.8,.65,14.4*s,70.6],[-26,.8,.65,14.4*s,70.6]])
       }
+      signet(a,0,90.4,19.4,4.6,1.8)
       break
     case 'stream':
-      signet(m,0,81,72,7.5,7)
       for(const s of [-1,1]) {
-        signet(m,23.6*s,78,-103,17,6,0,s*half)
+        signet(m,19*s,82,-36,12,6.4,0,s*half)
+        // A brass pinline set into the pressed rib of the receiver.
+        m.loft('brass',8,[[-138,.7,.8,19.3*s,92],[96,.7,.8,19.3*s,92]])
         for(let i=0;i<3;i++) {
-          const z=-49+i*12
-          m.loft(i===1?'brass':'ink',8,[[z,1.2,4,22*s,80],[z+4,1.65,5,22*s,81]])
+          const z=-206.5+i*13
+          m.loft(i===1?'brass':'ink',8,[[z-1,1.2,3.6,17.6*s,74],[z+1,1.2,3.6,17.6*s,74]])
         }
       }
+      signet(m,0,84,117.4,6,6)
       break
     case 'lance':
-      m.at(0,132,0,0,0,0,()=>{
-        band(m,22,21.7)
-        for(const z of [-134,-128]) band(m,z,14.65)
-        // Radial fluting and alternating enamel inserts around the dark glass.
+      m.at(0,134,0,0,0,0,()=>{
+        band(m,22,20.7)
+        for(const z of [-242,-236]) band(m,z,15.65)
+        // Radial fluting and alternating enamel inserts around the eyepiece.
         for(let i=0;i<24;i++) {
           const angle=Math.PI*i/12
-          m.at(19*Math.cos(angle),19*Math.sin(angle),30,0,0,angle,()=>{
+          m.at(17.6*Math.cos(angle),17.6*Math.sin(angle),37,0,0,angle,()=>{
             m.loft(i%3?'graphite':'polish',6,[[-1,2,1.85],[1,1.9,1.85],[2.4,.94,1.23]])
           })
         }
       })
+      for(const s of [-1,1]) signet(m,26*s,72,-222,10,6,0,s*half)
       break
     case 'scatter':
-      signet(b,0,96,-35,9.3,24,-half+.048)
+      signet(m,0,106,-96,7,22,-half)
       for(const s of [-1,1]) {
-        signet(a,23*s,75,-62,19,7,0,s*half)
-        m.loft('brass',10,[[60,1.1,1.5,13*s,77],[73,1.1,1.3,13*s,75],
-          [105,1.25,1.5,12*s,66],[137,.7,.7,12*s,53]])
+        signet(m,16.6*s,68,-48,14,8,0,s*half)
+        m.loft('brass',10,[[40,1,1.2,15.4*s,80],[130,1,1.2,17.05*s,74],
+          [200,1,1.2,18.65*s,67],[262,1,1.2,19.85*s,60]])
       }
       break
     case 'maul':
