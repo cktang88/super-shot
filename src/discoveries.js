@@ -24,6 +24,7 @@ export function restoreDiscoveries(settings) {
     if (typeof entry?.read !== 'boolean') continue
     const level = entry.level
     book[id] = {level:itinerary.includes(level) || level===tutorial ? level : null, read:entry.read}
+    if (entry.held===true) book[id].held=true
     if (id.startsWith('gold-')) record(book,book[id].level,id.slice(5))
   }
   // Older saves prove boss encounters but don't store the event loadout
@@ -34,11 +35,22 @@ export function restoreDiscoveries(settings) {
 
 // Only live play calls this. Warning actors, map inventories and replays
 // never contribute to the book. Use the actual gear after event overrides.
-export function encounter(book, level, actor) {
+export function encounter(book, level, actor, held=false, notify) {
   let changed = false
   const enemy = actor.boss || (actor.armored ? 'armored' : actor.deflector ? 'deflector' : actor.type)
-  if (enemy) changed = record(book,level,enemy)
+  if (enemy && record(book,level,enemy)) {
+    changed = true
+    notify?.(enemy)
+  }
   if (record(book,level,actor.kind)) changed = true
   if (actor.gold && record(book,level,'gold-'+actor.kind)) changed = true
+  // A weapon can be identified on an opponent well before the first
+  // chance to carry it. Reserve the pickup animation for that moment.
+  const item = actor.gold ? 'gold-'+actor.kind : actor.kind
+  if (held && known.has(item) && !book[item].held) {
+    book[item].held=true
+    changed=true
+    notify?.(item)
+  }
   return changed
 }

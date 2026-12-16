@@ -64,6 +64,7 @@ export function compendium(panel,icon,settings,save,audio) {
     </button>`
   }
   function index(selected) {
+    panel.scrollTop=0
     const count=entries.filter(seen).length
     const goldCount=sections.Weapons.filter(id=>seen('gold-'+id)).length
     const group=sections[section]
@@ -95,6 +96,7 @@ export function compendium(panel,icon,settings,save,audio) {
     if (!seen(id) || (gold && !seen('gold-'+id))) return
     if (!current) scroll=panel.querySelector('.folios').scrollTop
     current=id
+    panel.scrollTop=0
     const version=gold?'gold-'+id:id
     const entry=book[version]
     if (!entry.read) { entry.read=true; save() }
@@ -169,5 +171,31 @@ export function compendium(panel,icon,settings,save,audio) {
     close() { panel.removeEventListener('click',click) },
     back() { if (current) { index(current); return true } },
     key,
+  }
+}
+
+// Drive the print reveal from active play time so the pause menu, slow
+// motion and the entrance cut never consume a notification.
+export function discoveryCards(el) {
+  const queue=[]
+  let age=0
+  return {
+    add(id) { queue.push(id) },
+    reset() { queue.length=0; el.hidden=true },
+    update(dt) {
+      if (!el.hidden && (age+=dt)>=2.25) el.hidden=true
+      if (el.hidden && queue.length) {
+        const id=queue.shift()
+        const base=id.replace(/^gold-/,'')
+        const label=names[id]?'New enemy':bosses[id]?'New miniboss':id!==base?'Gold finish':
+          sections.Weapons.includes(id)?'New weapon':'New throwable'
+        el.className=isPerson(id)?'face':'item'
+        el.dataset.id=id
+        el.innerHTML=`<div>${picture(id)}</div><span>${label}<strong>${title(base)}</strong></span>`
+        age=0
+        el.hidden=false
+      }
+      if (!el.hidden) el.style.setProperty('--age',-age+'s')
+    },
   }
 }

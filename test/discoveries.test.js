@@ -42,3 +42,19 @@ test('restore only real entries and carry forward proven encounters from prior s
   restoreDiscoveries(settings)
   assert.deepEqual(settings.discoveries,{king:{level:null,read:false},vault:{level:null,read:false},ranger:{level:null,read:true}})
 })
+
+test('first encounters and first pickups notify independently, once across reloads',()=>{
+  const s={run:newRun(),gold:{},discoveries:{}}, notices=[]
+  const notify=id=>notices.push(id)
+  const blue={type:'ranger',deflector:true,kind:'pulse'}
+  encounter(s.discoveries,1,blue,false,notify)
+  encounter(s.discoveries,1,blue,false,notify)
+  encounter(s.discoveries,1,{kind:'brick'},false,notify)
+  assert.deepEqual(notices,['deflector'])
+  for (let i=0;i<2;i++) {
+    restoreDiscoveries(s)
+    for (const kind of ['pulse','brick','fists']) encounter(s.discoveries,5,{kind},true,notify)
+  }
+  assert.deepEqual(notices,['deflector','pulse','brick'])
+  assert.equal(s.discoveries.brick.level,1)
+})

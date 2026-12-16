@@ -1,4 +1,4 @@
-import { compendium } from './compendium.js'
+import { compendium, discoveryCards } from './compendium.js'
 import { encounter, restoreDiscoveries } from './discoveries.js'
 import { restoreCampaign, recordWin, collect, rewards, newRun, nextMission } from './campaign.js'
 import { bosses, bossFor } from './bosses.js'
@@ -359,8 +359,9 @@ function notice(text) {
   $('#notice').textContent = text
   noticeEnd = game.real + 1.1
 }
-function discover(actor) {
-  if (encounter(settings.discoveries,level,actor)) save()
+const cards=discoveryCards($('#discovery'))
+function discover(actor,held=false) {
+  if (encounter(settings.discoveries,level,actor,held,cards.add)) save()
 }
 function event(name,data) {
   view.event(name,data,game)
@@ -369,7 +370,7 @@ function event(name,data) {
     case 'spawn': discover(data); break
     case 'rearm': discover(data.drop); break
     case 'bossIntro':
-      game.boss.actors.forEach(discover)
+      for (const actor of game.boss.actors) discover(actor)
       resetInput()
       damage=hit=noticeEnd=messageEnd=0
       break
@@ -379,7 +380,7 @@ function event(name,data) {
     case 'armor': toast('Blocked  ·  Black suit',.6); break
     case 'hit': hit = .18; toast('Staggered'); break
     case 'kill': hit=.25; if(data.style) toast(data.style); break
-    case 'catch': discover(data); if(!data.ground) toast('Air catch'); break
+    case 'catch': discover(data,true); if(!data.ground) toast('Air catch'); break
     case 'punchHit':
     case 'kickHit':
       if(data.knockdown) toast('Knockdown')
@@ -409,7 +410,7 @@ window.addEventListener('pointermove',e=>{
 })
 
 function enterPlay() {
-  discover(game.item)
+  discover(game.item,true)
   mode='play'
   view.resetTime=null
   updateHud(0)
@@ -424,6 +425,7 @@ function start(retry=false,repeat=false) {
   lock()
   const reset=retry && !reduced.matches
   mode = 'loading'
+  cards.reset()
   show(reset?'':'loading')
   damage=hit=blueHintEnd=messageEnd=noticeEnd=0
   audio.play('start')
@@ -531,6 +533,7 @@ function updateRoute(g) {
 
 function updateHud(dt,target) {
   const g = game
+  cards.update(dt)
   damage=Math.max(0,damage-dt*1.8)
   hit=Math.max(0,hit-dt)
   $('#damage').style.opacity=damage
