@@ -35,31 +35,6 @@ function release(e) {
   return {source,axis:vec(0,0,-1).applyQuaternion(socket)}
 }
 
-// At touching distance the normal strafe can pin itself against a wall.
-// Choose a short supported sidestep, feeding it through existing movement
-// and collision so even an exact overlap leaves a way out.
-export function barrageStride(g,e,stride,distance) {
-  if(!active(e) || e.lock || e.pickup || distance>=2.15 || !g.space.clear(up(e.pos,1.35),g.eye,.04)) return
-  if(!e.exitStep || g.time>=e.exitStep.until) {
-    let best=-Infinity
-    e.exitStep=null
-    for(let i=0;i<16;i++) {
-      const angle=i*Math.PI/8
-      const dir=vec(Math.sin(angle),0,Math.cos(angle))
-      const end=e.pos.clone().addScaledVector(dir,1.32)
-      if(Math.abs(end.x)>g.map.bounds[0]-.365 || Math.abs(end.z)>g.map.bounds[1]-.365) continue
-      end.y=g.space.floor(end,.365)
-      if(!g.space.walkable(e.pos,end,.36499) || g.scenery.obstructs(up(e.pos,1),up(end,1))) continue
-      const gap=Math.hypot(end.x-g.pos.x,end.z-g.pos.z)
-      if(gap>best) {
-        best=gap
-        e.exitStep={dir,until:g.time+.27}
-      }
-    }
-  }
-  if(e.exitStep) stride.copy(e.exitStep.dir)
-}
-
 // Called after ordinary steering and the wait clock. At the glint, commit
 // to one lane for the entire phrase. A sidestep clears every later beat.
 export function barrage(g,e,dt,valid,distance) {

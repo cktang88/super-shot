@@ -9,6 +9,7 @@ export const graspTime = .32
 export const standTime = .67
 
 function reachable(game,p,drop) {
+  if (!drop.ground || drop.remove || Math.hypot(drop.pos.x-p.x,drop.pos.z-p.z)>reach(p,drop)) return false
   const height=surfaceHeight(drop)-p.y
   const hand=up(p,Math.max(.68,height+.27))
   return height>-.27 && height<1.23 &&
@@ -27,14 +28,15 @@ function approach(game,from,d) {
     if (Number.isFinite(direct.distance)) return direct
   }
   let best={distance:Infinity}
-  const radius=elevated ? .719 : .49
+  // On an upper floor, an item beside a wall is at foot height even
+  // though its world elevation is high. Check both counter and floor reach.
   const probes=elevated ? 16 : 8
-  for(let i=0;i<probes;i++) {
+  for(const radius of elevated ? [.719,.49] : [.49]) for(let i=0;i<probes;i++) {
     const a=i*Math.PI*2/probes
     const p=vec(floor.x+radius*Math.sin(a),floor.y,floor.z+radius*Math.cos(a))
     p.y=game.space.floor(p,.33)
     if (Math.abs(p.x)>game.map.bounds[0]-.37 || Math.abs(p.z)>game.map.bounds[1]-.37 ||
-        radius>reach(p,d) || !reachable(game,p,d) || !game.space.walkable(p,p,.37) ||
+        !reachable(game,p,d) || !game.space.walkable(p,p,.37) ||
         p.distanceTo(from)>=best.distance) continue
     const route=game.space.route(from,p)
     if(route.distance<best.distance) best=route
@@ -76,7 +78,7 @@ export function recoverItem(game,e,dt) {
   const p=e.pickup
   if(p) {
     e.speed=e.strafe=0
-    if(!p.held && (p.drop.remove || !reachable(game,e.pos,p.drop))) p.cancelled=true
+    if(!p.held && !reachable(game,e.pos,p.drop)) p.cancelled=true
     if(p.cancelled) {
       p.time-=dt
       if(p.time<=0) forget(e)
@@ -99,7 +101,7 @@ export function recoverItem(game,e,dt) {
     return true
   }
   if(e.kind!=='fists' || e.stun || e.attack || e.charge) return false
-  if(e.seek?.remove) forget(e)
+  if(e.seek && (e.seek.remove || !e.seek.ground)) forget(e)
   if(e.seek && game.time>=e.checkAt) {
     if(e.anchor.distanceTo(e.pos)<.24) {
       e.blocked=e.seek
@@ -117,7 +119,7 @@ export function recoverItem(game,e,dt) {
   const item=e.seek
   if(!item) return false
   const dx=item.pos.x-e.pos.x,dz=item.pos.z-e.pos.z
-  if(Math.hypot(dx,dz)<=reach(e.pos,item) && reachable(game,e.pos,item)) {
+  if(reachable(game,e.pos,item)) {
     e.goal=item.pos
     e.speed=e.strafe=0
     // Turn on the spot before bending for an item behind the actor.

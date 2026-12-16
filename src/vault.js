@@ -81,7 +81,9 @@ function land(g,e,jump) {
 export function stepVault(g,e,dt) {
   if(!e.leap) {
     e.leapWait=Math.max(0,(e.leapWait ?? .38)-dt)
-    if(e.leapWait || e.attack || e.charge || e.stun || e.vy || e.pickup || e.burst) return false
+    // Starting a jump clears the movement goal. Finish any committed
+    // pickup route first so it cannot resume without a waypoint.
+    if(e.leapWait || e.attack || e.charge || e.stun || e.vy || e.seek || e.pickup || e.burst) return false
     e.leapWait=.16
     prepare(g,e)
     if(!e.leap) return false

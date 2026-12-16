@@ -4,6 +4,7 @@ import { Group } from 'three/webgpu'
 import { Breakables } from '../src/breakables.js'
 import { fireInk, stepInk, inkPulse, inkCharge } from '../src/breaker.js'
 import { Game } from '../src/game.js'
+import { enemyShot } from '../src/shot.js'
 import { campaign } from '../src/levels.js'
 import { up, vec } from '../src/space.js'
 
@@ -124,4 +125,27 @@ test('the real Breaker handoff enters charge, locks the old point, and releases 
   assert.ok(b.pos.distanceTo(old)<.02)
   assert.equal(g.life,g.maxLife)
   assert.deepEqual(events.filter(n=>n==='enemyFire' || n==='inkBurst'),['enemyFire','inkBurst'])
+})
+
+test('glass within the start of a charge gives a single consistent warning on the near side',()=>{
+  const {g,e}=stage([[0,-3.35,3,.08,2.6,'glass']])
+  const charge=inkCharge(e)
+  charge.update(.1,null,g)
+  const {source,axis}=enemyShot(e,e.lock)
+  const b=fireInk(g,e,source,axis)
+  assert.ok(source.z>-3.35 && b.mark.z<-3.35)
+  assert.deepEqual(charge.root.children[0].position,b.pos)
+  assert.deepEqual(charge.root.children[1].position,b.mark)
+  advance(g,b)
+  assert.equal(g.scenery.objects[0].intact,false)
+})
+
+test('breaking the targeted panel during flight keeps the splash at its promised location',()=>{
+  const {g,release}=stage([pane])
+  const b=release()
+  stepInk(g,b,1/144)
+  g.scenery.objects[0].intact=false
+  advance(g,b)
+  assert.ok(Math.abs(b.pos.z-b.mark.z)<1e-4)
+  assert.equal(g.life,g.maxLife)
 })

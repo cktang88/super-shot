@@ -46,6 +46,40 @@ export function followPatrol(game,e,dt,alert) {
   e.aim=0
 }
 
+// At touching distance the normal strafe can pin itself against a wall.
+// Choose a short supported sidestep, feeding it through existing movement
+// and collision so even an exact overlap leaves a way out.
+function disengage(g,e,stride,distance,dt) {
+  const burst=e.boss==='duet' || e.boss==='drummer'
+  if(distance>=(burst ? 2.15 : 1.85)) return
+  // Most actors back up naturally while charging. Intervene only after
+  // a stalled retreat. The two burst roles stop charging at close range.
+  if(!burst && distance>.01) {
+    if(e.charge<.7) { e.retreat=null; return }
+    if(!e.retreat || distance>e.retreat.gap+.06) e.retreat={gap:distance,time:0}
+    e.retreat.time+=dt
+    if(e.retreat.time<.3) return
+  }
+  if(!e.exitStep || g.time>=e.exitStep.until) {
+    let best=-Infinity
+    e.exitStep=null
+    for(let i=0;i<16;i++) {
+      const angle=i*Math.PI/8
+      const dir=vec(Math.sin(angle),0,Math.cos(angle))
+      const end=e.pos.clone().addScaledVector(dir,1.32)
+      if(Math.abs(end.x)>g.map.bounds[0]-.365 || Math.abs(end.z)>g.map.bounds[1]-.365) continue
+      end.y=g.space.floor(end,.365)
+      if(!g.space.walkable(e.pos,end,.36499) || g.scenery.obstructs(up(e.pos,1),up(end,1))) continue
+      const gap=Math.hypot(end.x-g.pos.x,end.z-g.pos.z)
+      if(gap>best) {
+        best=gap
+        e.exitStep={dir,until:g.time+.27}
+      }
+    }
+  }
+  if(e.exitStep) stride.copy(e.exitStep.dir)
+}
+
 export function steerEnemy(game,e,delta,distance,height,chase,melee,speed,dt) {
   const stride=vec()
   e.strafe=0
@@ -81,5 +115,6 @@ export function steerEnemy(game,e,delta,distance,height,chase,melee,speed,dt) {
   }
   separate(game,e,stride)
   if (level && !e.seek && distance<1 && Math.abs(height)<2.1) stride.addScaledVector(delta,-1.6)
+  if(!chase && !melee) disengage(game,e,stride,distance,dt)
   return stride
 }

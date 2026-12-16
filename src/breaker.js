@@ -6,29 +6,34 @@ import { clamp, vec, up } from './space.js'
 const radius=1.24, reach=2.85, size=.13
 const red=0xff2109, ink=0x140b0a, paper=0xffebcb
 
-function warningPoint(g,start,end) {
-  const delta=end.clone().sub(start)
-  const fraction=Math.min(1,g.space.trace(start,delta,size))
-  const hit=g.scenery.first(start,delta,size,fraction)
-  const mark=hit?.point ?? start.clone().addScaledVector(delta,fraction)
+// Use the same sweep for the windup and release. If the visible prop
+// pokes through a partition, both start on the near side of the pane.
+function inkPath(g,e,start,aim,end) {
+  const chest=up(e.pos,1.32), extension=start.clone().sub(chest)
+  const blocked=g.space.trace(chest,extension,size)<=1 || g.scenery.first(chest,extension,size)
+  const origin=blocked ? chest : start
+  const axis=blocked ? end.clone().sub(origin).normalize() : aim
+  const distance=origin.distanceTo(end)
+  const delta=axis.clone().multiplyScalar(distance)
+  const fraction=Math.min(1,g.space.trace(origin,delta,size))
+  const hit=g.scenery.first(origin,delta,size,fraction)
+  const mark=hit?.point ?? origin.clone().addScaledVector(delta,fraction)
+  // Keep the promised endpoint even if another hit removes the glass
+  // during flight. Leave a tiny tolerance to register contact there.
+  const limit=Math.min(distance,origin.distanceTo(mark)+1e-6)
   mark.y=g.space.floor(mark)+.027
-  return mark
+  return {origin,axis,limit,mark}
 }
 
 // A fixed destination makes the splash avoidable. The last stretch takes
 // at least half a second even when the player closes during the windup.
 export function fireInk(g,e,start,aim) {
-  const end=e.lock.clone()
-  const chest=up(e.pos,1.32), extension=start.clone().sub(chest)
-  const t=g.space.trace(chest,extension,size)
-  // Don't skip thin cover when the character is already touching it.
-  const origin=t<=1 || g.scenery.first(chest,extension,size) ? chest : start
-  const axis=origin===start ? aim : end.clone().sub(origin).normalize()
+  const {origin,axis,limit,mark}=inkPath(g,e,start,aim,e.lock)
   const b=g.bolt(origin.clone(),axis,e.kind,true,e.id)
   b.ink=true
-  b.limit=origin.distanceTo(end)
-  b.speed=Math.min(g.shotSpeed*.56,b.limit*2)
-  b.mark=warningPoint(g,origin,end)
+  b.limit=limit
+  b.speed=Math.min(g.shotSpeed*.56,limit*2)
+  b.mark=mark
   e.wait=Math.max(1.48,e.wait)
   g.emit('enemyFire',{pos:origin.clone(),kind:e.kind})
   return b
@@ -126,8 +131,9 @@ export function inkCharge(e) {
     root.visible=!['fists','saber','maul'].includes(e.kind)
     if(!root.visible) return
     const end=e.lock || up(g.eye,-.39)
-    const {source,axis}=enemyShot(e,end)
-    charge.position.copy(source)
+    const {source,axis:aim}=enemyShot(e,end)
+    const {origin,axis,mark:target}=inkPath(g,e,source,aim,end)
+    charge.position.copy(origin)
     charge.quaternion.setFromUnitVectors(forward,axis)
     outer.rotation.z=time*5
     inner.rotation.z=-time*8
@@ -135,7 +141,7 @@ export function inkCharge(e) {
     inner.scale.setScalar(.28*e.charge)
     mark.root.visible=!!e.lock
     if(e.lock) {
-      mark.root.position.copy(warningPoint(g,source,end))
+      mark.root.position.copy(target)
       mark.update(time)
     }
   }}

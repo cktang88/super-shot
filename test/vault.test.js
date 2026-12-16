@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { Game } from '../src/game.js'
+import { skipOpening } from '../tools/fixture.js'
 import { cancelVault, stepVault, vaultMarker } from '../src/vault.js'
 import { Space, vec } from '../src/space.js'
 import { Gait } from '../src/gait.js'
@@ -91,4 +93,41 @@ test('Vault can reduce leap height to fit an ordinary ceiling',()=>{
   advance(.8)
   assert.ok(e.leap && e.leap.lift>.72)
   assert.ok(e.pos.y+1.95<g.space.ceiling(e.pos,.365))
+})
+
+
+function disarmedVault(items) {
+  const g=skipOpening(new Game({
+    bounds:[12,12], start:[0,6], boxes:[], spawns:[[0,0]], items,
+    waves:Array(3).fill([[0,'maul',0]]),
+  },1,1,false))
+  const [e]=g.enemies
+  Object.assign(e,{boss:'vault',patrol:null,kind:'fists',searchAt:0,leapWait:0})
+  function tick() {
+    g.time+=1/144
+    g.stepEnemy(e,1/144,1/144)
+    if(!e.leap) e.gait.update(e,e.goal ?? g.pos,1/144,g.space)
+  }
+  return {g,e,tick}
+}
+
+test('a disarmed Vault follows the pickup route without losing its waypoint to a leap',()=>{
+  const {g,e,tick}=disarmedVault([[4,1,'pulse']])
+  tick()
+  assert.equal(e.seek,g.drops[0])
+  assert.ok(!e.leap && e.goal)
+  for(let i=0;i<720 && e.kind==='fists';i++) tick()
+  assert.equal(e.kind,'pulse')
+})
+
+test('a newly available pickup cannot stop Vault mid-jump',()=>{
+  const {g,e,tick}=disarmedVault([])
+  tick()
+  assert.ok(e.leap)
+  const d=g.drop(g.equip('pulse'),vec(0,.24,.25),vec())
+  d.ground=true
+  for(let i=0;i<100;i++) tick()
+  assert.ok(e.leap.lift>.7)
+  assert.equal(e.kind,'fists')
+  assert.ok(!e.pickup && !e.seek && !d.remove)
 })

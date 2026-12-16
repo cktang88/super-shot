@@ -81,3 +81,22 @@ for (const [index,map] of maps.entries()) {
     }
   })
 }
+
+test('an overlapping or cornered ranged actor can make space and resume an attack',()=>{
+  for (const boss of [undefined,'king','counter','breaker']) for (const gap of [0,.85]) {
+    const game=skipOpening(new Game({
+      bounds:[10,10],start:[0,5],boxes:[],spawns:[[0,0]],items:[],waves:[[[0,'pulse',0]]],
+    },1,1,false))
+    const [e]=game.enemies
+    Object.assign(e,{boss,wait:0})
+    e.pos.set(-9.635,0,-9.635)
+    game.pos.copy(e.pos).add(vec(gap,0,gap))
+    for(let i=0;i<60*7 && !game.bolts.length;i++) {
+      game.time+=1/60
+      game.stepEnemy(e,1/60,1/60)
+      assert.ok(e.pos.x>=-9.635 && e.pos.z>=-9.635)
+    }
+    assert.ok(game.bolts.length>0,(boss ?? 'standard')+' stuck at '+e.pos.toArray()+' gap '+gap)
+    assert.ok(e.pos.distanceTo(game.pos)>=1.85)
+  }
+})

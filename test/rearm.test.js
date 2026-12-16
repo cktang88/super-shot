@@ -123,3 +123,30 @@ test('a reachable counter item is picked up without walking onto the counter',()
   model.animate({...e,armed:true,melee:false,time:g.time})
   assert.ok(model.socket.getWorldPosition(vec()).distanceTo(vec(0,.96,3.26))<.1)
 })
+
+test('an upper gallery drop against a wall can be reached from the walking side',()=>{
+  const {g,e}=scene([[0,3.38,'pulse',3.24]],[
+    [0,0,14,14,.24,3], [0,4,4,1,3,3.24]
+  ],[[0,0,3.24]])
+  e.searchAt=e.stun=0
+  g.stepEnemy(e,.01,.01)
+  assert.equal(e.seek?.kind,'pulse')
+  until(g,()=>!!e.pickup?.held)
+  assert.equal(e.pos.y,3.24)
+  assert.ok(e.pos.z<=3.5-.365)
+})
+
+test('an actor abandons the reach when a loose item rolls away or falls off its support',()=>{
+  for(const falls of [false,true]) {
+    const {g,e,events}=scene([[0,.47,'pulse']])
+    e.searchAt=e.stun=0
+    until(g,()=>e.pickup?.time>.15)
+    const d=e.pickup.drop
+    if(falls) d.ground=false
+    else d.pos.x+=1.35
+    for(let i=0;i<30;i++) g.stepEnemy(e,.01,.01)
+    assert.equal(e.kind,'fists')
+    assert.ok(!d.remove)
+    assert.equal(events.filter(a=>a.name==='rearm').length,0)
+  }
+})

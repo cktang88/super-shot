@@ -1,5 +1,5 @@
 import { fireInk, stepInk } from './breaker.js'
-import { barrage, barrageStride } from './barrage.js'
+import { barrage } from './barrage.js'
 import { stepVault, cancelVault } from './vault.js'
 import { bossFor, startBoss, advanceBoss } from './bosses.js'
 import { suitContact, suitPose } from './armor.js'
@@ -436,7 +436,7 @@ export class Game {
   }
 
   hurt(origin,contact=up(this.pos,1.18)) {
-    if (this.intro || this.map.tutorial || this.invuln || this.dash || this.finished) return
+    if (this.intro || this.next!==null || this.map.tutorial || this.invuln || this.dash || this.finished) return
     this.invuln = 1.12
     this.combo = 0
     this.focus = .23
@@ -495,8 +495,7 @@ export class Game {
   // Rank with both view angle and distance so a tumbling item can be caught
   // after it has passed below the crosshair. Cover always blocks the reach.
   target() {
-    if (this.intro) return
-    if(this.map.tutorial) return
+    if (this.intro || this.map.tutorial || this.rules.handsOff) return
     if (this.throwing || this.kicking || this.punching || this.windingBlade) return
     const eye = this.eye, dir = this.dir
     let best, value = -Infinity
@@ -842,7 +841,7 @@ export class Game {
     }
     if (e.knockdown || e.reel || e.stun > .15) { e.speed = 0; return }
     if (this.map.tutorial) return
-    if ((e.kind==='fists' || e.pickup) && recoverItem(this,e,dt)) return
+    if (!e.leap && (e.kind==='fists' || e.pickup) && recoverItem(this,e,dt)) return
     if(e.boss==='vault' && stepVault(this,e,dt)) return
     // Commit to the point signalled by the glint. A burst shares one
     // world-space target, even when the player crosses the room mid-volley.
@@ -860,7 +859,6 @@ export class Game {
     let speed = e.type === 'warden' ? 2.34 : melee ? 3.5 : 1.65
     speed *= (1 - .85 * e.charge) * (1 - .62 * e.attack) * ease * (this.rules.hurry ? 1.25 : 1)
     const stride = steerEnemy(this,e,delta,distance,ray.y,chase,melee,speed,dt)
-    if (e.boss) barrageStride(this,e,stride,distance)
     e.speed = clamp(stride.length() * speed / 3.1)
     e.phase += e.speed * dt * 10.2
     const floor = this.space.move(e.pos,stride.clampLength(0,1).multiplyScalar(speed*dt),.365)
@@ -899,8 +897,15 @@ export class Game {
       else this.hurt(e.pos)
       return
     }
-    const {source:start,axis:aim} = enemyShot(e,e.lock)
+    let {source:start,axis:aim} = enemyShot(e,e.lock)
     if(e.boss==='breaker') return fireInk(this,e,start,aim)
+    // The animated prop can extend beyond a pane or a narrow corner.
+    // In that case start inside the actor so the normal sweep hits cover.
+    const chest=up(e.pos,1.35), offset=start.clone().sub(chest)
+    if(this.space.trace(chest,offset,.028)<=1 || this.scenery.first(chest,offset,.04)) {
+      start=chest
+      aim=e.lock.clone().sub(chest).normalize()
+    }
     this.volley(start,aim,e.kind,true,e.id)
     if (e.kind === 'stream') {
       e.burst = (e.burst + 1) % 3
