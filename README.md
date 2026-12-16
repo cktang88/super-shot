@@ -30,14 +30,16 @@ Choose **Play** to start on Rooftop or **Locations** to jump into any of the **1
 1. **Watch the floor.** Heat and sparks mark an entrance. The figure takes five seconds of active play to form, even in slow motion. White arrows point to entrances out of sight. Blocking a spot moves the entrance and restarts the warning.
 2. **Read the trails.** Moving brings the world up to 74% speed. Turning and attacking also speed it up. Your shots travel at the same speed as incoming shots. A bright flash marks the spot an opponent has targeted.
 3. **Look for ivory diamonds.** They mark items you can take. There are no reloads. Swap an empty item for a fresh one or throw it. Mugs, cans, books, staplers, handsets and bricks work too.
-4. **Catch the drop.** A thrown object staggers an unarmored opponent and knocks their item loose. When **Catch** appears, press **E** or tap **Grab**. You need a clear path and must be within 1.5 game units. A disarmed opponent will eventually seek another item.
+4. **Catch the drop.** Most thrown objects stagger an unarmored opponent and knock their item loose. A thrown Blade or Disc takes them out in one hit. When **Catch** appears, press **E** or tap **Grab**. You need a clear path and must be within 1.5 game units. A disarmed opponent will eventually seek another item.
 
 <details>
 <summary>Timing, special items and armor</summary>
 
 Shots travel 7.5 units per world second. That works out to 0.525 units per real second at rest and 5.55 at full movement speed. Most throws travel at up to 6.6 units per world second. Bricks travel at 5.8, and the disc travels at 7.2 outbound and 7.4 on return.
 
-A bottle can stagger a group. The disc returns to an empty hand automatically. Walls and intact glass block midair catches.
+Heavy throws arc down sooner. A brick drops faster than a can. A bottle can stagger a group. Walls and intact glass block midair catches.
+
+The **Blade** travels farther than the **Disc**. The Disc turns back after 0.95 world seconds or on contact with a wall. It can hit a different opponent on the way back. An empty hand catches it automatically. If you already picked something up, it drops at your feet.
 
 From level two onward, **black suits** with ivory lapels and red armbands resist disarms and stagger. One hit breaks their armor and turns the suit red. A whole spread counts as one hit.
 
