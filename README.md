@@ -2,7 +2,7 @@
 
 **[Play in your browser](https://cktang88.github.io/super-shot/)** · [Controls](#controls) · [Locations and modes](#locations-and-modes) · [Graphics and sound](#graphics-and-sound) · [Run locally](#run-locally)
 
-A first-person city thriller drawn in black ink and vermilion. Stand still and the world slows to **7% speed**. A shot is still coming your way. Step aside, toss a mug and catch what your opponent drops before it hits the floor.
+A first-person city thriller drawn in black ink, vermilion and cobalt. Stand still and the world slows to **7% speed**. A shot is still coming your way. Step aside, toss a mug and catch what your opponent drops before it hits the floor.
 
 [![Rooftop, Level 1 on High graphics. Two red suits approach across a reflective roof beside shattered glass.](docs/gameplay.webp)](https://cktang88.github.io/super-shot/)
 
@@ -30,10 +30,12 @@ Choose **Play** to start on Rooftop or **Locations** to jump into any of the **1
 1. **Watch the floor.** Heat and sparks mark an entrance. The figure takes five seconds of active play to form, even in slow motion. White arrows point to entrances out of sight. Blocking a spot moves the entrance and restarts the warning.
 2. **Read the trails.** Moving brings the world up to 74% speed. Turning and attacking also speed it up. Your shots travel at the same speed as incoming shots. A bright flash marks the spot an opponent has targeted.
 3. **Look for ivory diamonds.** They mark items you can take. There are no reloads. Swap an empty item for a fresh one or throw it. Mugs, cans, books, staplers, handsets and bricks work too.
-4. **Catch the drop.** Most thrown objects stagger an unarmored opponent and knock their item loose. A thrown Blade or Disc takes them out in one hit. When **Catch** appears, press **E** or tap **Grab**. You need a clear path and must be within 1.5 game units. A disarmed opponent will eventually seek another item.
+4. **Catch the drop.** Punches, kicks and blunt throws stagger and disarm. Repeated hits never finish an opponent. Only the Blade and Disc are lethal when thrown. When **Catch** appears, press **E** or tap **Grab**. You need a clear path and must be within 1.5 game units. A disarmed opponent will eventually seek another item.
 
 <details>
 <summary>Timing, special items and armor</summary>
+
+**Punch** connects after 0.13 seconds and **Kick** after 0.19. The next unarmed strike is available 0.55 seconds after starting a punch or 0.80 seconds after starting a kick. Both run on your clock. Switching between them or grabbing another item cannot skip recovery. An opponent takes one or two steps to regain balance.
 
 Shots travel 7.5 units per world second. That works out to 0.525 units per real second at rest and 5.55 at full movement speed. Most throws travel at up to 6.6 units per world second. Bricks travel at 5.8, and the disc travels at 7.2 outbound and 7.4 on return.
 
@@ -68,7 +70,19 @@ Each location has three levels, each with three waves. The numbers below are tot
 - **Shuffle** varies entrances, roles and timing while keeping the level’s wave sizes.
 - **Endless** adds escalating waves and restores one life every three waves, up to your starting total.
 
-Choose difficulty in **Settings** before starting. **Rookie** gives you four lives, **Standard** two and **Expert** one. The Locations screen tracks clears and best scores separately by mode and difficulty.
+### Difficulty and blue suits
+
+Choose **Settings → Difficulty** from the main or pause menu. A change during play takes effect on restart or the next run. The Locations screen tracks clears and best scores separately by mode and difficulty.
+
+| Difficulty | Lives | Blue suits |
+| --- | ---: | --- |
+| Rookie | 4 | None |
+| Standard | 2 | One per wave after the opening wave of Level 1 |
+| Expert | 1 | Present from the first wave, with more in larger groups |
+
+![Three suit types in a staged rooftop gameplay view. A cobalt defender stands between a red and an armored black suit.](docs/defender.webp)
+
+**Blue suits** deflect one projectile or thrown item. Their ivory cuff markings darken and the blue bar refills over **1.65 world seconds**. A spread or a quick follow-up can get past the guard. Melee bypasses it, and a staggering opponent cannot deflect. Blue suits never have black-suit armor.
 
 ### Retry and replay
 
