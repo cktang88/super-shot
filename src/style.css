@@ -1,3 +1,4 @@
+@import "./soundtrack.css";
 @import '@fontsource/barlow-condensed/latin-600.css';
 @import '@fontsource/barlow-condensed/latin-700.css';
 @import '@fontsource/barlow-condensed/latin-800.css';
@@ -85,8 +86,9 @@ kbd + kbd{margin-right:.35em}
     clip-path:polygon(0 5%,11% 4.5%,7% 5.4%,44% 3%,39% 2.9%,64% 1.9%,53% 2.8%,96% .2%,83% 1.6%,100% 0,100% 100%,0 100%)
   }
   #home{width:calc(var(--unit)*34)}
-  header{bottom:39%}
-  #menu{top:64%;width:95%}
+  header{bottom:41%}
+  #hints{display:none}
+  #menu{top:62%;width:95%}
   #menu button{font-size:calc(var(--unit)*2.9)}
   #menu button.primary{margin-bottom:1.4vh;font-size:calc(var(--unit)*3.8)}
   #strap{font-size:calc(var(--unit)*1.19)}

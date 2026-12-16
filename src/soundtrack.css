@@ -1,0 +1,105 @@
+/* A printed record jacket, with the location or cast art of the current song. */
+body[data-panel=soundtrack] #panel {
+  width:min(94vw,970px);height:min(92vh,672px);padding:clamp(20px,3.8vh,38px) clamp(18px,4vw,45px);
+  overflow:hidden;display:flex;flex-direction:column;gap:min(3vh,24px);
+  font-size:clamp(16px,min(2.55vh,2.12vw),20px)
+}
+.liner,.mix-control,.timing,.transport,.sides{display:flex;align-items:center}
+.liner{justify-content:space-between;gap:1em}
+.liner h2{font-size:2.15em;margin:0 auto .14em 0}
+.liner .back{margin:0}
+.mix-control{width:23%;gap:.33em}
+.mix-control button{padding:.32em;font-size:1.15em}
+.mix-control button:hover,.transport button:hover{color:var(--fire)}
+#panel .mix-control #mix{margin:0}
+.album{display:grid;grid-template-columns:43% 52%;grid-template-rows:minmax(0,1fr);justify-content:space-between;min-height:0;flex:1}
+.deck{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}
+.sleeve{position:relative;height:min(28vw,267px);width:100%;container-type:size;flex:0 1 auto;min-height:0;margin-bottom:1.25em;isolation:isolate}
+.sleeve>div{position:absolute;aspect-ratio:1;top:50%;height:95%;translate:0 -50%}
+.vinyl{
+  left:calc(50% - 21cqh);border-radius:50%;border:.15em solid var(--ink);
+  background:repeating-radial-gradient(circle,#0000 0 2px,#ffffff1c 2.4px 2.9px),
+    repeating-conic-gradient(from 0deg,#100f0e,#171413 43deg,#4b4540 61deg,#171413 84deg,#100f0e 180deg)
+}
+.vinyl:after{content:"";position:absolute;inset:30%;border-radius:50%;border:2px solid #110e0c;background:radial-gradient(circle,var(--ivory) 4%,var(--vermillion) 5% 25%,var(--ink) 26% 28%,transparent 29%),linear-gradient(50deg,#b51909 60%,#de3116 60%);animation:spin 4s linear infinite paused}
+.spinning .vinyl:after{animation-play-state:running}
+@keyframes spin{to{transform:rotate(360deg)}}
+.jacket{
+  left:calc(50% - 62cqh);rotate:-5deg;border:3px solid var(--ink);background:var(--ivory);
+  box-shadow:3px 4px var(--ink);overflow:hidden
+}
+.jacket>img{position:absolute;max-width:none}
+.jacket:after{content:"";position:absolute;inset:0;background:var(--grain);pointer-events:none}
+.serial{position:absolute;left:0;bottom:0;padding:.5em .88em;color:var(--ivory);background:var(--ink);font:500 clamp(8px,5cqh,12px) var(--mono);letter-spacing:.12em}
+.sleeve-logo{position:absolute;width:46%;bottom:-2%;right:-2%;rotate:2deg;background:var(--paper);border:2px solid var(--ink);padding:3%}
+.sleeve-logo img{display:block;width:100%}
+.track-info,.timing,.sides,.songs em,.songs span,.songs time{font:500 max(10px,.65em) var(--mono);text-transform:uppercase;letter-spacing:.055em}
+.track-info,.status{color:var(--vermillion)}
+.track-title{font-weight:800;font-size:1.85em;line-height:1.28;transform:skewX(-7deg);text-transform:uppercase;white-space:nowrap}
+.timeline,.timing{width:100%}
+.timeline{height:2.1em;margin-top:.4em;position:relative;container-type:inline-size}
+.groove{display:block;stroke:currentColor;stroke-width:2.3;width:100cqw;height:100%}
+.running{position:absolute;inset:0 auto 0 0;overflow:hidden;color:var(--fire);border-right:2px solid var(--fire)}
+#seek{position:absolute;inset:0;margin:0;height:100%;opacity:0}
+.timeline:focus-within{outline:1px dotted var(--vermillion)}
+.timing{justify-content:space-between;margin-top:.25em}
+.transport{position:relative;justify-content:center;gap:.9em;margin-top:.48em;width:100%}
+.transport button{justify-content:center;width:2em;height:2em;font-size:1.24em}
+.transport [data-deck=toggle]{background:var(--fire);color:var(--ivory);border-radius:50%;width:2.35em;height:2.35em}
+.transport [data-deck=toggle]:hover{background:var(--ink)}
+[data-deck=previous] svg{rotate:180deg}
+.transport [data-deck=repeat]{position:absolute;right:0;font-size:1em}
+[data-deck=repeat][aria-pressed=true]{color:var(--vermillion);box-shadow:0 2px var(--vermillion)}
+.catalogue{display:flex;flex-direction:column;min-height:0;min-width:0}
+.sides{font-size:.78em}
+.sides button{justify-content:center;width:50%;padding:.88em .2em;border:2px solid var(--ink)}
+.sides button+button{border-left:0}
+.sides button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.sides button[aria-pressed=false]:hover{color:var(--vermillion)}
+.songs{flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--vermillion) transparent;overscroll-behavior:contain;touch-action:pan-y}
+.songs button{width:100%;height:10%;min-height:36px;display:grid;grid-template-columns:2em 1fr auto 3.2em;padding:0 .6em;gap:.45em;border-bottom:1px solid #14100d40;letter-spacing:.017em}
+.songs button:focus-visible{outline-offset:-3px}
+.songs :is(b,em){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.songs time{text-align:right}
+.songs span,.songs em{opacity:.72}
+.songs button:hover{color:var(--vermillion)}
+.songs button[aria-current]{background:var(--vermillion);color:var(--ivory);border-color:transparent}
+.songs [aria-current] :is(span,em){opacity:1}
+.songs [aria-current]:focus-visible{outline-color:var(--ivory)}
+@media(max-width:820px){.songs em{display:none}.songs button{grid-template-columns:1.75em auto 3em}}
+@media(max-height:540px) and (min-width:481px) {
+  body[data-panel=soundtrack] #panel{height:96vh;padding:10px 18px;gap:9px}
+  .liner h2{font-size:1.6em}
+  .sleeve{margin-bottom:.6em}
+  .track-title{font-size:1.45em}
+  .timeline{height:1.4em}
+  .transport{margin-top:0;font-size:.86em}
+  .songs em{display:none}.songs button{grid-template-columns:1.75em auto 3em}
+}
+@media(max-width:640px) and (min-height:541px),(max-width:480px) {
+  body[data-panel=soundtrack] #panel{height:95vh;padding:15px;gap:15px}
+  .liner{gap:.55em}
+  .liner h2{font-size:clamp(20px,6.5vw,30px)}
+  .mix-control{width:27%;gap:0}
+  .album{display:flex;flex-direction:column;gap:12px}
+  .deck{flex:none}
+  .catalogue{flex:1}
+  .sleeve{height:min(24vh,46vw);width:min(32vh,62vw);margin-bottom:12px}
+  .timeline{height:1.8em;margin-top:.15em}
+  .transport{margin-top:.2em}
+  .track-title{font-size:1.62em}
+  .songs button{min-height:44px}
+}
+@media(max-height:580px) and (max-width:640px){.sleeve{display:none}}
+@media(max-height:400px){.sleeve{display:none}.songs button{min-height:38px}}
+@media(min-width:481px) and (max-width:700px) and (max-height:540px){
+  .album{grid-template-columns:45% 52%}
+  .track-title{font-size:1.24em}
+  .songs button{font-size:.9em}
+}
+@media(max-width:620px) and (max-height:540px){
+  .transport{gap:.45em}
+  .track-title{font-size:1.13em}
+  .mix-control{width:27%}
+}
+@media(min-height:541px) and (max-width:760px){.track-title{font-size:1.54em}}

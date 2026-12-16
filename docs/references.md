@@ -186,3 +186,9 @@ Inspect both sides of the rig with flat contrasting colors for the thumbs before
 
 - The flying disc photographs [above the water](https://commons.wikimedia.org/wiki/File:Person_throwing_flying_disc.jpg) and [overhead](https://commons.wikimedia.org/wiki/File:Frisbee_Catch-_Fcb981.jpg) show a narrow edge in flight. In [the game animation](../src/flight.js), the disc keeps its bank through a reversal. Its return is a fictional game mechanic.
 - The gameplay galleries for [THE FINALS](https://store.steampowered.com/app/2073850/THE_FINALS/) and [Marathon](https://store.steampowered.com/app/3065800/Marathon/) informed the silhouette of the second glove, the sleeve taper and the space around the wrist. The original procedural hand rig is checked from several angles, including during turns.
+
+## Gold editions
+
+The [Valve finish gallery](https://www.counter-strike.net/workshop/workshopfinishes) shows how the same material reads differently across surface angles. The Prime, Sovereign and Champions images in the [Valorant skin catalogue](https://valorant-api.com/v1/weapons/skins) use broad dark areas to separate bright trim. I used those images to study contrast and highlight size at play distance.
+
+Last Shot uses original raised diamond emblems, ink-black inlays and a procedural engraved pattern. A height field drives shallow parallax and supplies normals. Short rays baked between decorative layers darken seams and gaps. The shader approximates bright sky and dark surroundings analytically so the highlights follow the view in both the world and the separately drawn foreground. This effect does not capture a reflection of individual objects.

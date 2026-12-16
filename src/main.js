@@ -5,6 +5,7 @@ const $ = selector => document.querySelector(selector)
 const $$ = selector => [...document.querySelectorAll(selector)]
 const symbols = {
   play:'<path fill="currentColor" stroke="none" d="M4 1.5 22.5 12 4 22.5Z"/>',
+  record:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><path d="M5.5 12A6.5 6.5 0 0 1 12 5.5M18.5 12A6.5 6.5 0 0 1 12 18.5"/>',
   go:'<path d="m4 5 6 7-6 7m9-14 6 7-6 7" stroke-width="3"/>',
   gear:'<path d="M9.5 2h5l.7 2.6 2 .95 2.6-.7 2.4 4.3-2 2v2l2 2-2.4 4.3-2.6-.7-2 .95-.7 2.5h-5l-.7-2.5-2-.95-2.6.7-2.4-4.3 2-2v-2l-2-2 2.4-4.3 2.6.7 2-.95Z"/><circle cx="12" cy="12" r="3.4"/>',
   pad:'<path d="M7 5h10c3 0 3.8 2 4.5 5.5l.85 5C23 20 20 21 17.5 18L15 15.5H9L6.5 18C4 21 1 20 1.65 15.5l.85-5C3.2 7 4 5 7 5Z"/><path d="M5 10.5h5M7.5 8v5M15 11h.3m2.5-2h.3" stroke-width="2.2"/>',
@@ -19,6 +20,7 @@ const icon = name => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" st
 for (const el of $$('[data-icon]')) el.innerHTML = icon(el.dataset.icon)
 
 import { Title } from './title.js'
+import { soundtrack } from './soundtrack.js'
 import { Soundscape } from './audio.js'
 import { Take } from './replay.js'
 import { objectProfiles } from './objects.js'
@@ -42,8 +44,8 @@ const load = () => {
 }
 const difficulties = [
   { name:'Rookie', lives:'4 lives', hint:'About 40% fewer opponents. No blue suits.' },
-  { name:'Standard', lives:'2 lives', hint:'Occasional blue suits can deflect a shot or throw.' },
-  { name:'Expert', lives:'1 life', hint:'More blue suits. Each can deflect a shot or throw.' },
+  { name:'Standard', lives:'2 lives', hint:'Occasional blue suits can block a burst or a throw.' },
+  { name:'Expert', lives:'1 life', hint:'More blue suits. Each can block a burst or a throw.' },
 ]
 const settings = { quality:'auto', optics:true, master:84, music:58, sensitivity:50, shake:true, difficulty:1,
   events:true, muted:false, scores:{}, clears:{}, ...load() }
@@ -112,7 +114,9 @@ function difficultyHint() {
   return mode==='pause' ? hint+chances+' Changes apply on restart or your next run.' : hint+chances
 }
 
+const musicRoom=soundtrack(panel,audio,posters,icon,settings,save)
 function show(name) {
+  if(screen==='soundtrack') musicRoom.close()
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   screen = name
   focus = -1
@@ -128,6 +132,7 @@ function show(name) {
   let html
   const arenaName = locationName()
   switch(name) {
+    case 'soundtrack': return musicRoom.open()
     case 'loading':
       html = `<h2>${arenaName}</h2><div class="loader"></div><p>Loading location</p>`
       break
@@ -157,7 +162,7 @@ function show(name) {
         <div id="binds">${binds.map(([k,v])=>`<div><kbd>${k}</kbd>${v}</div>`).join('')}</div>
         <p>Punch or kick a staggering opponent to knock them down. Finish them before they stand up. Only the Blade and Disc can kill when thrown. The Disc returns in a straight line to where you were when it turned.</p>
         <p>White arrows mark arrivals. Watch doors, trains, the helicopter and hot floor marks for five seconds before enemies join the fight. Black suits can stagger. Only the head and exposed white shirt take damage. Sparks mean armor blocked the hit.</p>
-        <p><strong class="blue">Blue suits</strong> deflect one shot or throw. Strike while their blue bar refills. Melee bypasses their guard.</p>
+        <p><strong class="blue">Blue suits</strong> guard the same spot for one world second after blocking a shot. Throws use up the block immediately. Melee bypasses their guard.</p>
         ${action('gear','Loadout guide  →')}`
       break
     }
@@ -602,7 +607,7 @@ function updateHud(dt,target) {
   }
   else if(g.destination) tip='Follow the arrow  /  '+g.destination.label
   else if (!ammo) tip=touch?'Toss empty weapon':'Right click   /   Throw empty weapon'
-  else if (g.real<blueHintEnd) tip='Blue suits  ·  Deflect one shot or throw'
+  else if (g.real<blueHintEnd) tip='Blue suits  ·  Watch the raised guard'
   else if (throwable && !touch) tip='Click or Q  ·  Throw'
   else if (g.real<9 && (g.warnings.some(w=>w.armored) || g.enemies.some(e=>e.armored))) tip='Black suit  ·  Head or white shirt'
   else if (g.wave===1 && g.real>=3.1 && g.real<7.6 && !g.kills) tip='Shots travel slowly  ·  Lead moving targets'
@@ -682,6 +687,7 @@ function command(id) {
 }
 function menuKey(e) {
   if (e.code==='Escape') { if(screen) back();return }
+  if (screen==='soundtrack') return musicRoom.key(e)
   const buttons = $$(screen?'#panel button':'#menu button')
   if (!buttons.length || e.target.matches('input,select')) return
   const direction = { ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1 }[e.code]

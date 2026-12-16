@@ -1,6 +1,6 @@
 # Last Shot
 
-**[Play in your browser](https://cktang88.github.io/super-shot/)** · [Controls](#controls) · [Locations and modes](#locations-and-modes) · [Minibosses](#minibosses) · [Global events](#global-events) · [Graphics and sound](#graphics-and-sound) · [Run locally](#run-locally)
+**[Play in your browser](https://cktang88.github.io/super-shot/)** · [Controls](#controls) · [Locations and modes](#locations-and-modes) · [Minibosses](#minibosses) · [Global events](#global-events) · [Graphics and sound](#graphics-and-sound) · [Soundtrack](#soundtrack) · [Run locally](#run-locally)
 
 A first-person city thriller drawn in black ink, vermilion and cobalt. Stand still and the world normally slows to **7% speed**. A shot is still coming your way. Step aside, toss a mug and catch what your opponent drops before it hits the floor.
 
@@ -56,7 +56,7 @@ Heavy throws arc down sooner. A brick drops faster than a can. A bottle can stag
 
 The **Blade** travels farther than the **Disc**. The Disc turns at the first enemy or wall, or after 0.95 world seconds. It flies straight toward your position at that moment and can hit another opponent on the way back. Step aside and it will fly past. Step back into its path with empty hands to catch it automatically. With full hands, it drops at your feet.
 
-[Black and blue suits](#difficulty-and-suit-types) have different defenses. White sparks mark a blocked hit on permanent armor. A blue flash means a timed deflection.
+[Black and blue suits](#difficulty-and-suit-types) have different defenses. White sparks mark a blocked hit on permanent armor. A blue spark marks a deflection.
 
 </details>
 
@@ -110,7 +110,7 @@ Clear the final regular wave for a five-second entrance with a [distinct theme](
 
 #### Gold collection
 
-Select **Collect** on the victory screen to save the boss’s gold edition. Holding their gold item when you win also collects it. Each boss has a separate entry, including bosses that share a base item. Gold changes the finish and keeps the normal item stats.
+Select **Collect** on the victory screen to save the boss’s gold edition. Holding their gold item when you win also collects it. Each boss has a separate entry, including bosses that share a base item. The six gold models have raised trim, dark enamel inlays and engraved surfaces. Baked ambient occlusion darkens recesses, while highlights move as you turn. Each edition keeps the normal item stats.
 
 A fresh replay of that mission or an earlier cleared mission has a **12% chance** to put one eligible gold item at an existing pickup spot. A toast announces it at the start. Gear restrictions still apply, and **Retry** keeps the same roll. Progress is saved in this browser.
 
@@ -171,7 +171,9 @@ Choose **Settings → Difficulty** from the main or pause menu. A change during 
 
 In regular waves, **black suits** appear from Level 2 or during Black Tie. Their armor is permanent. Only the head and the exposed white shirt take damage. The shirt moves as the jacket opens and disappears from view when the wearer turns away. A blocked hit throws white sparks and makes a metallic ping. Every pellet in a spread resolves separately. Blunt throws, punches and kicks can still stagger or knock down a black suit. Finishers also need an exposed area.
 
-**Blue suits** turn toward an incoming projectile or thrown item. Watch the ivory cuff rise or dip to meet it. The suit can deflect one contact at a time. Their ivory cuff markings darken and the blue bar refills over **1.65 world seconds**. A spread or a quick follow-up can get past the guard. Melee bypasses it, and a staggering opponent cannot deflect. Only The King combines both defenses.
+**Blue suits** raise their ivory cuff just before impact. After blocking a shot they guard that spot for **one world second**. A burst can bounce off the same spot, but a hit elsewhere can get through. Each blue spark marks a block. Extra impacts never extend the window. The blue bar refills **1.65 world seconds** after the first block, leaving a short opening even after a full burst.
+
+A thrown item spends the guard in one contact. Melee bypasses it, and a staggered suit cannot block. The Counter and The King keep their single-contact defenses. Only The King combines a guard with armor.
 
 ### Retry and replay
 
@@ -193,6 +195,12 @@ Each outdoor run has a **25% chance of rain**. Drops stop at cover and ripple on
 | High | Improves reflection detail and adds denoised ambient occlusion and FXAA |
 
 **Print effects** controls grain, halftone, lens distortion and light effects. **Camera shake** has its own switch. The renderer processes light in HDR and outputs a standard dynamic range image.
+
+### Soundtrack
+
+Choose **Soundtrack** on the main menu to listen without starting a run. All **19 tracks** are available immediately. Browse **Locations** for the ten map themes or **Minibosses** for nine arrangements that open with each character’s entrance. Miniboss tracks render on demand and can take a moment to start.
+
+Click a track to play it, drag across the waveform to seek, or select **Repeat track** to loop it. Otherwise the player advances through both lists and wraps back to the first song. Use **Space** to pause or resume, **←** and **→** to change tracks, and **Esc** to return to the menu. The volume slider also sets music volume for gameplay.
 
 Each location has its own [original track](tools/score/README.md), including Rehearsal. Listen for its piano theme returning as a synth hook on Rooftop. The music continues across retries and crossfades when you change maps. The beat stays steady as time slows. Each miniboss has a separate live arrangement that builds from its entrance motif. Adjust **Music** independently of **Master volume**.
 
