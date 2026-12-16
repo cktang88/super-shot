@@ -83,6 +83,35 @@ export class Gait {
     this.turn+=(clamp(change/(5*dt),-1,1)-this.turn)*damp(14,dt)
   }
 
+  // A loss of balance needs a base of support beyond the moving hips.
+  // Free the foot trailing the shove. During a sprint the visible boot
+  // can be airborne ahead of its nominal ground contact. Begin from its
+  // actual pose and let it sink to the ground as the other leg unloads.
+  beginRecovery({back,lateral}) {
+    const [l,r]=this.feet
+    this.next=abs(lateral)>.68 ? Number(lateral>0) :
+      Number((r.x-l.x)*lateral-(r.z-l.z)*back<0)
+    const c=cos(this.yaw), s=sin(this.yaw)
+    for(const [i,foot] of this.feet.entries()) {
+      const anchor=this.contacts[i]
+      anchor.x=this.x+c*foot.x+s*foot.z
+      anchor.z=this.z+c*foot.z-s*foot.x
+      anchor.toe=0
+      anchor.startHeight=foot.y
+      anchor.startPitch=foot.pitch
+    }
+    this.progress=0
+    this.moving=false
+    this.vx=this.vz=0
+    // Keep the new lead foot after recovery instead of shuffling back
+    // into the original idle pose. Widen a narrow walking stance.
+    this.stagger=(1-2*this.next)*back*.17
+    this.width=clamp(this.width,.158,.215)
+    this.opening=.17
+    this.steps=0
+    this.firstRate=0
+  }
+
   update(actor,target,dt,space) {
     if (dt<=0 || actor.dead) return
     const p=actor.pos, dx=p.x-this.x, dz=p.z-this.z, dy=p.y-this.y
@@ -91,6 +120,10 @@ export class Gait {
       Object.assign(this,new Gait(actor,target))
       return
     }
+    const recovery=actor.reel?.melee ? actor.reel : null
+    if (recovery && recovery!==this.recovery) this.beginRecovery(recovery)
+    this.recovery=recovery
+    const elapsed=recovery ? (1-actor.stun)*recovery.duration : 0
     this.x=p.x
     this.y=p.y
     this.z=p.z
@@ -119,9 +152,9 @@ export class Gait {
     const run=ramp((v-1.72)/1.48)*ramp(forward)*(1-this.slope)
     const track=actor.type==='warden' ? .098 : .069
     const stanceWidth=this.width+(min(.152,this.width)-this.width)*sideStep
-    const width=stanceWidth+(track-stanceWidth)*ramp(abs(forward)*v/.96)+.016*sideStep
-    const stagger=this.stagger*(1-ramp(abs(forward)*v/.86)*(1-sideStep))
-    const footAngle=this.opening+(.069-this.opening)*travel
+    const width=recovery ? this.width : stanceWidth+(track-stanceWidth)*ramp(abs(forward)*v/.96)+.016*sideStep
+    const stagger=recovery ? this.stagger : this.stagger*(1-ramp(abs(forward)*v/.86)*(1-sideStep))
+    const footAngle=recovery ? this.opening : this.opening+(.069-this.opening)*travel
     const stepLength=(.34+.31*sqrt(v)+.166*run)*(1-.665*sideStep)*(1-.32*this.slope)
     let cadence=max(2.24-.44*travel+abs(this.turn)*2.58,v/stepLength)
     // Move the pair at least as fast as the lateral displacement.
@@ -130,7 +163,16 @@ export class Gait {
     // boot. Preserve any swing already in progress when contact occurs.
     if (actor.reel) cadence=max(cadence,2.8+1.95*actor.stun)
     const contacts=this.contacts
-    if (!this.moving) {
+    if (recovery) {
+      // A short unloading phase, a quick arrest, then a slower adjustment
+      // only when the other ankle is still outside the new stance.
+      if(!this.moving && this.steps<2) {
+        const f=this.feet[this.next], sign=2*this.next-1
+        const error=Math.hypot(f.x-sign*width,f.z-sign*stagger)
+        const ready=this.steps===0 ? elapsed>=.04 : elapsed>=.29 && error>.12
+        this.moving=ready && (v>.13 || error>.12)
+      }
+    } else if (!this.moving) {
       // On take-off, lift the trailing foot first. On a turn, move whichever
       // boot is furthest from its new stance. Finish that step even if the
       // path becomes blocked halfway through it.
@@ -171,13 +213,16 @@ export class Gait {
       const behind=((p.x-stance.x)*this.vx+(p.z-stance.z)*this.vz)/max(v,.1)
       const hurry=ramp((behind-.30-.23*run)/.23)*(1-ramp((prev-.81)/.19))*(1-.75*run)
       cadence=max(this.firstRate,cadence*(1+hurry*.82))
+      if (recovery) cadence=this.steps ? 3.9 : 4.65+.86*recovery.force
       this.progress=min(1,prev+dt*cadence)
       const t=this.progress
       // Predict the landing from actual velocity. Incremental smoothstep
       // keeps the trajectory continuous even if the target changes mid-step.
       const remaining=1-t
       const lead=min(.328/max(v,.1),(.46-.25*run)/cadence)
-      const horizon=remaining/cadence + lead
+      // The retreat decelerates rapidly. Lead by the remaining travel
+      // under drag, not a constant-speed walking stride.
+      const horizon=recovery ? .13 : remaining/cadence + lead
       const turn=this.turn*min(.4,remaining*1.3)
       const a=this.yaw+turn
       let tx=p.x+side*(cos(a)*width+sin(a)*stagger)+this.vx*horizon
@@ -224,7 +269,7 @@ export class Gait {
       // Pivot the support ankle around the ball of the foot on toe-off,
       // carrying that rotation smoothly into the next swing. The forefoot
       // is 21 cm ahead of the ankle and the heel is 8 cm behind it.
-      if (!lifting) anchor.toe=(.22+.56*run+.19*this.slope)*max(0,forward)*ramp((t-.66+.20*run)/.34)
+      if (!lifting && !recovery) anchor.toe=(.22+.56*run+.19*this.slope)*max(0,forward)*ramp((t-.66+.20*run)/.34)
       // Lift the heel on a long first stride as the back boot pushes off.
       const driveToe=lifting ? .39*ramp(t/.126)*ramp((-f.z-.14)/.11)*ramp((.5-t)/.37)*max(0,forward) : 0
       const toe=max(driveToe,anchor.toe*(lifting ? 1-ramp(t/.52) : 1))
@@ -233,9 +278,12 @@ export class Gait {
       f.z+=push*cos(f.yaw)
       // A running leg leaves the ground before the other lands. Track
       // captured ankle depth through flight, then return to a fixed plant.
-      const flight=cycle.run*(lifting ? 1-ramp((t-.58)/.42) : ramp((t-.52)/.48))
+      const flight=recovery ? 0 : cycle.run*(lifting ? 1-ramp((t-.58)/.42) : ramp((t-.52)/.48))
       f.z+=(sample.depth-f.z)*flight
-      const pitch=toe+lift*(.14+.33*run+.68*cos(PI*t))*forward
+      // Recover backwards over the heel, putting down the forefoot
+      // first. Keep a visible arc even after the body has slowed down.
+      const pitch=toe+lift*(recovery ? (.32*cos(PI*t)-.13)*-recovery.back :
+        (.14+.33*run+.68*cos(PI*t))*forward)
       f.pitch=pitch
       f.roll=-lift*.06*this.strafe
       const sole=.1*cos(pitch)+(pitch>0 ? .215 : -.085)*sin(pitch)
@@ -243,9 +291,15 @@ export class Gait {
       const cross=weight*max(0,forward)*(1-sideStep)
       const clearance=lift*(.068+.062*this.speed-.038*sideStep+.13*this.slope)*(1-cross)+
         cross*captured+.10*lift*this.slope
-      const rise=max(clearance,sample.lift*flight)
+      const rise=max(clearance,sample.lift*flight,recovery ? lift*(this.steps ? .087 : .14) : 0)
       f.planted=(!lifting && toe===0 && !rise) || (lifting && t===1)
       f.y=anchor.y-p.y+max(sole,.1+rise)
+      if(recovery && elapsed<.085 && anchor.startHeight>.101) {
+        const settle=1-ramp(elapsed/.085)
+        f.y+=(anchor.startHeight-f.y)*settle
+        f.pitch+=(anchor.startPitch-f.pitch)*settle
+        f.planted=false
+      }
       if (actor.vy<-.1) {
         f.y=.13+lift*.15
         f.planted=false
@@ -262,7 +316,8 @@ export class Gait {
       this.progress=0
       this.firstRate=0
       this.next=1-moving
-      this.moving=v>.13
+      if (recovery) this.steps++
+      this.moving=!recovery && v>.13
     }
   }
 }

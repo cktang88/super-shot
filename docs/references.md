@@ -126,6 +126,12 @@ The [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) provide
 
 [The game animation](../src/fall.js) uses those timings to drive the hips and upper body. The rig solves for the elbows and knees from separate hand and foot targets. The final contact point changes which foot steps out and how early the knees fold. The direction of travel and nearby walls determine which way the character turns and lands. The sequence runs at 79% of the studied speed, independently of the play clock.
 
+### Backward balance recovery
+
+Item 5 of the [Mini-BESTest](https://www.bestest.us/files/7413/6380/7277/MiniBEST_revised_final_3_8_13.pdf) distinguishes a single corrective step from a recovery that needs several steps. [Research on step placement](https://doi.org/10.1109/86.750556) informed how we anticipate the moving body’s position. [Research on lateral stability](https://doi.org/10.1093/gerona/51a.6.m289) informed the smaller follow-up step.
+
+[The gait controller](../src/gait.js) starts with the actor’s current stance, plants one foot and swings the other to catch the retreat. It checks the new stance before taking a second step. The timings are tuned for the game’s slow motion.
+
 ### Prop silhouette review
 
 [Before and after](profiles.jpg) shows the original models on the left and the sculpted revisions on the right. Each view fits the silhouette to the same width. We measured the width and height of the silhouette in a side projection, using the [game art gallery](https://valorant-api.com/v1/weapons) for visual comparison. These ratios describe screen space. Hand contacts and animation pivots stay consistent across first-person and world views.
