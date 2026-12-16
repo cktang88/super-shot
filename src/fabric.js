@@ -19,6 +19,10 @@ const inks = [
   [0x101010,0x393939,0x626262], // player's jacket
   [0x484848,0xb8b8b8,0xffffff], // piping on player
   [0x080808,0x0b0b0b,0x111111], // pen strokes
+  [0x0b0b0b,0x191919,0x343434], // reserved for crease marks
+  [0x9c0d07,0xe81b09,0xff3820], // scarlet trim
+  [0x8c8986,0xeaeaea,0xffffff], // bone
+  [0x083588,0x0956dc,0x1a73ff], // cobalt trim
 ]
 export function paintSwatches(geometry, ids, markings) {
   // Pack lapel, armband and crease masks alongside the swatches. Four channels
@@ -44,13 +48,14 @@ export function suitColor(worldNormal,impact,reach,guardState) {
     const sun = vec3(-.56,.73,.405).normalize()
     const key = n.dot(sun)
     const costume = attribute('costume','vec4')
-    // Ink IDs are discrete per triangle. Perspective interpolation can
+    // Ink and joint IDs are discrete per triangle. Perspective interpolation can
     // drift a fraction off the integer on long cloth strips.
     const id = costume.w.round()
+    const joint = costume.x.round()
     const cloth = id.lessThan(.5).or(id.equal(6)).or(id.equal(8))
     const satin = id.equal(5).or(id.equal(3))
     const metal = id.equal(7)
-    const glove = costume.x.equal(5).or(costume.x.equal(11))
+    const glove = joint.equal(5).or(joint.equal(11))
     const p = varying(positionGeometry)
     const close = smoothstep(1.6,4.6,sight.length()).oneMinus()
     // The fine scratches stay on the garment as the actor turns. Only the
@@ -59,12 +64,12 @@ export function suitColor(worldNormal,impact,reach,guardState) {
     const grain = p.dot(vec3(227,633,-122)).add(rake.mul(1.32)).sin()
     // The advancing leg comes through the jacket's cast shadow. The
     // retreating knee picks up the pool of black that sits below the belt.
-    const leg = costume.x.equal(6).or(costume.x.equal(7))
-      .or(costume.x.equal(12)).or(costume.x.equal(13))
+    const leg = joint.equal(6).or(joint.equal(7))
+      .or(joint.equal(12)).or(joint.equal(13))
     const shadeLeg = smoothstep(-.03,.21,reach).oneMinus().mul(.52)
     const underArm = smoothstep(.12,.34,p.y).oneMinus()
       .mul(smoothstep(.026,.29,p.y)).mul(.36)
-    const shadow = leg.select(shadeLeg,costume.x.equal(1).select(underArm,0))
+    const shadow = leg.select(shadeLeg,joint.equal(1).select(underArm,0))
     const tone = key.add(rake.mul(.048)).sub(shadow.mul(cloth.select(1,0))).toVar()
     const terminator = cloth.select(-.105,id.equal(2).select(-.33,-.29))
     const fill = smoothstep(terminator,terminator.add(.072),tone)
@@ -90,7 +95,7 @@ export function suitColor(worldNormal,impact,reach,guardState) {
     const cobalt=mix(vec3(.019,.065,.23),vec3(.026,.238,.735),fill)
     const blue=mix(cobalt,vec3(.098,.433,1),light)
     const lining=id.equal(6).select(.75,1)
-    const sleeve=costume.x.equal(3).or(costume.x.equal(9))
+    const sleeve=joint.equal(3).or(joint.equal(9))
     const cut=p.y.add(p.z.abs().mul(.51))
     const stripe=smoothstep(.018,.026,cut.add(.094).abs())
       .min(smoothstep(.018,.026,cut.add(.162).abs())).oneMinus()
@@ -99,15 +104,19 @@ export function suitColor(worldNormal,impact,reach,guardState) {
     const facingColor=mix(blue.mul(lining),ivory.mul(.94),shade.a)
     const trim=mix(vec3(.03,.074,.196),ivory,guardState.y)
     const jacket=mix(facingColor,trim,bands)
-    color.assign(mix(color,jacket,cloth.or(shade.a.greaterThan(.5)).select(guardState.x,0)))
+    // The King keeps his dark coat. Only the raised sleeves carry the
+    // cobalt guard and the recovery chevrons over his armor.
+    const arms=sleeve.or(joint.equal(4)).or(joint.equal(10))
+    const defend=guardState.x.mul(arms.select(1,impact.w.oneMinus()))
+    color.assign(mix(color,jacket,cloth.or(shade.a.greaterThan(.5)).select(defend,0)))
     color.mulAssign(costume.z)
     const hatch = smoothstep(.37,.74,grain).mul(close)
     const penumbra = smoothstep(.01,.31,tone.sub(terminator).abs()).oneMinus()
     color.mulAssign(hatch.mul(penumbra).mul(.81).oneMinus())
     // Retain a high paper value in shadow. The moving tie, collar
     // points and pen strokes remain independent layers over the panel.
-    const linen=costume.x.equal(1).and(id.equal(4))
-    const skin=costume.x.equal(2).and(id.equal(2))
+    const linen=joint.equal(1).and(id.equal(4))
+    const skin=joint.equal(2).and(id.equal(2))
     const paper=mix(vec3(.8),vec3(1),fill)
     color.assign(mix(color,paper,linen.select(impact.w,0)))
     color.assign(mix(color,mix(vec3(.54),vec3(1),fill),skin.select(impact.w.mul(.72),0)))
@@ -121,7 +130,7 @@ export function suitColor(worldNormal,impact,reach,guardState) {
     color.addAssign(vec3(.51).mul(window).mul(satin.select(1,0)))
     // A strip of paper just inside the inked silhouette suggests bounced
     // light along the shoulder, top of the head and crests of the sleeves.
-    const rim = costume.x.equal(2).and(satin).select(.45,.31)
+    const rim = joint.equal(2).and(satin).select(.45,.31)
     const edge = smoothstep(rim.sub(.07),rim,facing).oneMinus()
     const backlight = cloth.select(impact.w.mul(.78),0)
     const highlight = smoothstep(.1,.23,key).max(backlight)

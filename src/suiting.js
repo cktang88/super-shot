@@ -1,3 +1,4 @@
+import { ivory, vermilion, cobalt } from './boss-clothes.js'
 import { tiePattern } from './drape.js'
 
 // A cross-section of the black jacket in torso space. The open side
@@ -22,7 +23,7 @@ export function shirtFront(kind,opening=0) {
 
 // Seam coordinates share the chest sculpt's local millimetre space. The
 // fourth coordinate weights the hem deformation in the vertex shader.
-export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck,armored}) {
+export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck,armored,boss,twin}) {
   const coat=kind==='warden', short=kind==='runner', player=kind==='player'
   const {sin,cos,PI,sqrt,max}=Math
   const white=4, black=3, silk=5, wine=6, gold=7, scarlet=8
@@ -74,9 +75,10 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck,armored}) {
     const fold=pattern.map(([x,y])=>point(side*x*scale,y,9))
     const ridge = armored ? outer.map(([x,y,z,k])=>[x+side*6,y,z+4,k])
       : seams.map(y=>point(side*(spread(y)+Math.min(9,(y-belt)*.1)),y,17))
-    ribbon(line,ridge,short?scarlet:black,false)
-    ribbon(ridge,fold,facing,false,true)
-    strip(fold,side*5,0,11)
+    ribbon(line,ridge,boss==='king' ? cobalt : short ? scarlet : black,false)
+    const mirrored=boss==='twins' && (twin ? side<0 : side>0)
+    ribbon(ridge,fold,mirrored ? ivory : facing,false,true)
+    strip(fold,side*(boss==='king'?10:5),0,boss==='king' ? ivory : 11)
     // Notch and upper collar curl past the shoulder towards the nape.
     if (armored) {
       // A tapered satin notch stays outside the spreading seam.
@@ -214,9 +216,10 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck,armored}) {
   if(!player) {
     // Each vertex carries the index of its moving cross-section.
     const path=tiePattern(kind)
+    if(boss==='ghost') path.forEach(point=>point[3]*=1.86)
     const row=sign=>path.map(([x,y,z,w],i)=>[x,y+sign*w,z+sign*w*.5,2+i])
     const low=row(-1), high=row(1)
-    ribbon(low,high,11,false)
+    ribbon(low,high,boss==='ghost' ? vermilion : boss==='counter' ? ivory : 11,false)
     // A narrow silk reflection rolls along one folded edge.
     const fold=high.map(([x,y,z,k],i)=>[x,y-path[i][3]*.23,z+1,k])
     ribbon(high,fold,5,false)
@@ -232,7 +235,7 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck,armored}) {
   const outer=width-19
   const welt=[116,(116+outer)*.5,outer].map((x,i)=>point(x,439+i*4,10))
   strip(welt,0,-9,wine)
-  const square=armored ? silk : shirt
+  const square=boss==='king' ? cobalt : armored ? silk : shirt
   tri(point(119,440,12),point(outer-10,462,10),point(outer,447,12),square)
   tri(point(125,442,13),point(outer-28,466,10),point(outer-14,445,14),square)
 }

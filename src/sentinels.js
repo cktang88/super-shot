@@ -1,3 +1,4 @@
+import { homburg, scarf, stormCollar, ivory, vermilion } from './boss-clothes.js'
 import { Knockdown } from './knockdown.js'
 import { Drape } from './drape.js'
 import { graspTime, standTime } from './rearm.js'
@@ -23,11 +24,12 @@ const cache = new Map()
 // Each joint is cut from angular cross-sections in millimetres. Successive
 // rings turn slightly, giving each plane its own direction instead of forming
 // long vertical strips. The silhouette and material are shared across poses.
-function sculpt(kind,armored) {
+function sculpt(kind,armored,boss,twin) {
   const heavy = kind === 'warden', fast = kind === 'runner'
   const neighbours = new Map()
   const pos = [], joint = [], flow = [], chips = [], tint = [], codes = [], markings = []
-  let pivot = HIP, finger = 0
+  let pivot = HIP, finger = 0, underHat=false
+  const darkArm=twin ? 0 : SIDE
   function tri(a,b,c,value=1,lapel=false) {
     if (a===b || b===c || a===c) return
     const seed = (pos.length * .468232739) % 1
@@ -36,8 +38,14 @@ function sculpt(kind,armored) {
     // beyond its hue. Use whole strips so the trim deforms with the arm.
     const upper = pivot===ARM || pivot===ARM+SIDE
     const cuff = pivot===WRIST || pivot===WRIST+SIDE
-    const trim = (upper && mid[1] < -.105 && mid[1] > -.207 && value<1.5) ||
+    const trim = (upper && boss!=='tank' && mid[1] < -.105 && mid[1] > -.207 && value<1.5) ||
       (cuff && mid[1] < -.274 && value === (heavy ? 5 : 6))
+    let code=value<1.5 ? 0 : value===12 ? 11 : Math.round(value)
+    if (boss==='ghost' && code===0) code=ivory
+    // Opposite black sleeves, from shoulder cap to wrist.
+    if (boss==='twins' && code===0 &&
+        (pivot===ARM+darkArm || pivot===WRIST+darkArm || pivot===CAP+1-twin)) code=3
+    if (kind==='player') code=({0:9,6:3,8:10}[code] ?? code)
     for (const point of [a,b,c]) {
       markings.push(lapel ? 1 : trim ? 2 : value===12 ? 3 : 0)
       const [x,y,z,t=0] = point
@@ -45,11 +53,12 @@ function sculpt(kind,armored) {
       neighbours.get(point).push(joint.length)
       chips.push(...mid,seed)
       joint.push(pivot)
-      pos.push(x/1000,y/1000,z/1000)
+      // Tuck the tall quiff inside the felt crown. Leave the brow and
+      // temples below the brim at their original widths.
+      const hair=underHat ? 1-.32*min(1,max(0,(y-38)/34)) : 1
+      pos.push(x*hair/1000,y/1000,z*hair/1000)
       flow.push(finger ? -finger : t)
-      const code=value<1.5 ? 0 : value===12 ? 11 : Math.round(value)
-      // The player wears charcoal with a pale silk lining.
-      codes.push(kind==='player' ? ({0:9,6:3,8:10}[code] ?? code) : code)
+      codes.push(code)
       // Broad contact shadows at the armholes and inside the cuffs keep
       // the two overlapping red sleeves legible from across the floor.
       let shade=1
@@ -120,10 +129,15 @@ function sculpt(kind,armored) {
     [626,neck+5,70,-3]],20,1,.32)
   cut([[575,neck+29,78,-9],[611,neck+12,74,4],[641,neck-2,68,16],
     [681,neck-7,62,27],[712,neck-4,61,39],[747,neck+1,62,47]],18,2,.16)
-  suiting({kind,cut,tri,ribbon,waist,width,bulk,neck,armored})
+  suiting({kind,cut,tri,ribbon,waist,width,bulk,neck,armored,boss,twin})
+  if(boss==='tank') stormCollar({ribbon})
+  if(boss==='ghost') scarf({ribbon})
 
   pivot = FACE
+  underHat=boss==='king'
   portrait({kind,cut,ribbon,tri})
+  underHat=false
+  if(boss==='king') homburg({tri,ribbon})
 
   for(const s of [-1,1]) {
     const j=s===-1?0:SIDE
@@ -143,6 +157,15 @@ function sculpt(kind,armored) {
     sleeve([[-354,28,35],[-338,45,49],[-312,52,54],[-289,57,54,3],[-267,53,53,4],
       [-244,55,58,4],[-194,63,67,7],[-149,65,70,7],[-112,65,70,5],
       [-68,68,71,4],[-38,71,76,1],[-4,75,80],[23,72,74],[46,60,62,0,-4*s],[63,40,46,0,-11*s],[73,22,26,0,-22*s]])
+    if(boss==='tank' || boss==='twins') {
+      const tank=boss==='tank'
+      // The stripes lie on the outside of the sleeves with a rolled lip.
+      for(const y of tank ? [-224,-180,-136] : [-172,-132]) {
+        const r=(y===-224 ? 76 : 84)*bulk
+        cut([[y-10,r-3,r,4],[y-8,r+1,r+4,4],[y+9,r+1,r+4,4],[y+11,r-3,r,4]],
+          18,tank ? vermilion : ivory,.05)
+      }
+    }
     pivot = CAP+(s===-1?0:1)
     // The inner seam holds the top of the jacket against the clavicle
     // while the continuous sleeve turns around it.
@@ -151,6 +174,12 @@ function sculpt(kind,armored) {
     pivot = WRIST+j
     sleeve([[-318,34,33],[-299,36,37],[-295,40,40],[-264,41,43],[-234,40,42],
       [-188,46,50],[-121,55,57],[-77,61,62],[-42,60,59],[-30,55,53],[-17,57,55],[21,48,49],[39,32,35]])
+    if(boss==='counter') {
+      // Extra long folded shirt cuffs, dark satin edging and woven stripe.
+      cut([[-276,47,49],[-270,51,53],[-208,55,56],[-177,54,55]],16,ivory,.04)
+      cut([[-262,53,55],[-255,54,56]],16,11,.04)
+      cut([[-188,56,58],[-178,56,58]],16,11,.04)
+    }
     // Overlapping cuff and ivory shirt stay visible during elbow flexion.
     cut([[-321,34,34],[-308,39,39],[-293,41,41]],16,fast?3:4,.1)
     cut([[-299,42,42],[-294,43,43],[-274,44,45]],16,heavy?5:6,.1)
@@ -350,10 +379,10 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
     shoulders:pair(ARM),elbows:pair(WRIST),hands:pair(HAND),opening:0}
   root.name = kind
   const feet = [new THREE.Object3D(),new THREE.Object3D()]
-  let mesh, drape, impact, guardState
-  const costume=armored=>{
-    const key=armored ? kind+'-black' : kind
-    if(!cache.has(key)) cache.set(key,sculpt(kind,armored))
+  let mesh, drape, impact, guardState, dressedAs, partner=0
+  const costume=(armored,boss,twin)=>{
+    const key=kind+(armored ? '-black' : '')+(boss ? '-'+boss+(boss==='twins' ? twin : '') : '')
+    if(!cache.has(key)) cache.set(key,sculpt(kind,armored,boss,twin))
     return cache.get(key)
   }
   if(!poseOnly) {
@@ -380,7 +409,7 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
     id = 0, time = 0, clothTime=time, windStrength=1, phase = 0, speed = 0, charge = 0, attack = 0,
     stun = 0, armed = true, armored = false, aim = 0, death = 0, strafe = 0, melee = fast || heavy, pose, collapse,
     kind: item = 'pulse', gait, reel, pickup, pos, dead = death>0, firingPose,
-    deflector = false, guard = 0, guardPrep = 0, guardPoint, knockdown, entryPose,
+    boss, twin = 0, deflector = false, guard = 0, guardPrep = 0, guardPoint, knockdown, entryPose,
   } = {}) {
     if(dead && down && knockdown) {
       // Break the ink silhouette apart exactly where it was struck.
@@ -812,7 +841,11 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
     // surface travel together through slow motion and replay.
     landmarks.opening=armored ? ramp(.11+.06*breath+move*(.56+.25*sin(2*phase-.8))+.31*stun+.14*focus) : 0
     if(poseOnly) return
-    if(!!impact.value.w!==armored) mesh.geometry=costume(armored)
+    if(!!impact.value.w!==armored || dressedAs!==boss || partner!==twin) {
+      mesh.geometry=costume(armored,boss,twin)
+      dressedAs=boss
+      partner=twin
+    }
     guardState.value.set(Number(deflector),1-ramp(guard/.12),landmarks.opening)
     drape.update(clothTime,id,windStrength,root.rotation.y+torso.rotation.y,pos,move,strafe,turn,stun)
     const openHand = pickup && !pickup.held ? .6*scoop : blend*(dead ? 1 : ramp(stun*1.86))
