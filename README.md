@@ -1,104 +1,146 @@
 # Last Shot
 
-A first-person city thriller in black ink, vermilion and warm paper. Stand still to slow the world to 7% speed. Each enemy forms over five seconds, with a band of heat rising from their feet to their head. Press P or Esc to pause. Move to accelerate time, dash through a glass partition, or knock an item loose and catch it before it lands.
+**[Play in your browser](https://cktang88.github.io/super-shot/)** · [Controls](#controls) · [Locations and modes](#locations-and-modes) · [Graphics and sound](#graphics-and-sound) · [Run locally](#run-locally)
 
-![The opening encounter on Rooftop, captured in the game](docs/gameplay.webp)
+A first-person city thriller drawn in black ink and vermilion. Stand still and the world slows to **7% speed**. A shot is still coming your way. Step aside, toss a mug and catch what your opponent drops before it hits the floor.
 
-## Play
+[![Rooftop, Level 1 on High graphics. Two red suits approach across a reflective roof beside shattered glass.](docs/gameplay.webp)](https://cktang88.github.io/super-shot/)
 
-[Play Last Shot on GitHub Pages](https://cktang88.github.io/super-shot/)
-
-Run `npm ci` and `npm run dev` with Node.js 22.12 or later, then open [localhost on port 3000](http://localhost:3000/). A current browser with WebGPU or WebGL2 is required. Use `npm run package` to create a self-contained `dist/Last-Shot.html` with the game, fonts, previews and license notices embedded. That command also builds the static site in `dist/`.
-
-**Play** starts on Rooftop. **Locations** lets you choose any of the 18 levels. Each location has three levels of three waves each. Clear a level to move to the next one in the same location. After level three, you can continue to the next location. A check mark records each clear for the selected difficulty and mode.
-
-- **Scripted** uses timed groups and hand-picked entrances. Some enemies follow a route across the scene before turning to face you. Getting close can attract their attention earlier.
-- **Shuffle** varies the entrances, roles and timing for the selected level. A replay uses the same random seed.
-- **Endless** keeps adding waves and restores one life after every third clear.
-
-Starting in level two, watch for **black suits** with ivory lapels and red armbands. The first hit breaks their armor and turns the suit red. Until then they keep moving and holding their item, even if you hit them with a thrown object. An entire spread counts as one impact against armor. Once the suit turns red you can disarm or stagger them normally.
-
-| Location | What to look for |
-| --- | --- |
-| Rooftop | An opening near miss, a glazed nursery and a nearby blade |
-| High Line | A passing train and a glazed ticket hall |
-| The Works | Concrete columns, open construction bays and a returning disc |
-| Headquarters | An office atrium with three routes up to the crossing |
-| Northbank | Teller windows, a central staircase and a wraparound mezzanine |
-| Canal Street | A subway concourse, platform stairs and an overhead footbridge |
-
-[Rain and indoor lighting](docs/weather.webp) · [All six locations in Red Ink](docs/locations.webp) · [Floorplans and sightlines](docs/sightlines.svg) · [The Rooftop art reference](docs/art/rooftop-red-ink.png)
-
-Each new run on Rooftop, High Line or The Works has a 25% chance of rain. Replays preserve the weather. Watch for splashes on exposed flooring and drifts of dust under the indoor lights.
-
-### Earlier builds and motion studies
-
-The following videos and model comparisons show the animation work before Red Ink. [Pickup locations](docs/pickups.webp) and [side routes](docs/routes.webp) also use the earlier palette.
-
-[Compare the old and new character motion](docs/stride.mp4) side by side. The 30 fps clip isolates five movements on a plain stage so you can see foot contact, shoulder rotation and elbow movement. Both characters use the same earlier prop designs.
-
-[Watch the fall and retry](docs/fall.mp4) · [Motion studies](docs/references.md#stumble-and-landing) · [Compare prop silhouettes](docs/profiles.jpg)
-
-On your last hit, the camera pulls back to show the stumble and landing. **Enter**, **Space** or **Esc** skips to results. Press **R** during the fall or select **Try again** to drop into the same level. The entrance clock starts when control returns. The system reduced-motion setting skips both camera moves. The clip cuts straight to retry and hides the interface.
-
-[Earlier footage of a slow throw, midair catch and enemy pickup on Rooftop](docs/recovery.mp4). This 30 fps capture uses the game renderer with the HUD hidden. Audio was rendered from the same gameplay events.
-
-[Earlier footage of the countdown, mug throw, midair catch and kick on Rooftop](docs/rooftop.mp4) in a continuous 30 fps WebGPU capture at normal game speed with the HUD hidden. The sound comes from the game’s Web Audio synthesizer, rendered offline from the same input sequence.
+Choose **Play** to start on Rooftop or **Locations** to jump into any of the **18 levels**. You need a browser with WebGPU or WebGL2 and graphics acceleration enabled.
 
 ## Controls
 
-| Action | Keyboard and mouse |
+| Action | Keyboard and mouse | Touch |
+| --- | --- | --- |
+| Move | WASD | Left stick |
+| Look | Mouse or arrow keys | Swipe |
+| Fire or strike | Left click or Enter | Fire |
+| Take, disarm or catch | E | Grab |
+| Throw | Right click or Q | Toss |
+| Punch or reflect a shot | F | Parry |
+| Kick or break glass | V | Kick |
+| Dash | Shift | Dash |
+| Jump | Space | Jump |
+| Crouch | C | — |
+| Pause | Esc or P | Pause |
+| Retry | R | Pause → Restart |
+
+### Your first wave
+
+1. **Watch the floor.** Heat and sparks mark an entrance. The figure takes five seconds of active play to form, even in slow motion. White arrows point to entrances out of sight. Blocking a spot moves the entrance and restarts the warning.
+2. **Read the trails.** Moving brings the world up to 74% speed. Turning and attacking also speed it up. Your shots travel at the same speed as incoming shots. A bright flash marks the spot an opponent has targeted.
+3. **Look for ivory diamonds.** They mark items you can take. There are no reloads. Swap an empty item for a fresh one or throw it. Mugs, cans, books, staplers, handsets and bricks work too.
+4. **Catch the drop.** A thrown object staggers an unarmored opponent and knocks their item loose. When **Catch** appears, press **E** or tap **Grab**. You need a clear path and must be within 1.5 game units. A disarmed opponent will eventually seek another item.
+
+<details>
+<summary>Timing, special items and armor</summary>
+
+Shots travel 7.5 units per world second. That works out to 0.525 units per real second at rest and 5.55 at full movement speed. Most throws travel at up to 6.6 units per world second. Bricks travel at 5.8, and the disc travels at 7.2 outbound and 7.4 on return.
+
+A bottle can stagger a group. The disc returns to an empty hand automatically. Walls and intact glass block midair catches.
+
+From level two onward, **black suits** with ivory lapels and red armbands resist disarms and stagger. One hit breaks their armor and turns the suit red. A whole spread counts as one hit.
+
+</details>
+
+## Locations and modes
+
+Each location has three levels, each with three waves. The numbers below are total opponents across those waves. Clear a level to advance or select any level from **Locations**.
+
+| Location | Level 1 | Level 2 | Level 3 | Landmarks |
+| --- | ---: | ---: | ---: | --- |
+| Rooftop | 11 | 15 | 18 | Glass nursery and rooftop equipment |
+| High Line | 14 | 18 | 21 | Passing train and ticket hall |
+| The Works | 18 | 21 | 24 | Concrete columns and open construction bays |
+| Headquarters | 18 | 21 | 24 | Office atrium with three routes upstairs |
+| Northbank | 19 | 22 | 25 | Teller windows and a wraparound mezzanine |
+| Canal Street | 18 | 21 | 25 | Platform stairs and an overhead footbridge |
+
+[See all six opening views](docs/locations.webp) · [Explore the floor plans and sightlines](docs/sightlines.svg)
+
+- **Scripted** follows timed entrances and patrol routes. Later groups may wait for you to clear part of the wave.
+- **Shuffle** varies entrances, roles and timing while keeping the level’s wave sizes.
+- **Endless** adds escalating waves and restores one life every three waves, up to your starting total.
+
+Choose difficulty in **Settings** before starting. **Rookie** gives you four lives, **Standard** two and **Expert** one. The Locations screen tracks clears and best scores separately by mode and difficulty.
+
+### Retry and replay
+
+On your last hit, the camera pulls overhead. Press **R** during the fall to retry, or **Enter**, **Space** or **Esc** to skip to results. Your system’s reduced-motion setting skips the fall and return camera moves.
+
+Choose **Watch replay** on the results screen to see your last run with quiet moments compressed. The replay preserves your inputs, entrances and weather for runs up to 60,000 recorded frames. Press **Space**, **Enter** or **Esc** to exit.
+
+## Graphics and sound
+
+[![Rain on Rooftop, High Line and The Works alongside the indoor lighting at Headquarters, Northbank and Canal Street](docs/weather.webp)](docs/weather.webp)
+
+Each outdoor run has a **25% chance of rain**. Drops stop at cover and ripple on exposed floors. Wind catches jacket hems and ties. Indoors, dust drifts through light from office skylights, bank windows and station fixtures.
+
+| Settings → Graphics | What changes |
 | --- | --- |
-| Move and look | WASD and mouse, or arrow keys to look |
-| Fire or strike | Left click or Enter |
-| Disarm, take or catch | E |
-| Throw | Right click or Q |
-| Punch or reflect a shot | F |
-| Kick or break glass | V |
-| Dash, jump, crouch | Shift, Space, C |
-| Retry or pause | R to retry, Esc or P to pause |
+| Automatic | Selects Low for software rendering, Medium for coarse pointers and High otherwise |
+| Low | Keeps the ink treatment, weather and lower-resolution floor reflections |
+| Medium | Adds indirect light, glare, sunbeams and screen-space reflections on metal and upper floors |
+| High | Improves reflection detail and adds denoised ambient occlusion and FXAA |
 
-On a touchscreen, drag the left stick to move and swipe to look. Use the labeled buttons for actions. On desktop, try **E** up close to disarm a figure and **E** again to make an airborne catch. The crimson trails show incoming shots. Black objects with an ivory diamond can be picked up.
+**Print effects** controls grain, halftone, lens distortion and light effects. **Camera shake** has its own switch. The renderer processes light in HDR and outputs a standard dynamic range image.
 
-Both sides’ shots travel at 7.5 units per world second. At rest they cover 0.525 units per real second. Running brings the world up to 74% speed, or 5.55 units per real second. Aim ahead of moving targets. Entrance effects run on active play time and freeze on pause. White arrows brighten as hidden enemies form. If someone blocks a marked spot, the replacement entrance gets a fresh five seconds.
+The original score cycles through [Blacktop](src/music/blacktop.mp3), [Deadline](src/music/deadline.mp3) and [First Light](src/music/first-light.mp3). The beat stays steady as time slows. Adjust **Music** independently of **Master volume**. [Read how the tracks were made and selected](tools/score/README.md).
 
-Move within 1.5 units of an airborne item to see **Catch**. Press **E** or tap **Grab** before the item leaves reach. Walls and intact glass block a catch. The returning disc still catches itself if your hands are empty.
+## Run locally
 
-The bright flash marks the point an enemy has committed to. A short sidestep can clear an entire three-shot burst. Enemies take turns making that final commitment. Several shots can still be in the air together, so look for a solid corner before you move.
+Run these commands from the repository root with Node.js 22.12 or later.
 
-Most throws travel at up to 6.6 world units per second. Bricks travel at 5.8, and the disc travels at 7.2 on the way out and 7.4 on the way back. Give a moving target more lead than you would for a shot.
+```sh
+npm ci
+npm run dev
+```
 
-There are no reloads. Throw an empty item or swap it for something nearby. Look for mugs, cans, books, staplers, handsets and bricks on the ground, desks, benches and rooftop equipment. Left click or press **Q** to throw one. A thrown item interrupts an armed opponent, sends their item tumbling toward you and makes them stumble. Watch for **Catch** after impact. A second throw or a kick can finish an unarmed enemy. The bottle can stagger a group and the disc still returns.
+Open [localhost on port 3000](http://localhost:3000/).
 
-Leave a disarmed enemy alone and they will look for the nearest unclaimed blade, bat or loaded firearm by walking distance. You can take the item until their hand reaches it. If you do, they will search again. Office supplies, bottles and discs remain available to you.
+| Command | Result |
+| --- | --- |
+| `npm test` | Checks simulation, campaign clears, motion, framing, weather and replays |
+| `npm run build` | Replaces `dist/` with the static site |
+| `npm run preview` | Serves the built site locally |
+| `npm run package` | Builds the site and creates `dist/Last-Shot.html` for offline play with embedded assets, music, fonts and license notices |
 
-[Earlier footage of a mug hit, midair catch and recovery on Rooftop](docs/stagger.mp4). The HUD is hidden for a clear view of the footwork.
+## Development and references
 
-After a run, **Watch replay** resimulates the same inputs and random seed with pauses compressed. Replay is available for the most recent run up to 60,000 captured frames. Press Space or Esc to skip.
+<details>
+<summary>Rendering, animation and game systems</summary>
 
-## Rendering and development
+- **Rendering** — [Three.js r187](https://threejs.org/) and the [TSL pipeline](src/pipeline.js) combine the world and foreground in linear light. The [print pass](src/print.js) separates the inks and draws contours from depth. [GT-VBAO](https://github.com/norio/three-gtvbao) supplies ambient occlusion on High.
+- **Materials and light** — [Scanned textures](docs/textures.md) supply roughness and height data for concrete, marble, paint and steel. [Surface lighting](src/highlights.js) uses height gradients to shade fine relief. [Planar floor reflections](src/reflection.js) can show offscreen objects. Screen-space reflections only see what the main camera sees.
+- **Atmosphere** — [Rain](src/rain.js), [haze and wear](src/atmosphere.js), [indoor shafts](src/shafts.js) and [daylight](src/sunlight.js) share the ink palette. See the [weather studies](docs/references.md#weather-wear-and-light).
+- **Characters** — [Footwork](src/gait.js), [tailoring](src/suiting.js), [wind and fabric motion](src/drape.js), [portraits](src/portrait.js) and [hands](src/relics.js) shape each pose. The [live title scene](docs/title.webp) uses the gameplay rig.
+- **Simulation** — [Player and world clocks](src/game.js), [encounter scripts](src/encounters.js), [collision](src/space.js), [pursuit](src/navigation.js), [item recovery](src/rearm.js) and [replay](src/replay.js) govern each run.
 
-![The live title scene, rendered with the same character rig as gameplay](docs/title.webp)
+</details>
 
-- [Simulation](src/game.js) runs movement, projectiles, encounters and breakables on separate player and world clocks. [Collision and routing](src/space.js) cover stairs, raised floors and the space beneath them. [Item recovery](src/rearm.js) uses the same routes. [Pursuit](src/navigation.js) accounts for other characters and tight corners. Run `node tools/layout.mjs` to check the floors and redraw the sightline plans.
-- Run `node tools/pursuit.mjs` to simulate a runner pursuing a stationary player at 30 Hz. The check visits each ordered pair of spawn and starting points, then tests wall contacts. It counts failed approaches and direction changes greater than 120° in one frame.
-- [Encounter scripts](src/encounters.js) set group timing, entrances and opening routes. Reinforcements in levels two and three wait for both their scheduled time and enough eliminations to keep the combined number of announced and active opponents at five or fewer.
-- [Entrance cues](src/arrival.js) use a rising reveal on the character, clothing and held object, with a heated floor and sparks. [Footwork](src/gait.js) tracks planted feet while the upper body turns. [Tailoring](src/suiting.js), [fabric shading](src/fabric.js) and [portraits](src/portrait.js) distinguish the three roles.
-- [Title](src/title.js), [characters](src/sentinels.js), [hands](src/relics.js), [prop designs](src/collection.js) and [locations](src/levels.js) use procedural geometry. The title tracks the pointer and respects reduced motion. [Web Audio](src/audio.js) combines synthesized effects with a [three-track original score](tools/score/README.md).
-- [Three.js r187](https://threejs.org/) uses WebGPU with a WebGL2 fallback. The [TSL pipeline](src/pipeline.js) combines the world and foreground in linear light. [The print pass](src/print.js) reads their shared depth contours, separates the red and black inks, and adds paper grain and halftone to the washes. **Print effects** toggles screen tone, grain and edge distortion. The character, scenery and prop artwork remains inked at every setting.
-- [Planar reflections](src/reflection.js) use a second camera mirrored across the ground, so the floor can show moving figures and architecture outside the main view. The depth gap between the floor and the virtual image controls how sharply they meet. Higher quality settings raise reflection resolution. Medium and High add screen-space bounce light and ray-marched reflections for raised decks and metal surfaces. These rays only see objects in the camera view. The glare and daylight passes use the bright parts of the HDR scene and gaps in the skyline before conversion to a standard display. High adds denoised [GT-VBAO](https://github.com/norio/three-gtvbao) and FXAA.
-- [The live cover](src/title.js) uses a reverse portrait camera for the two large shards. During play, broken panes sample the current image with a different offset on each rotating facet. The [framing study](docs/references.md#field-of-view-and-motion) explains the 60° vertical field of view and how the two camera passes line up.
-- [Rain](src/rain.js) follows crosswinds and checks the cover above each impact. [Indoor shafts](src/shafts.js) follow the skylight, west windows and station fixtures. [Haze and surface wear](src/atmosphere.js) use the scene depth before the foreground is drawn. [Weather studies](docs/references.md#weather-wear-and-light) explain the visual references and approximations.
-- [Surface scan credits](docs/textures.md) explain how concrete, marble, painted panels and steel use measured diffuse, roughness and height data. [Surface lighting](src/highlights.js) uses height gradients to perturb the shading normal, with a separate specular response on metal. Run `node tools/materials.mjs` with `@napi-rs/canvas` installed to check UVs and metal tags in all six locations. [Arena dimensions](docs/scale.md) list the references for furniture, stairs and props.
-- `npm test` runs the framing, simulation and replay tests. These include an input-driven clear on all three difficulty settings for every location. `npm run build` produces the static site and replaces the contents of `dist/`.
-- [Reference notes](docs/references.md) cover motion, color and level studies. [Project skills](.agents/skills) and [Codex agents](.codex/agents) cover shader development, animation review, gameplay QA and independent playtesting.
+<details>
+<summary>Map checks and visual review</summary>
 
-### Art review
+| Command | Check |
+| --- | --- |
+| `node tools/layout.mjs` | Inspect floors and regenerate the sightline plans |
+| `node tools/pursuit.mjs` | Simulate pursuit at 30 Hz and report failed routes and abrupt turns |
+| `node tools/materials.mjs` | Validate triangle area, UVs and metal tags across all six locations. Requires `@napi-rs/canvas` |
+| `node tools/compare-art.mjs --quality high` | Capture live Rooftop gameplay beside the [original ink reference](docs/art/rooftop-red-ink.png). Requires Playwright and Chromium |
 
-With Playwright and Chromium installed, run `node tools/compare-art.mjs` to pair
-the live Rooftop opening with the [ink reference](docs/art/rooftop-red-ink.png).
-Use `--quality high` to include HDR glare and screen-space light bounce. Use
-`--local` after `npm run package` to compare a local build. See
-[the reviewer instructions](.codex/agents/last-shot-playtest-judge.toml) for the
-motion checks. The HDR stage processes linear light internally and delivers an
-SDR print in the browser.
+For a local comparison, run `npm run package` first and add `--local` to the comparison command. Open `side-by-side.png` for the full frames and `detail-sheet.png` for matching close-ups.
+
+[Reviewer instructions](.codex/agents/last-shot-playtest-judge.toml) · [Project skills](.agents/skills) · [Agents](.codex/agents) · [Arena dimensions](docs/scale.md) · [Motion and art references](docs/references.md)
+
+</details>
+
+<details>
+<summary>Earlier footage and design studies</summary>
+
+These clips and stills predate the current red-ink treatment. They document movement, timing and layout changes.
+
+- [Character motion comparison](docs/stride.mp4) · [Fall and retry](docs/fall.mp4) · [Landing study](docs/references.md#stumble-and-landing)
+- [Rooftop opening](docs/rooftop.mp4) · [Midair catch and recovery](docs/recovery.mp4) · [Stagger and follow-through](docs/stagger.mp4)
+- [Prop silhouettes](docs/profiles.jpg) · [Pickup locations](docs/pickups.webp) · [Side routes](docs/routes.webp)
+
+</details>
