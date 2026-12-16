@@ -1,3 +1,4 @@
+import { encounter, restoreDiscoveries } from './discoveries.js'
 import { restoreCampaign, recordWin, collect, rewards, newRun, nextMission } from './campaign.js'
 import { bosses, bossFor } from './bosses.js'
 import { drawIntro } from './intro.js'
@@ -54,6 +55,7 @@ for(const key of ['scores','clears']) {
   if(!table || typeof table!=='object' || Array.isArray(table)) settings[key]={}
 }
 restoreCampaign(settings)
+restoreDiscoveries(settings)
 if (!Number.isInteger(settings.difficulty) || !difficulties[settings.difficulty]) settings.difficulty=1
 const save = () => {
   try { localStorage.setItem('last-shot',JSON.stringify(settings)) } catch {}
@@ -349,11 +351,17 @@ function notice(text) {
   $('#notice').textContent = text
   noticeEnd = game.real + 1.1
 }
+function discover(actor) {
+  if (encounter(settings.discoveries,level,actor)) save()
+}
 function event(name,data) {
   view.event(name,data,game)
   audio.event(name,data,game)
   switch(name) {
+    case 'spawn': discover(data); break
+    case 'rearm': discover(data.drop); break
     case 'bossIntro':
+      game.boss.actors.forEach(discover)
       resetInput()
       damage=hit=noticeEnd=messageEnd=0
       break
@@ -363,7 +371,7 @@ function event(name,data) {
     case 'armor': toast('Blocked  ·  Black suit',.6); break
     case 'hit': hit = .18; toast('Staggered'); break
     case 'kill': hit=.25; if(data.style) toast(data.style); break
-    case 'catch': if(!data.ground) toast('Air catch'); break
+    case 'catch': discover(data); if(!data.ground) toast('Air catch'); break
     case 'punchHit':
     case 'kickHit':
       if(data.knockdown) toast('Knockdown')
@@ -393,6 +401,7 @@ window.addEventListener('pointermove',e=>{
 })
 
 function enterPlay() {
+  discover(game.item)
   mode='play'
   view.resetTime=null
   updateHud(0)
@@ -839,6 +848,7 @@ function frame(now) {
     input.activeSeconds=elapsed
     const world=tape.record(game,dt,input)
     const target=game.target()
+    if (target) discover(target.obj)
     view.render(game,dt,world,input,settings,target)
     $('#hud').hidden=!!game.intro
     if(!game.intro) updateHud(dt,target)
