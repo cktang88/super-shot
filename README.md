@@ -194,7 +194,7 @@ Each outdoor run has a **25% chance of rain**. Drops stop at cover and ripple on
 
 **Print effects** controls grain, halftone, lens distortion and light effects. **Camera shake** has its own switch. The renderer processes light in HDR and outputs a standard dynamic range image.
 
-The original score cycles through [Blacktop](src/music/blacktop.mp3), [Deadline](src/music/deadline.mp3) and [First Light](src/music/first-light.mp3). The beat stays steady as time slows. Adjust **Music** independently of **Master volume**. [Read how the tracks were made and selected](tools/score/README.md).
+Each location has its own [original track](tools/score/README.md), including Rehearsal. Listen for its piano theme returning as a synth hook on Rooftop. The music continues across retries and crossfades when you change maps. The beat stays steady as time slows. Each miniboss has a separate live arrangement that builds from its entrance motif. Adjust **Music** independently of **Master volume**.
 
 ## Run locally
 
@@ -212,7 +212,7 @@ Open [localhost on port 3000](http://localhost:3000/).
 | `npm test` | Checks simulation, campaign clears, motion, framing, weather and replays |
 | `npm run build` | Replaces `dist/` with the static site |
 | `npm run preview` | Serves the built site locally |
-| `npm run package` | Builds the site and creates `dist/Last-Shot.html` for offline play with embedded assets, music, fonts and license notices |
+| `npm run package` | Creates `dist/pages/` for hosting with on-demand music and `dist/Last-Shot.html` for offline play with all music, fonts and license notices embedded |
 | `node tools/check-hud.mjs` | Checks the packaged boss HUD against touch controls at eight phone sizes. Requires Playwright and Chromium. |
 
 ## Development and references
