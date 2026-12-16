@@ -42,8 +42,10 @@ test('no number of nonlethal throws or bare strikes can finish a disarmed target
     for(const kind of ['kick','punch']) {
       game.strikeImpact(kind)
       assert.equal(e.life,1)
-      assert.ok(e.reel.melee && !e.dead)
+      assert.ok(e.knockdown && !e.dead)
     }
+    for(let frame=0;frame<190;frame++) game.stepEnemy(e,1/60,1/60)
+    assert.ok(!e.knockdown && !e.dead)
   }
   assert.equal(game.kills,0)
   assert.equal(game.score,50)

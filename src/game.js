@@ -1,6 +1,8 @@
 import { LooseItems } from './loose.js'
 import { steerEnemy, followPatrol } from './navigation.js'
 import { recoverItem } from './rearm.js'
+import { landing, prone, touchesActor } from './landing.js'
+import { knockdownTime } from './knockdown.js'
 import { Gait } from './gait.js'
 import { Space, vec, clamp, up, flat } from './space.js'
 
@@ -292,13 +294,19 @@ export class Game {
   }
 
   // Unarmed strikes and ordinary thrown items cannot remove health.
-  // A second contact interrupts recovery but never awards a second disarm.
+  // Only a bare follow-up during a stagger can start a knockdown.
   stagger(e,dir,kind,point) {
+    if(e.knockdown) return
     const melee=kind==='punch' || kind==='kick'
+    const topple=melee && e.stun>0
     // Save the approach in the actor's frame. Looking away after release
     // must not redirect either the recoil or the step that catches it.
     const push=flat(dir).normalize()
     if(!push.lengthSq()) push.copy(flat(e.pos.clone().sub(this.pos))).normalize()
+    if(topple) {
+      e.knockdown=landing(this,e.pos,push)
+      push.copy(e.knockdown.axis)
+    }
     const c=Math.cos(e.gait.yaw), s=Math.sin(e.gait.yaw)
     const lateral=push.x*c-push.z*s, back=-push.x*s-push.z*c
     const side=(point.x-e.pos.x)*push.z-(point.z-e.pos.z)*push.x
@@ -314,8 +322,13 @@ export class Game {
       loose.vel.z-=push.x*2.85*scatter
     }
     const duration=kind==='kick' ? .85 : kind==='punch' ? .69 : .56+.24*force
-    e.reel={back,lateral,turn,force,duration,melee}
-    e.push=push.multiplyScalar(kind==='kick' ? 5.35 : kind==='punch' ? 3.2 : 3.26*force)
+    if(topple) {
+      Object.assign(e.knockdown,{back,lateral,turn})
+      // Blend the rise into a planted stance, never the interrupted step.
+      e.gait=new Gait(e,e.pos.clone().add(vec(s,0,c)))
+    }
+    e.reel=topple ? null : {back,lateral,turn,force,duration,melee}
+    e.push=push.multiplyScalar(topple ? 3 : kind==='kick' ? 5.35 : kind==='punch' ? 3.2 : 3.26*force)
     e.attack=e.charge=e.speed=e.strafe=e.path=e.burst=0
     e.flyby=e.patrol=e.lock=e.pickup=e.seek=null
     e.stun=1
@@ -323,7 +336,7 @@ export class Game {
     this.focus=Math.max(this.focus,.24)
     this.beat=Math.max(this.beat,.18)
     if (loose) this.score+=50
-    if (melee) this.emit(kind+'Hit',{enemy:e,loose,pos:point,dir,disarmed:!!loose})
+    if (melee) this.emit(kind+'Hit',{enemy:e,loose,pos:point,dir,disarmed:!!loose,knockdown:topple})
     else if(loose) this.emit('disarm',{enemy:e,loose,pos:e.pos,dir,thrown:true})
     return scatter
   }
@@ -361,7 +374,7 @@ export class Game {
     e.attack = 0
     e.wait = .45
     e.stun = 1
-    const pos = up(e.pos, 1.23)
+    const pos = up(e.pos, 1.23-prone(e))
     if (e.life > 0) {
       this.emit('hit', { pos, dir, enemy: e, style })
       return
@@ -483,17 +496,23 @@ export class Game {
   // Resolve range, cover and facing at extension. A missed windup
   // still spends the recovery time on the player's real-time clock.
   strikeImpact(kind) {
-    const kick=kind==='kick', reach=kick ? 2.35 : gear.fists.range
-    if (!kick && this.parry(reach+.65)) return
+    const kick=kind==='kick', reach=kick ? 1.95 : 1.75
+    if (!kick && this.parry(gear.fists.range+.65)) return
     const dir=this.dir, origin=kick ? up(this.eye,-.5) : this.eye
     const sweep=dir.clone().multiplyScalar(reach)
     const barrier=this.scenery.first(origin,sweep,kick ? .19 : .14,Math.min(1,this.space.trace(origin,sweep,.09)))
     let nearest=barrier ? origin.distanceTo(barrier.point) : reach
     let target,point
     for(const e of this.enemies) {
-      if(e.dead) continue
-      const p=up(e.pos,kick ? 1.04 : 1.2), ray=p.clone().sub(origin), distance=ray.length()
-      if(distance>nearest || ray.normalize().dot(dir)<(kick ? .68 : .52) ||
+      if(e.dead || e.knockdown) continue
+      // Test the torso at the height of the aim line. A fixed chest
+      // point would make a level punch miss at very close range.
+      const delta=e.pos.clone().sub(origin)
+      const range=horizontal(delta)
+      if(delta.x*dir.x+delta.z*dir.z<range*horizontal(dir)*Math.cos(Math.PI/6)) continue
+      const y=clamp(dir.y*range-delta.y,.65,1.62)
+      const p=up(e.pos,y), ray=p.clone().sub(origin), distance=ray.length()
+      if(distance>nearest || ray.normalize().dot(dir)<Math.cos(Math.PI/6) ||
         !this.space.clear(origin,p) || this.scenery.obstructs(origin,p)) continue
       nearest=distance
       target=e
@@ -606,7 +625,7 @@ export class Game {
     if (prop) this.scenery.break(prop.prop,prop.point,dir)
     for (const e of this.enemies) {
       if(e.dead) continue
-      const p=up(e.pos,1.2), d=p.clone().sub(eye)
+      const p=up(e.pos,1.2-prone(e)), d=p.clone().sub(eye)
       if (d.length()>reach || d.normalize().dot(dir)<.2 ||
         !this.space.clear(eye,p) || this.scenery.obstructs(eye,p)) continue
       this.hit(e,dir,kind==='maul' ? 2 : 1,'Cleave')
@@ -660,8 +679,20 @@ export class Game {
       return
     }
     if(e.guard) e.guard=dec(e.guard,dt)
-    e.stun = dec(e.stun, e.reel ? dt/e.reel.duration : dt*1.5)
-    if (!e.stun && e.reel) e.reel=null
+    if(e.knockdown) {
+      e.knockdown.time+=dt
+      e.stun=clamp(1-e.knockdown.time/knockdownTime)
+      if(!e.stun) {
+        e.knockdown=null
+        const yaw=e.gait.yaw
+        e.gait=new Gait(e,e.pos.clone().add(vec(Math.sin(yaw),0,Math.cos(yaw))))
+        e.searchAt=this.time+.2
+        e.wait=.36
+      }
+    } else {
+      e.stun=dec(e.stun,e.reel ? dt/e.reel.duration : dt*1.5)
+      if(!e.stun && e.reel) e.reel=null
+    }
     e.attack = dec(e.attack, dt * 2.75)
     if (e.flyby && !e.attack) e.flyby=null
     if (!e.burst && e.wait>0 && e.attack<.55) e.lock=null
@@ -678,7 +709,7 @@ export class Game {
       // Keep applying gravity if the step carried the actor off an edge.
       if (e.push.lengthSq()<.01 && e.pos.y===floor) e.push=null
     }
-    if (e.reel || e.stun > .15) { e.speed = 0; return }
+    if (e.knockdown || e.reel || e.stun > .15) { e.speed = 0; return }
     if ((e.kind==='fists' || e.pickup) && recoverItem(this,e,dt)) return
     // Commit to the point signalled by the glint. A burst shares one
     // world-space target, even when the player crosses the room mid-volley.
@@ -786,8 +817,7 @@ export class Game {
     }
     for (const e of this.enemies) {
       if (e.dead || b.hit.has(e.id)) continue
-      const offset = b.pos.clone().sub(e.pos)
-      if (offset.y < .02 || offset.y > 2.1 || horizontal(offset) > (e.type === 'warden' ? .53 : .435)) continue
+      if (!touchesActor(e,b.pos,e.type==='warden' ? .53 : .435,2.1,.02)) continue
       b.hit.add(e.id)
       if(this.deflect(e,b.pos,b.dir)) {
         this.glance(b,e.side)
@@ -893,7 +923,7 @@ export class Game {
       return
     }
     for (const e of this.enemies) {
-      if (e.dead || d.hit.has(e.id) || horizontal(e.pos.clone().sub(d.pos)) > .58 || d.pos.y > e.pos.y + 2.16 || d.pos.y < e.pos.y) continue
+      if (e.dead || d.hit.has(e.id) || !touchesActor(e,d.pos,.58,2.16)) continue
       const dir = d.vel.clone().normalize()
       d.hit.add(e.id)
       if(this.deflect(e,d.pos,dir)) {
@@ -1017,7 +1047,7 @@ export class Game {
     for (const e of this.enemies) {
       this.stepEnemy(e,world,dt)
       const facing=e.patrol?.goal || e.pickup?.drop.pos || (e.seek && e.goal) || e.flyby || e.lock || this.pos
-      e.gait.update(e,facing,world,this.space)
+      if(!e.knockdown) e.gait.update(e,facing,world,this.space)
     }
     for (const b of this.bolts) if (!b.remove) this.stepBolt(b,world)
     for (const d of this.drops) this.stepDrop(d,world,dt,true)

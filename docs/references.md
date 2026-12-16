@@ -126,6 +126,8 @@ The [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) provide
 
 [The game animation](../src/fall.js) uses those timings to drive the hips and upper body. The rig solves for the elbows and knees from separate hand and foot targets. The final contact point changes which foot steps out and how early the knees fold. The direction of travel and nearby walls determine which way the character turns and lands. The sequence runs at 79% of the studied speed, independently of the play clock.
 
+The [opponent knockdown](../src/knockdown.js) uses the hip and shoulder sequence from 90_18 for a backward fall and the staggered hand contacts from 90_16 for a forward fall. The [landing check](../src/landing.js) turns the fall along a wall or shortens the pose in tight spaces. The 1.3-second hold and hand-assisted rise are authored for the game. The rise blends into a planted stance before locomotion resumes.
+
 ### Backward balance recovery
 
 Item 5 of the [Mini-BESTest](https://www.bestest.us/files/7413/6380/7277/MiniBEST_revised_final_3_8_13.pdf) distinguishes a single corrective step from a recovery that needs several steps. [Research on step placement](https://doi.org/10.1109/86.750556) informed how we anticipate the moving body’s position. [Research on lateral stability](https://doi.org/10.1093/gerona/51a.6.m289) informed the smaller follow-up step.

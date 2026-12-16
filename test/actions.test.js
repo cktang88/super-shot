@@ -78,10 +78,11 @@ test('kick connects at extension, knocks back and cannot finish a staggered oppo
   game.kick()
   game.attack(true)
   assert.equal(game.kicking+game.punching,0)
-  game.update(kickDuration-kickContact-.35,idle)
+  // Close the gap created by the first kick.
+  game.update(kickDuration-kickContact-.35,{x:0,z:.3})
   game.kick()
   game.update(kickContact,idle)
-  assert.ok(!enemy.dead && enemy.reel.melee)
+  assert.ok(!enemy.dead && enemy.knockdown)
   assert.equal(game.score,50)
   assert.equal(game.item,held)
   assert.equal(events.filter(e=>e==='kickHit').length,2)

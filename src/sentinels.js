@@ -1,3 +1,4 @@
+import { Knockdown } from './knockdown.js'
 import { Drape } from './drape.js'
 import { graspTime, standTime } from './rearm.js'
 import { creases } from './creases.js'
@@ -355,14 +356,29 @@ export function createSentinel(kind = 'ranger') {
   // Disarming changes the animation set immediately. Capture the previous
   // body and end effectors, then blend those targets before solving the limbs.
   // A fatal hit also has its own clock during slow motion and hit-stop.
+  let down
   let prepared=0, reaction, wasDead=false, previousStun=0, previousGuard=0, previousFocus=0, previousStrafe=0
   const controls = [HIP,CHEST,FACE,HAND,HAND+SIDE,BOOT,BOOT+SIDE]
   function animate({
     id = 0, time = 0, clothTime=time, windStrength=1, phase = 0, speed = 0, charge = 0, attack = 0,
     stun = 0, armed = true, armored = false, aim = 0, death = 0, strafe = 0, melee = fast || heavy, pose, collapse,
     kind: item = 'pulse', gait, reel, pickup, pos, dead = death>0, firingPose,
-    deflector = false, guard = 0, guardPrep = 0,
+    deflector = false, guard = 0, guardPrep = 0, knockdown,
   } = {}) {
+    if(dead && down && knockdown) {
+      // Break the ink silhouette apart exactly where it was struck.
+      // Keep the last joint matrices, including a partially raised hand.
+      impact.value.x=.31+.52*death
+      impact.value.y=death
+      return
+    }
+    if(knockdown) {
+      if(down?.state!==knockdown) down=new Knockdown(knockdown,hip,torso,head,
+        [joints[BOOT],joints[BOOT+SIDE]],[joints[HAND],joints[HAND+SIDE]])
+      down.sample(pos,gait?.yaw ?? root.rotation.y)
+      pose=down.pose
+      collapse=down
+    } else down=null
     if (gait) {
       speed=gait.speed
       phase=gait.phase
@@ -682,7 +698,9 @@ export function createSentinel(kind = 'ranger') {
     for (const j of joints) j.updateMatrix()
     drape.update(clothTime,id,windStrength,root.rotation.y+torso.rotation.y,pos,move,strafe,turn,stun)
     const openHand = pickup && !pickup.held ? .6*scoop : blend*(dead ? 1 : ramp(stun*1.86))
-    impact.value.set(max(stun ** 12 * .62, death ? .31 + .52 * death : 0),
+    // The longer recovery must not extend the white contact flash.
+    const flash=knockdown ? max(0,1-knockdown.time/.64) : stun
+    impact.value.set(max(flash ** 12 * .62, death ? .31 + .52 * death : 0),
       death, collapse?.open ?? openHand, armored ? 1 : 0)
   }
   animate()

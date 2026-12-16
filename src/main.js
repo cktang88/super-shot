@@ -122,7 +122,7 @@ function show(name) {
         [['W A S D','Move'],['Mouse','Look'],['Left click','Fire or strike'],['Q / RMB','Throw item'],['V','Kick or break glass'],['E','Take or disarm'],['F','Punch or reflect'],['Shift','Dash'],['Space','Jump'],['C','Crouch'],['R','Retry'],['Esc','Pause'],['↑ ↓ ← →','Keyboard aim']]
       html = heading('How to play')+`<p>Stand still to slow time. Lead moving targets and parry red shots. No reloads. Move close to catch an item in midair.</p>
         <div id="binds">${binds.map(([k,v])=>`<div><kbd>${k}</kbd>${v}</div>`).join('')}</div>
-        <p>Punches and kicks stagger or disarm without killing. Allow time to wind up and recover. Only the Blade and Disc can kill when thrown.</p>
+        <p>Face a nearby opponent to punch or kick. Strike again during a stagger to knock them down. Only the Blade and Disc can kill when thrown.</p>
         <p>White arrows mark entrances. Enemies take five seconds to form. Black suits resist disarms until their armor breaks.</p>
         <p><strong class="blue">Blue suits</strong> deflect one shot or throw. Strike while their blue bar refills. Melee bypasses their guard.</p>
         ${action('gear','Loadout guide  →')}`
@@ -130,7 +130,7 @@ function show(name) {
     }
     case 'gear':
       html = heading('Loadout')+'<p>Grab a mug, soda can, handset, book, brick or stapler. Press '+(touch?'Fire or Toss':'left click or Q')+' to throw it. Mugs shatter on impact.</p><div id="catalog">'+
-        ['Five shots','Fires in a cone','Hold for automatic fire','Pierces multiple targets','Close parry, slash or throw','Sweeping strike','Stagger or disarm','Staggers a group','Returns to your open hand'].map((text,i)=>
+        ['Five shots','Fires in a cone','Hold for automatic fire','Pierces multiple targets','Face the shooter to reflect','Sweeping strike','Stagger or disarm','Staggers a group','Returns to your open hand'].map((text,i)=>
           `<div><strong>${Object.values(gear)[i].name}</strong>${text}</div>`).join('')+'</div>'
       break
     case 'settings':
@@ -299,7 +299,8 @@ function event(name,data) {
     case 'catch': if(!data.ground) toast('Air catch'); break
     case 'punchHit':
     case 'kickHit':
-      if(data.disarmed) toast('Disarmed')
+      if(data.knockdown) toast('Knockdown')
+      else if(data.disarmed) toast('Disarmed')
       break
     case 'disarm': toast('Disarmed'); break
     case 'deflect': toast('Deflected',.66,true); break
