@@ -79,13 +79,33 @@ export function makeDrop(d,release) {
   const halfHeight=(rx ? extents.z : extents.x)*.5
   const bed=profile?.height ?? halfHeight
   const shade = shadow()
+  const longAxis=vec()
+  let handoff
   const badge = new T.Sprite(marker)
   group.add(pivot,shade,badge)
   return { root:group, model, update(time,target,g) {
     group.position.copy(d.pos)
     const chosen = d === target, dist = g.eye.distanceTo(d.pos)
     group.visible = dist > .43 && (!d.swapped || d.age > .11)
-    if (d.ground) {
+    if (d.orientation) {
+      // Fade the hand or directed throw into the free body's motion only
+      // once. The same transform then drives impact, rocking and sleep.
+      if (!handoff) handoff=pivot.quaternion.clone()
+      const t=T.MathUtils.smoothstep(d.looseAge,0,.084)
+      pivot.quaternion.copy(d.orientation)
+      group.position.y=d.centerY+.0015
+      pivot.scale.copy(unit)
+      if (t<1) {
+        if (release && !d.playerThrown) {
+          group.position.addScaledVector(release.offset,1-t)
+          pivot.scale.copy(release.scale).lerp(unit,t)
+          pivot.quaternion.copy(release.rotation).slerp(d.orientation,t)
+        } else if (d.playerThrown) {
+          pivot.quaternion.copy(handoff).slerp(d.orientation,t)
+          pivot.scale.copy(unitDrop).lerp(unit,t)
+        }
+      }
+    } else if (d.ground) {
       if (landed===undefined) {
         landed=time
         settle=d.age>0 ? pivot.quaternion.clone() : null
@@ -113,7 +133,20 @@ export function makeDrop(d,release) {
     badge.position.y = pivot.position.y + (d.ground ? bed+.16 : .4)
     badge.scale.setScalar(clamp(.021*dist,.087,.23))
     shade.visible = d.ground
-    if (d.ground) {
+    if (d.orientation) {
+      const height=d.centerY-d.bottom
+      const gap=Math.max(0,d.bottom-d.support)
+      shade.visible=gap<.32
+      if (shade.visible) {
+        longAxis.set(0,0,1).applyQuaternion(d.orientation)
+        const length=disc ? extents.x : extents.z*Math.hypot(longAxis.x,longAxis.z)
+        const width=disc ? extents.x : Math.max(extents.x,extents.y)
+        shade.position.y=d.support-group.position.y+.004
+        shade.rotation.set(-Math.PI/2,Math.atan2(longAxis.x,longAxis.z),0,'YXZ')
+        shade.scale.set(width*1.54+gap,Math.max(width,length)*1.44+gap,1)
+      }
+      badge.position.y=height+.16
+    } else if (d.ground) {
       shade.position.y = (d.surfaceOffset ?? 0)-.236
       const length=disc || upright ? extents.x : extents.z
       shade.scale.set(profile ? .24 : extents.y*1.52,profile ? .32 : length*1.46,1)

@@ -1,3 +1,4 @@
+import { LooseItems } from './loose.js'
 import { steerEnemy, followPatrol } from './navigation.js'
 import { recoverItem } from './rearm.js'
 import { Gait } from './gait.js'
@@ -747,55 +748,53 @@ export class Game {
     if (d.age > discTurn + 6) d.thrown = false
   }
 
-  stepDrop(d, dt, realDt) {
+  stepDrop(d,dt,realDt,batch=false) {
+    // The flight sweep has already consumed this step on first contact.
+    const inFlight=d.thrown
+    this.advanceDrop(d,dt,realDt)
+    if (!inFlight && !d.remove && !d.thrown && !d.ground) {
+      this.loose ??= new LooseItems(this)
+      this.loose.add(d)
+    }
+    if (!batch) this.loose?.step(dt)
+  }
+
+  advanceDrop(d, dt, realDt) {
     d.grace = dec(d.grace,realDt)
     d.age += dt
-    if (d.ground || d.remove) return
-    d.spin += dt * (d.thrown ? spinRate(d.kind) : 6)
+    if (!d.thrown || d.remove) return
+    d.spin += dt*spinRate(d.kind)
     const delta = d.vel.clone()
-    if (d.thrown && d.kind === 'disc') {
+    if (d.kind === 'disc') {
       this.stepDisc(d,dt)
       if (d.remove || !d.thrown) return
       delta.copy(d.vel)
-    } else if (d.thrown) {
+    } else {
       d.vel.y-=dt*throwGravity(d.kind)
       d.vel.clampLength(0,throwSpeed(d.kind))
       // Integrate the arc with the mean of the start and end velocity.
       delta.lerp(d.vel,.5)
-    } else {
-      d.vel.y -= dt * 10.5
-      delta.copy(d.vel)
     }
     delta.multiplyScalar(dt)
     const t = this.space.trace(d.pos,delta,.19)
-    if (d.thrown) {
-      const hit = this.scenery.first(d.pos,delta,.15,Math.min(1,t))
-      if (hit) this.scenery.break(hit.prop,hit.point,delta.clone().normalize())
-    }
+    const hit = this.scenery.first(d.pos,delta,.15,Math.min(1,t))
+    if (hit) this.scenery.break(hit.prop,hit.point,delta.clone().normalize())
     d.pos.addScaledVector(delta,clamp(t - .01))
     if (t <= 1) {
-      if (d.thrown && d.kind === 'disc' && !d.returning) {
+      if (d.kind === 'disc' && !d.returning) {
         d.returning=true
         d.turnAt=d.age
         return
       }
-      if (d.thrown) {
-        const object=objectProfiles[d.kind] || d.kind==='shard'
-        this.emit(object?'objectHit':'wall',{kind:d.kind,pos:d.pos,dir:d.vel.clone().normalize()})
+      if (d.kind==='mug' || d.kind==='shard') {
+        this.emit('objectHit',{kind:d.kind,pos:d.pos,dir:d.vel.clone().normalize()})
+        d.remove=true
+      } else if (!objectProfiles[d.kind]) {
+        this.emit('wall',{kind:d.kind,pos:d.pos.clone(),dir:d.vel.clone().normalize()})
       }
-      if (!d.ammo || d.kind === 'shard' || d.kind==='mug') { d.remove = true; return }
-      const floor = this.space.floor(d.pos,.19)
-      if (d.pos.y < floor + .24 && d.vel.y <= 0) {
-        d.pos.y = floor + .24
-        d.ground = true
-      } else {
-        d.pos.addScaledVector(delta,-.12)
-        d.vel.set(0,Math.min(d.vel.y,0),0)
-      }
-      d.thrown = false
+      d.thrown=false
       return
     }
-    if (!d.thrown) return
     for (const e of this.enemies) {
       if (e.dead || d.hit.has(e.id) || horizontal(e.pos.clone().sub(d.pos)) > .58 || d.pos.y > e.pos.y + 2.16 || d.pos.y < e.pos.y) continue
       const dir = d.vel.clone().normalize()
@@ -818,7 +817,7 @@ export class Game {
         d.thrown = false
         if (d.kind==='saber') d.vel.copy(dir).multiplyScalar(.82)
         else d.vel.set(-dir.x*1.7-dir.z*3.55*scatter,-1.25,-dir.z*1.7+dir.x*3.55*scatter)
-        if (!d.ammo || d.kind==='mug') d.remove = true
+        if (d.kind==='mug') d.remove = true
         return
       }
     }
@@ -905,7 +904,8 @@ export class Game {
       e.gait.update(e,facing,world,this.space)
     }
     for (const b of this.bolts) if (!b.remove) this.stepBolt(b,world)
-    for (const d of this.drops) this.stepDrop(d,world,dt)
+    for (const d of this.drops) this.stepDrop(d,world,dt,true)
+    this.loose?.step(world)
     if (this.pending.length && !this.finished) {
       // Keep reinforcement pacing when the room is empty. Never accelerate
       // the initial warning or charge an interval to a newly created marker.
