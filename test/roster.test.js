@@ -96,3 +96,69 @@ test('gold material is private to the edition and the finish stays on a swapped 
   g.release()
   assert.equal(g.drops.at(-1).gold,'counter')
 })
+
+test('legacy clear badges restore gold eligibility across modes and difficulties without granting boss wins',()=>{
+  // Level 1 saves predate the stage suffix. Endless, incomplete and unknown
+  // entries are not campaign wins. Existing visited data must also survive.
+  const s={
+    clears:{'0.0.1':true,'6.2.0':true,'4.0.2.1':true,'2.1.0':true,'5.0.0':false,'999.0.0':true},
+    gold:{counter:17},visited:[3],
+  }
+  restoreCampaign(s)
+  assert.deepEqual(s.run.beaten,[])
+  assert.deepEqual(new Set(s.visited),new Set([0,1,3,15]))
+  assert.deepEqual(rewards(s,0,0),['counter'])
+  assert.deepEqual(rewards(s,4,1),['counter'])
+  assert.deepEqual(rewards(s,2,0),[])
+  restoreCampaign(s)
+  assert.equal(s.visited.length,4)
+})
+
+test('partially corrupted save data cannot crash loading or invent collected items',()=>{
+  const s=save()
+  const order=s.run.order.slice()
+  s.run.beaten={}
+  s.visited='123'
+  s.gold={ghost:null,twins:20,counter:300,removed:11}
+  restoreCampaign(s)
+  assert.deepEqual(s.run,{order,beaten:[]})
+  assert.deepEqual(s.gold,{twins:20})
+  assert.deepEqual(s.visited,[])
+  assert.equal(win(s,3,0),false)
+  const id=s.run.order[0]
+  collect(s,id,3,0)
+  assert.equal(s.gold[id],id==='twins'?20:2)
+})
+
+test('the final missing boss must belong to the cleared mission in the saved draw',()=>{
+  const s=save()
+  const missing=s.run.order[3]
+  s.run.beaten=s.run.order.filter(id=>id!==missing)
+  assert.equal(recordWin(s,{index:3,map:{stage:0},boss:{id:missing}}),false)
+  assert.equal(s.run.beaten.length,8)
+  assert.deepEqual(nextMission(8,2,s.run,false),{level:3,stage:1})
+  assert.equal(win(s,3,1),true)
+})
+
+test('every edition can appear on every map even without a matching ordinary pickup',()=>{
+  // Seed zero falls inside the 12% reward window.
+  for(let level=0;level<9;level++) {
+    const game=new Take(level,1,false,false).create()
+    const authored=game.drops
+    for(const [id,boss] of Object.entries(bosses)) {
+      game.drops=authored.map(d=>({...d}))
+      game.prize=null
+      placeGold(game,[id],0)
+      assert.equal(game.prize,id,'level '+level+' with '+id)
+      const found=game.drops.filter(d=>d.gold)
+      assert.equal(found.length,1)
+      const [item]=found
+      const source=authored.find(d=>d.id===item.id)
+      assert.ok(!source.stock && source.ground && !source.restricted)
+      assert.equal(item.kind,boss.cast[0])
+      assert.deepEqual(item.pos,source.pos)
+      assert.equal(item.surfaceOffset,source.surfaceOffset)
+      assert.equal(item.yaw,source.yaw)
+    }
+  }
+})
