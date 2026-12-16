@@ -193,7 +193,42 @@ export class Soundscape {
     this.tone(out, t, f * 3.13, f * 3.11, duration * .31, volume * .17)
   }
 
-  update(mode, timeScale) {
+  weather(active,now) {
+    if (active && !this.rain) {
+      // Two independent pans of filtered spray. Keep the short, louder
+      // close splashes on their own clock so there is no audible loop.
+      const volume=gain(this.ctx,this.fx,0)
+      const layers=[-.62,.62].map((pan,i)=>{
+        const noise=this.ctx.createBufferSource()
+        noise.buffer=this.noise
+        noise.loop=true
+        noise.playbackRate.value=i ? .73 : .87
+        const filter=this.ctx.createBiquadFilter()
+        filter.type='bandpass'
+        filter.frequency.value=i ? 2150 : 1360
+        filter.Q.value=.42
+        noise.connect(filter)
+        filter.connect(panTo(volume,pan))
+        noise.start(now,i*.81)
+        return noise
+      })
+      volume.gain.setTargetAtTime(.031,now,.26)
+      this.rain={volume,layers,next:now+.15}
+    }
+    if (!this.rain) return
+    if (!active) {
+      this.rain.volume.gain.setTargetAtTime(0,now,.063)
+      for (const source of this.rain.layers) source.stop(now+.42)
+      this.rain=null
+    } else if (now>=this.rain.next) {
+      const channel=panTo(this.rain.volume,Math.random()*1.8-.9)
+      const pitch=1600+Math.random()*2300
+      this.rush(channel,now,pitch,pitch*.72,.034+Math.random()*.044,.58,.002,1.9)
+      this.rain.next=now+.046+Math.random()**2*.27
+    }
+  }
+
+  update(mode, timeScale, raining=false) {
     if (!this.ctx || this.ctx.state !== 'running') return
     const now = this.ctx.currentTime
     if (mode !== this.mode) {
@@ -209,6 +244,7 @@ export class Soundscape {
     const cutoff=mode==='pause' ? 1350 : mode==='play' ? 8250+11600*this.motion : 12500
     this.filter.frequency.setTargetAtTime(cutoff,now,.07)
     this.score.update(this.master*this.music>0)
+    this.weather(raining && mode==='play' && this.master>0,now)
   }
 
   play(name, kind, pan = 0) {

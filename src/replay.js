@@ -18,7 +18,11 @@ export class Take {
       seed = (Math.imul(seed,1664525)+1013904223)>>>0
       return seed/4294967296
     }
-    return new Game(...this.options,emit,this.shuffle,random)
+    const game=new Game(...this.options,emit,this.shuffle,random)
+    // Roll once per exterior visit. No draw from the encounter RNG, so
+    // switching to a rainy replay never changes patrols or spawns.
+    game.raining=game.index<3 && this.seed<0x40000000
+    return game
   }
 
   apply(game,method,...args) {

@@ -610,7 +610,8 @@ function frame(now) {
       title=null
     }
   }
-  audio.update(mode==='replay'?'play':mode,mode==='replay'?1:game?.scale||0)
+  audio.update(mode==='replay'?'play':mode,mode==='replay'?1:game?.scale||0,
+    mode==='replay'?playback.game.raining:game?.raining)
   if (mode==='replay') {
     const g=playback.game
     if (!endHold) {
