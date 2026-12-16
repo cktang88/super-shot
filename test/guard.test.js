@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game, gear, guardCooldown, boltSpeed } from '../src/game.js'
+import {prepareGuard} from '../src/view.js'
 import { vec, up } from '../src/space.js'
 import { campaign } from '../src/levels.js'
 import { skipOpening } from '../tools/fixture.js'
@@ -139,4 +140,23 @@ test('every stage scales blue suit numbers across difficulty, preserving armor a
     })
     assert.ok(counts[0]===0 && counts[1]>0 && counts[2]>counts[1],counts.join(','))
   }
+})
+
+test('the sleeve rises in anticipation without spending a deflection on misses or hidden shots',()=>{
+  const {game,e}=scene()
+  const b=game.bolt(vec(0,1.31,1.65),direction,'pulse')
+  assert.equal(prepareGuard(e,game),0)
+  b.pos.z=1
+  assert.ok(prepareGuard(e,game)>.4 && prepareGuard(e,game)<.9)
+  b.pos.z=.5
+  assert.equal(prepareGuard(e,game),1)
+  b.pos.x=1
+  assert.equal(prepareGuard(e,game),0)
+  b.remove=true
+  game.drop({kind:'disc',ammo:1},vec(0,1.15,.65),vec(0,0,-6),true)
+  assert.equal(prepareGuard(e,game),1)
+  game.space.boxes.push([0,.3,4,.12,3])
+  game.space.solids.push(game.space.boxes.at(-1))
+  assert.equal(prepareGuard(e,game),0)
+  assert.equal(e.guard,0)
 })

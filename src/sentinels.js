@@ -355,13 +355,13 @@ export function createSentinel(kind = 'ranger') {
   // Disarming changes the animation set immediately. Capture the previous
   // body and end effectors, then blend those targets before solving the limbs.
   // A fatal hit also has its own clock during slow motion and hit-stop.
-  let reaction, wasDead=false, previousStun=0, previousGuard=0, previousFocus=0, previousStrafe=0
+  let prepared=0, reaction, wasDead=false, previousStun=0, previousGuard=0, previousFocus=0, previousStrafe=0
   const controls = [HIP,CHEST,FACE,HAND,HAND+SIDE,BOOT,BOOT+SIDE]
   function animate({
     id = 0, time = 0, clothTime=time, windStrength=1, phase = 0, speed = 0, charge = 0, attack = 0,
     stun = 0, armed = true, armored = false, aim = 0, death = 0, strafe = 0, melee = fast || heavy, pose, collapse,
     kind: item = 'pulse', gait, reel, pickup, pos, dead = death>0, firingPose,
-    deflector = false, guard = 0,
+    deflector = false, guard = 0, guardPrep = 0,
   } = {}) {
     if (gait) {
       speed=gait.speed
@@ -398,8 +398,12 @@ export function createSentinel(kind = 'ranger') {
     // The guard clock is normalized to one on impact and zero at ready.
     // Twist into the raised sleeve, sweep out and settle well before
     // the cuff markings return. Stagger and falls override the gesture.
-    const block = !deflector || dead || stun || pickup ? 0 : 1-ramp((elapsed-.112)/.159)
-    const sweep = ramp((elapsed-.063)/.091)
+    const block = !deflector || dead || stun || pickup ? 0 : guard>0 ? 1-ramp((elapsed-.112)/.159) : guardPrep
+    // Cross the chest at impact. Finish the arc as the spent trail
+    // leaves the hand, including when a close hit skips anticipation.
+    if (!guard) prepared=ramp((guardPrep-.4)/.6)
+    const sweep=guard>0 ? (1-prepared)*ramp((elapsed-.063)/.091)+
+      prepared*(.36+.64*ramp(elapsed/.105)) : .36*prepared
     guardState.value.set(Number(deflector),1-ramp(guard/.12))
     const move = speed * (1 - stun) * (1 - death)
     const close = melee || !armed

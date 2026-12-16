@@ -155,7 +155,34 @@ export function makeDrop(d,release) {
   } }
 }
 
+// Let the cuff meet the incoming trail. This estimate is purely visual.
+// A near miss can draw a flinch but only real contact consumes the guard.
+export function prepareGuard(e,g) {
+  if(!e.deflector || e.dead || e.guard || e.stun || e.pickup) return 0
+  let soonest=.16
+  function approach(p,v,speed,radius) {
+    if (Math.abs(p.x-e.pos.x)>3 || Math.abs(p.z-e.pos.z)>3) return
+    const x=e.pos.x-p.x, z=e.pos.z-p.z
+    const vx=v.x*speed-e.gait.vx, vz=v.z*speed-e.gait.vz
+    const closing=x*vx+z*vz, rate=vx*vx+vz*vz
+    if(closing<=0 || rate<.001) return
+    const gap=closing*closing-rate*(x*x+z*z-radius*radius)
+    if(gap<0) return
+    const t=Math.max(0,(closing-Math.sqrt(gap))/rate)
+    const height=p.y-e.pos.y+t*v.y*speed
+    if(t>=soonest || height<0 || height>2.16) return
+    const center=up(e.pos,height)
+    if(g.space.clear(p,center) && !g.scenery.obstructs(p,center)) soonest=t
+  }
+  for(const b of g.bolts) if(!b.hostile && !b.deflected && !b.remove && !b.hit.has(e.id))
+    approach(b.pos,b.dir,b.speed,e.type==='warden' ? .53 : .435)
+  for(const d of g.drops) if(d.thrown && !d.remove && !d.hit.has(e.id))
+    approach(d.pos,d.vel,1,.58)
+  return 1-T.MathUtils.smoothstep(soonest,.018,.16)
+}
+
 function actor(e,releases) {
+  let last,guardPrep=0
   const sentinel = createSentinel(e.type)
   const group = sentinel.root
   let item = makeRelic(e.kind)
@@ -176,7 +203,12 @@ function actor(e,releases) {
     item.visible = armed
     const melee = !!gear[e.kind].range
     const firingPose = melee ? null : enemyPose(e.kind, ((e.flyby || e.lock)?.clone() || up(g.eye,-.39)).sub(e.pos))
-    sentinel.animate({ ...e, time, armed, melee, firingPose, guard:e.guard/guardCooldown,
+    if(e.deflector) {
+      const dt=time-(last ?? time)
+      last=time
+      guardPrep+=clamp(prepareGuard(e,g)-guardPrep,-dt*8,dt*11)
+    }
+    sentinel.animate({ ...e, time, armed, melee, firingPose, guard:e.guard/guardCooldown,guardPrep,
       clothTime:fabricClock(time,g.real), windStrength:exposure[g.index] })
     // Preserve the actual orientation of the ground model at contact.
     // Re-evaluate it relative to the moving socket as the actor rises.

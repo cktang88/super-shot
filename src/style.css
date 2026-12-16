@@ -228,6 +228,7 @@ body[data-panel=loading] h2{margin:.2em auto .25em}
 #prompt kbd{margin-right:.6em;color:var(--ink);background:var(--ivory);border:none}
 #toast,#notice{white-space:nowrap;rotate:-5deg;transform:skewX(-8deg)}
 #toast{top:35%;font-size:1.16em;isolation:isolate}
+@media(max-height:540px){#toast{left:calc(var(--edge) + .6em);top:calc(var(--edge) + 3.9em);translate:0 -50%;font-size:1em}}
 #toast:before,#notice:before{inset:-.32em -.92em -.35em -.62em;background:var(--vermillion)}
 #tip{top:var(--edge);translate:-50% 0;background:var(--paper);border:1px solid var(--ink);color:var(--ink);padding:.46em .8em;box-shadow:2px 2px var(--ink)}
 #toast.deflected:before{background:var(--cobalt)}

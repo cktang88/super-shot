@@ -26,3 +26,16 @@ test('a guard flows from the interrupted pose into a sleeve sweep and recovers',
     hands.forEach((h,i)=>assert.ok(h.position.distanceTo(previous[i])<.0001,kind))
   }
 })
+
+test('an anticipated block reaches the chest before the flash and follows through',()=>{
+  const actor=createSentinel('runner')
+  const {hands,torso}=actor.landmarks
+  const pose={kind:'saber',deflector:true}
+  for(let i=0;i<=20;i++) actor.animate({...pose,guardPrep:i/20})
+  const start=hands[1].position.clone()
+  assert.ok(start.y>torso.position.y+.61 && Math.abs(start.x)<.15)
+  actor.animate({...pose,guard:1})
+  assert.ok(start.distanceTo(hands[1].position)<.0001)
+  actor.animate({...pose,guard:.92})
+  assert.ok(hands[1].position.x>.35)
+})
