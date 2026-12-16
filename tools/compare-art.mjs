@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 
 const { values } = parseArgs({ options: {
@@ -28,7 +28,7 @@ const reference = 'docs/art/rooftop-red-ink.png'
 const html = join(root, 'dist/Last-Shot.html')
 if (local && !existsSync(html)) throw Error('Run npm run package before using --local')
 const date = new Date().toISOString().replaceAll(':','-')
-const source = local ? pathToFileURL(html).href : 'https://cktang88.github.io/super-shot/?compare=' + date
+const source = local ? 'http://localhost/Last-Shot.html' : 'https://cktang88.github.io/super-shot/?compare=' + date
 const out = values.out ? resolve(values.out) : join(root,'.playwright/compare-art',(local ? 'local-' : 'live-') + date)
 const viewport = { width: 960, height: 540 }
 const sha256 = data => createHash('sha256').update(data).digest('hex')
@@ -38,6 +38,9 @@ const executablePath = process.env.CHROMIUM_PATH || (existsSync('/usr/bin/chromi
 const browser = await chromium.launch({ executablePath, args: ['--enable-unsafe-swiftshader'] })
 try {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1, reducedMotion: 'reduce' })
+  // Supply the standalone build directly. This also works on browsers that
+  // disallow file URLs and requires no separate development server.
+  if (local) await page.route(source, route => route.fulfill({ path: html, contentType: 'text/html' }))
   const errors = []
   page.setDefaultTimeout(180_000)
   page.on('pageerror', e => errors.push(e.message))

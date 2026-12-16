@@ -27,7 +27,7 @@ Starting in level two, watch for **black suits** with ivory lapels and red armba
 | Northbank | Teller windows, a central staircase and a wraparound mezzanine |
 | Canal Street | A subway concourse, platform stairs and an overhead footbridge |
 
-[All six locations in Red Ink](docs/locations.webp) · [Floorplans and sightlines](docs/sightlines.svg) · [The Rooftop art reference](docs/art/rooftop-red-ink.png)
+[Rain and indoor lighting](docs/weather.webp) · [All six locations in Red Ink](docs/locations.webp) · [Floorplans and sightlines](docs/sightlines.svg) · [The Rooftop art reference](docs/art/rooftop-red-ink.png)
 
 Each new run on Rooftop, High Line or The Works has a 25% chance of rain. Replays preserve the weather. Watch for splashes on exposed flooring and drifts of dust under the indoor lights.
 
