@@ -275,10 +275,15 @@ function playFrame(game, dt) {
   const depth=enemy.boss && enemy.armored ? Math.hypot(target.x-eye.x,target.z-eye.z) : range
   const pitch = Math.atan2(target.y - eye.y, depth)
   const turn = angle => Math.max(-dt * 9, Math.min(dt * 9, angle))
-  game.look(turn(wrap(game.yaw - yaw)), turn(game.pitch - pitch))
-
   const item = game.item
   const reach = gear[item.kind].range
+  // Only turn once per frame. Tracking an opponent and a floor pickup
+  // at the same time can leave the camera stuck between the two.
+  const needSpare=game.boss && (!reach || item.kind==='fists')
+  const spare=needSpare && game.drops.filter(d=>d.ground && gear[d.kind].range)
+    .sort((a,b)=>distance(a)-distance(b))[0]
+  if(!spare) game.look(turn(wrap(game.yaw - yaw)), turn(game.pitch - pitch))
+
   const ranged = item.ammo && !reach
   const clear = game.space.clear(eye, target, .03)
   const aligned = Math.abs(wrap(game.yaw - yaw)) < .03
@@ -327,15 +332,12 @@ function playFrame(game, dt) {
       const a=game.yaw-Math.atan2(game.pos.x-p.x,game.pos.z-p.z)
       return game.update(dt,{x:Math.sin(a),z:Math.cos(a)})
     }
-    if(!reach || item.kind==='fists') {
-      const spare=game.drops.filter(d=>d.ground && gear[d.kind].range).sort((a,b)=>distance(a)-distance(b))[0]
-      if(spare) {
-        const p=spare.pos.clone().sub(eye)
-        const angle=Math.atan2(-p.x,-p.z)
-        game.look(turn(wrap(game.yaw-angle)),turn(game.pitch-Math.asin(p.y/p.length())))
-        if(gear[game.target()?.obj.kind]?.range) game.take()
-        return advance(spare.pos)
-      }
+    if(spare) {
+      const p=spare.pos.clone().sub(eye)
+      const angle=Math.atan2(-p.x,-p.z)
+      game.look(turn(wrap(game.yaw-angle)),turn(game.pitch-Math.asin(p.y/p.length())))
+      if(gear[game.target()?.obj.kind]?.range) game.take()
+      return advance(spare.pos)
     }
     const closed=game.boss.counter>0
     const gap=reach ? reach-.22 : 5
@@ -344,17 +346,20 @@ function playFrame(game, dt) {
     // the glint rather than spending the escape on the approach.
     if(active.some(e=>e.check && e.charge>.68)) game.evade(back)
     if(gear[enemy.kind].range && enemy.charge>.3 && !game.dashWait) {
-      for(const dir of [back,right,{x:-1,z:0},forward]) {
+      // When pinned in a corner, try the diagonals. Even without a
+      // full lane the dash can carry the player through the swing.
+      const escape=[back,right,{x:-1,z:0},forward,{x:-1,z:-1},{x:1,z:-1}].find(dir=>{
         const end=game.pos.clone().addScaledVector(game.moveDir(dir),3.8)
-        if(game.space.walkable(game.pos,end,.33)) { game.evade(dir); break }
-      }
+        return game.space.walkable(game.pos,end,.33)
+      })
+      game.evade(escape ?? forward)
     }
     if(!clear || range>Math.max(5,gap)) return advance(enemy.pos)
     const desired=closed ? 4 : gap-.15
     // Give ground faster when outranged by a melee suit. Keep moving
     // across the lane at full speed when tracking a ranged threat.
     const strafe=reach < gear[enemy.kind].range ? .5 : 1
-    return game.update(dt,{x:closed?strafe:0,z:range>desired?1:range<desired-.4?-1:0})
+    return game.update(dt,{x:closed?-strafe:0,z:range>desired?1:range<desired-.4?-1:0})
   }
   const keepDistance = ranged ? 6 : item.kind === 'fists' ? 1.6 : reach - .45
   if (clear && range <= keepDistance) return game.update(dt, idle)
