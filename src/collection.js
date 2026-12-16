@@ -145,15 +145,14 @@ function pulse(m,a,b) {
   block(a,'ink',edge,18.8,19.6,2.4,3.6,0,82)
   for(const s of sides) {
     // Rear and forward cocking serrations, raked very slightly forward.
-    // Each cut catches light on its leading edge.
+    // The rear cuts catch light on their leading edges. The front cuts
+    // stay plain ink, because the title close-up would break lit edges
+    // that thin into speckle.
     for(let i=0;i<8;i++) {
       bar(a,'ink',s*14,68,-17+i*4.4,88.6,-18.2+i*4.4,.7,.5)
       bar(a,'polish',s*14,68.6,-15.7+i*4.4,88,-16.9+i*4.4,.22,.45)
     }
-    for(let i=0;i<5;i++) {
-      bar(a,'ink',s*14,69,-201+i*4.4,88.6,-202.2+i*4.4,.7,.5)
-      bar(a,'polish',s*14,69.6,-199.7+i*4.4,88,-200.9+i*4.4,.22,.45)
-    }
+    for(let i=0;i<5;i++) bar(a,'ink',s*14,69,-201+i*4.4,88.6,-202.2+i*4.4,.7,.5)
     // Highlights along the top flat and down the chamfered shoulder.
     bar(a,'polish',s*7.6,98.05,-212,98.05,15,.3,.5)
     bar(a,'polish',s*13.58,91.6,-213,91.6,14,.3,.45)
