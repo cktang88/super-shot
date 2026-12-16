@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maps, arenas } from '../src/levels.js'
 import { Game, gear, waveSize, bladeReach } from '../src/game.js'
+import { bosses } from '../src/bosses.js'
 import { up, vec } from '../src/space.js'
 
 const idle = { x: 0, z: 0 }
@@ -244,6 +245,7 @@ function wrap(angle) {
 // room's navigation graph and turn at a bounded rate. All damage, inventory,
 // cooldowns, time dilation and wave transitions go through normal gameplay.
 function playFrame(game, dt) {
+  if(game.intro) return game.update(dt,idle)
   const distance = e => e.pos.distanceTo(game.pos)
   const active = game.enemies.filter(e => !e.dead).sort((a, b) => distance(a) - distance(b))
   if(game.destination) {
@@ -329,7 +331,9 @@ for (const [index, name] of arenas.entries()) {
       assert.equal(game.finished, 'won', 'ended in wave ' + game.wave + ' after ' + game.kills + ' kills')
       assert.ok(game.life > 0)
       assert.equal(game.remaining, 0)
-      assert.equal(game.kills, maps[index].waves.reduce((n,w)=>n+waveSize(w.length,difficulty),0))
+      const extra=game.finale ? bosses[game.finale].cast.length : 0
+      assert.equal(game.kills, maps[index].waves.reduce((n,w)=>n+waveSize(w.length,difficulty),0)+extra)
+      assert.equal(events.filter(type=>type==='bossClear').length,extra ? 1 : 0)
       assert.equal(events.filter(type => type === 'clear').length, 3)
       assert.ok(game.score > 0)
     })

@@ -69,7 +69,7 @@ export class GuardPose {
     this.last=time
     const yaw=e.gait.yaw
     const hit=e.guard && e.guardContact
-    const age=guardCooldown-e.guard
+    const age=(e.guardTime ?? guardCooldown)-e.guard
     let weight=prepareGuard(e,g,this.contact,true)
     if(hit) {
       this.contact.copy(hit)

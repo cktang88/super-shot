@@ -1,4 +1,5 @@
 import { Matrix4, Quaternion, Ray, Sphere } from 'three/webgpu'
+import { GuardPose } from './guard.js'
 import { createSentinel } from './sentinels.js'
 import { shirtFront } from './suiting.js'
 import { enemyPose } from './shot.js'
@@ -18,15 +19,22 @@ export function suitPose(game,e) {
   if(rig.at!==game.time || rig.stance!==e.knockdown || rig.stun!==e.stun) {
     const melee=['fists','maul','saber'].includes(e.kind)
     const firingPose=melee ? null : enemyPose(e.kind,((e.flyby || e.lock)?.clone() || up(game.eye,-.39)).sub(e.pos))
-    rig.root.rotation.y=e.gait.yaw
-    rig.animate({...e,time:game.time,armed:e.kind!=='fists',melee,firingPose})
+    // The King's guard alters which sleeve covers the shirt. Solve its
+    // turn on simulation ticks and give the renderer the same contact.
+    if(e.deflector) {
+      e.shield ??= new GuardPose()
+      e.shieldYaw=e.shield.update(e,game,game.time)
+    }
+    rig.root.rotation.y=e.shieldYaw ?? e.gait.yaw
+    rig.animate({...e,time:game.time,armed:e.kind!=='fists',melee,firingPose,
+      guard:e.guard/(e.guardTime ?? 1),guardPoint:e.shield?.point,guardPrep:e.shield?.weight})
     // The shirt is a thin moving surface. Keep the last chest frame
     // so it cannot move past a projectile between two simulation ticks.
     if(rig.at!==game.time) {
       rig.previous.copy(rig.current)
       rig.elapsed=game.time-rig.at
     }
-    rig.current.makeRotationY(e.gait.yaw).setPosition(e.pos)
+    rig.current.makeRotationY(rig.root.rotation.y).setPosition(e.pos)
       .multiply(rig.landmarks.torso.matrix).invert()
     rig.at=game.time
     rig.stance=e.knockdown
@@ -48,7 +56,7 @@ export function suitContact(game,e,start,delta,dt) {
   const rig=suitPose(game,e)
   const big=e.type==='warden', small=e.type==='runner'
   const bulk=big ? 1.18 : small ? .94 : 1
-  yaw.setFromAxisAngle(vertical,-e.gait.yaw)
+  yaw.setFromAxisAngle(vertical,-(e.shieldYaw ?? e.gait.yaw))
   const localStart=start.clone().sub(e.pos).applyQuaternion(yaw)
   const localDir=delta.clone().divideScalar(length).applyQuaternion(yaw)
   let distance=length+1e-7, zone, shirtScale=1

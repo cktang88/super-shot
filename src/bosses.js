@@ -1,0 +1,86 @@
+import { itinerary } from './itinerary.js'
+import { advanceEntrances, beginEntrance, warningTime } from './entrances.js'
+import { vec, clamp } from './space.js'
+
+// Every third stop, including direct selections and Shuffle. Difficulty
+// changes the ordinary cast, never the promised finale on a location card.
+const order=['tank','counter','twins','ghost','king','tank','twins','ghost','king']
+export const bosses={
+  tank:{name:'The Tank',hint:'Three exposed hits',cast:['maul'],armor:true,life:3},
+  counter:{name:'The Counter',hint:'Rapid deflection',cast:['pulse'],guard:.68},
+  twins:{name:'The Twins',hint:'Two opponents',cast:['pulse','stream']},
+  ghost:{name:'The Ghost',hint:'Double speed in slow time',cast:['saber']},
+  king:{name:'The King',hint:'Armor and deflection',cast:['pulse'],armor:true,guard:1.65},
+}
+export function bossFor(index,stage=0) {
+  const stop=itinerary.indexOf(index)
+  if(stop<0) return
+  const mission=stop+1+stage*itinerary.length
+  return mission>0 && mission%3===0 ? order[mission/3-1] : undefined
+}
+
+const point=([x,z,y=0])=>vec(x,y,z)
+function route(entry) {
+  const start=point(entry.from), direction=point(entry.to).sub(start)
+  // Stop before the desk, catwalk or stack of steel opposite the doors.
+  const end=start.clone().addScaledVector(direction.normalize(),Math.min(4.15,start.distanceTo(point(entry.to))))
+  const side=vec(direction.z,0,-direction.x)
+  return {entry,start,end,direction,side}
+}
+
+export function startBoss(g) {
+  const id=g.finale, profile=bosses[id], stage=g.map.stage ?? 0
+  const routes=g.map.entries.map(route)
+  let path=routes[stage===1 || (stage===2 && g.index===8) ? 1 : 0]
+  // Don't open a door on the player or walk through them.
+  const offset=g.pos.clone().sub(path.start)
+  const closest=path.start.clone().addScaledVector(path.direction,clamp(offset.dot(path.direction),0,path.start.distanceTo(path.end)))
+  if(g.pos.distanceTo(closest)<3.65) path=routes.find(r=>r!==path)
+
+  g.entryCues=[]
+  g.enemies=[]
+  g.bolts=[]
+  // An object thrown before the cut must not take out the new cast.
+  for(const d of g.drops) d.thrown=false
+  if(g.throwing) g.item=g.throwing.item
+  g.throwing=null
+  g.dash=g.cool=g.beat=g.focus=g.stop=g.turn=0
+  g.kicking=g.punching=g.slicing=g.meleeWait=0
+  g.combo=0
+  g.lastKill=-10
+  g.scale=g.restRate
+  const {entry,end,side}=path
+  const actors=profile.cast.map((base,i)=>{
+    const kind=g.only ?? (g.rules.brawl ? (i?'maul':'saber') : base)
+    const type=kind==='maul'?'warden':kind==='saber'?'runner':'ranger'
+    const lane=id==='twins' ? (i===0?-1:1) : 0
+    const w={id:++g.id,pos:end.clone().addScaledVector(side,lane*.61),type,kind,
+      armored:!!profile.armor,deflector:!!profile.guard}
+    beginEntrance(g,w,entry,side.clone().multiplyScalar(lane*.302))
+    const actor=w.cue.actor
+    return Object.assign(actor,{boss:id,twin:i,life:profile.life ?? 1,guardTime:profile.guard})
+  })
+  g.boss={id,actors}
+  g.intro={...path,id,actors,age:0}
+  g.emit('bossIntro',{kind:id})
+}
+
+export function advanceBoss(g,elapsed) {
+  const intro=g.intro
+  const dt=Math.min(warningTime-intro.age,elapsed)
+  intro.age+=dt
+  advanceEntrances(g,dt)
+  if(intro.age<warningTime-1e-8) return
+  // Keep the entrance actors, wardrobes and planted feet across the cut.
+  for(const [i,e] of intro.actors.entries()) {
+    Object.assign(e,{approaching:false,age:0,entryPose:null,arrived:intro.entry.key,phase:0,
+      speed:0,side:i?-1:1,wait:1.05+.45*i,dead:false,path:0,burst:0,aim:0,vy:0})
+    g.enemies.push(e)
+  }
+  g.yaw=Math.atan2(g.pos.x-intro.end.x,g.pos.z-intro.end.z)
+  g.pitch=0
+  g.invuln=Math.max(g.invuln,.78)
+  g.dashWait=0
+  g.intro=null
+  g.emit('bossFight',{kind:intro.id})
+}

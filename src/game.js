@@ -1,3 +1,4 @@
+import { bossFor, startBoss, advanceBoss } from './bosses.js'
 import { suitContact, suitPose } from './armor.js'
 import { warningTime, beginEntrance, advanceEntrances } from './entrances.js'
 import { LooseItems } from './loose.js'
@@ -69,6 +70,7 @@ export class Game {
     this.random = random
     this.emit = emit
     this.endless = endless
+    this.finale = !endless && map.entries ? bossFor(index,map.stage) : undefined
     this.difficulty = difficulty
     this.maxLife = this.life = [4, 2, 1][difficulty]+(rules.reserve ? 1 : 0)
     const [px,pz,py] = map.start || [0,map.bounds[1]-3.2,0]
@@ -331,6 +333,7 @@ export class Game {
   }
 
   look(x, y) {
+    if (this.intro) return
     this.yaw -= x
     this.pitch = clamp(this.pitch - y, -1.41, 1.41)
     this.turn = Math.max(this.turn, Math.min(.35, Math.hypot(x,y) * 4))
@@ -426,7 +429,7 @@ export class Game {
   }
 
   hurt(origin,contact=up(this.pos,1.18)) {
-    if (this.map.tutorial || this.invuln || this.dash || this.finished) return
+    if (this.intro || this.map.tutorial || this.invuln || this.dash || this.finished) return
     this.invuln = 1.12
     this.combo = 0
     this.focus = .23
@@ -450,7 +453,11 @@ export class Game {
     if (e.dead) return
     if (e.armored) {
       if (contact?.zone!=='shirt' && contact?.zone!=='head') return this.block(e,dir,contact?.pos)
-      strength=e.life
+      // Multiple pellets can land together. Allow exactly one Tank
+      // segment per volley, and never let bonus damage skip a segment.
+      if(e.boss==='tank' && this.time<e.resistUntil) return
+      if(e.boss==='tank') e.resistUntil=this.time+.18
+      strength=e.boss==='tank' ? 1 : e.life
       if (!style) style=contact.zone==='head' ? 'Headshot' : 'Precision'
     }
     e.reel=e.lock=e.pickup=e.seek=null
@@ -480,6 +487,7 @@ export class Game {
   // Rank with both view angle and distance so a tumbling item can be caught
   // after it has passed below the crosshair. Cover always blocks the reach.
   target() {
+    if (this.intro) return
     if(this.map.tutorial) return
     if (this.throwing || this.kicking || this.punching || this.windingBlade) return
     const eye = this.eye, dir = this.dir
@@ -544,6 +552,7 @@ export class Game {
   }
 
   toss() {
+    if (this.intro) return
     if (this.map.tutorial || this.rules.handsOff || (this.rules.guns && !gear[this.item.kind].speed)) return
     if (this.item.kind === 'fists' || this.kicking || this.punching || this.windingBlade || this.throwing) return
     this.slicing=0
@@ -576,6 +585,7 @@ export class Game {
   }
 
   kick() {
+    if (this.intro) return
     if (this.rules.handsOff) return
     if (this.cool>.001 || this.meleeWait>.001 || this.throwing) return
     this.kicking=kickContact
@@ -739,6 +749,7 @@ export class Game {
   }
 
   attack(forceFist = false) {
+    if (this.intro) return
     if (this.cool > .001) return
     const kind = forceFist ? 'fists' : this.item.kind
     const g = gear[kind]
@@ -889,7 +900,7 @@ export class Game {
   // in this same substep (including the rest of a spread) still count.
   deflect(e,pos,dir) {
     if(!e.deflector || e.guard || e.stun || e.pickup) return false
-    e.guard=guardCooldown
+    e.guard=e.guardTime ?? guardCooldown
     // Keep this independent of the spent trail or rebounding prop.
     e.guardContact=pos.clone().sub(e.pos)
     e.attack=e.charge=e.burst=0
@@ -1091,6 +1102,7 @@ export class Game {
   }
 
   evade(input) {
+    if (this.intro) return
     if (this.rules.noDash || this.dashWait) return
     this.dashDir = this.moveDir(input)
     if (!this.dashDir.lengthSq()) this.dashDir.copy(forward(this.yaw))
@@ -1100,10 +1112,15 @@ export class Game {
   }
 
   jump() {
+    if (this.intro) return
     if (this.air) return
     this.air = 1
     this.vy = 7.7*(this.rules.jump ? Math.sqrt(1.4) : 1)
     this.emit('jump')
+  }
+
+  skipIntro() {
+    if(this.intro) advanceBoss(this,warningTime)
   }
 
   update(dt,input) {
@@ -1119,6 +1136,15 @@ export class Game {
   }
 
   tick(dt,input,warningStep=dt) {
+    if(this.intro) {
+      this.real+=dt
+      this.time+=dt
+      // Let abandoned props land while the camera follows the entrance.
+      for(const d of this.drops) if(!d.ground) this.stepDrop(d,dt,dt,true)
+      this.loose?.step(dt)
+      advanceBoss(this,warningStep)
+      return
+    }
     const move = this.moveDir(input)
     const walking = move.lengthSq() > .01
     if (input.fire && this.item.kind === 'stream' && this.item.ammo) this.attack()
@@ -1180,9 +1206,10 @@ export class Game {
       this.vy = this.air = 0
     } else this.air = 1
     for (const e of this.enemies) {
-      this.stepEnemy(e,world,dt)
+      const actorTime=e.boss==='ghost' ? world*(2-clamp((this.scale-.18)/.36)) : world
+      this.stepEnemy(e,actorTime,dt)
       const facing=e.patrol?.goal || e.pickup?.drop.pos || (e.seek && e.goal) || e.flyby || e.lock || this.pos
-      if(!e.knockdown) e.gait.update(e,facing,world,this.space)
+      if(!e.knockdown) e.gait.update(e,facing,actorTime,this.space)
       // Sample before any impact changes the pose. The next step can
       // then blend a stagger or fall from the actual interrupted motion.
       if(e.armored && !e.dead) suitPose(this,e)
@@ -1208,8 +1235,16 @@ export class Game {
     } else if (!this.pending.length && !this.remaining && !this.finished) {
       this.bolts.forEach(b => { b.remove = true })
       this.beat = .47
+      if(this.boss) {
+        this.emit('bossClear',{kind:this.boss.id})
+        this.next=1.32
+        return
+      }
+      // Let the last regular fracture before cutting away and clearing FX.
+      if(this.wave===3 && this.finale && this.enemies.some(e=>e.death<.63)) return
       if(this.rules.echo) this.life=Math.min(this.maxLife,this.life+1)
       this.emit('clear')
+      if(this.wave===3 && this.finale) return startBoss(this)
       if ((this.wave === 3 || this.map.tutorial) && !this.endless) {
         this.next = 1.32
         return

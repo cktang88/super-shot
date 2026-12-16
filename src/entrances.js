@@ -37,8 +37,9 @@ function distance(t,duration) {
   return clamp(d/(duration-(a+b)*.5))
 }
 
-export function beginEntrance(game,w,entry) {
+export function beginEntrance(game,w,entry,lane) {
   const start=point(entry.from)
+  if(lane) start.add(lane)
   const delta=w.pos.clone().sub(start)
   const facing=w.pos.clone().add(delta)
   const actor={approaching:true,age:0,pos:start.clone(),id:w.id,type:w.type,kind:w.kind,armored:w.armored,
