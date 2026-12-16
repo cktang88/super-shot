@@ -1,3 +1,4 @@
+import { carDeck, drawTrain } from './railcar.js'
 import { glazing } from './glazing.js'
 import * as T from 'three/webgpu'
 import { Masonry, brush, paint, paper, patina, randomGenerator, stroke, wash } from './kit.js'
@@ -91,7 +92,7 @@ export const map = {
     [0,-9.35,5,7.3,level,'-z'],
   ],
   items: [
-    // Street entrance. A press cart, the locker by the turn and the
+    // Street entrance. A press cart, the cabinet by the turn and the
     // loose morning papers near the local stairs.
     [-1.83,13.03,'saber',.81,.81,1.27],
     [8.27,13.56,'pulse',.96,.96,-.97],
@@ -362,15 +363,7 @@ function concourse(b,panels,ctx) {
       text(ctx,['Canal News','Transfers','Tickets','Staff only'][i===15?3:i-8],31,128,i===10?20:24,'#eff1ec')
       ctx.restore()
     }else if(i===11){
-      for(let j=0;j<6;j++) {
-        const x=j*43
-        ctx.fillStyle=j%3?'#688484':'#567470'
-        ctx.fillRect(x,0,40,128)
-        ctx.fillStyle='#2e4247'
-        for(let k=0;k<6;k++)ctx.fillRect(x+9,13+3*k,23,1.5)
-        ctx.fillRect(x+29,63,6,14)
-        text(ctx,String(j+17),9,x+20,47,'#decda4')
-      }
+      text(ctx,'CANAL ST',36,128,65,lit)
     }else if(i===12) {
       ctx.fillStyle='#b69b72'
       ctx.fillRect(3,4,250,120)
@@ -406,15 +399,16 @@ function concourse(b,panels,ctx) {
   for(const [i,[x,z,w,d,h,y]] of partitions.entries()){
     const yaw=w<d?PI/2:0
     const width=Math.max(w,d),depth=Math.min(w,d)
-    const news=i===0, service=i>=10 && i<13
+    const news=i===0, service=i>=12 && i<=14
     const trim=service?'#476566':news?'#846b50':'#335455'
     const short=h<1.6
     b.at(x,y,z,yaw,()=>{
-      b.box(0,h*.5,0,width-.042,h,depth-.042,service?'#839696':concrete,.023)
+      const centre=h*.5+.032, rise=h-.328
+      b.box(0,centre,0,width-.042,rise,depth-.042,service?'#839696':concrete,.023)
       b.metal.box(0,.098,0,width,.196,depth,trim,.016)
       b.metal.box(0,h-.066,0,width,.132,depth,short?steel:trim,.018)
       for(const s of sides){
-        b.metal.box(s*(width*.5-.046),h/2,0,.092,h,depth,iron,.01)
+        b.metal.box(s*(width*.5-.046),centre,0,.092,rise,depth,iron,.01)
       }
       const n=Math.ceil(width/.84)
       for(let j=1;j<n;j++)b.metal.box(width*(j/n-.5),h*.5,0,.025,h-.19,depth-.025,steel)
@@ -426,30 +420,36 @@ function concourse(b,panels,ctx) {
       const span=Math.min(2.12,width-.31)
       b.metal.box(0,h-.28,0,width-.1,.195,depth-.026,trim)
       b.box(0,h-.411,0,width-.1,.038,depth-.018,caution)
-      b.metal.box(0,1.424,0,span+.064,1.303,depth-.004,iron)
       for(const s of sides)b.at(0,0,0,s<0?PI:0,()=>{
         const sign=(u,v,l,k,tile)=>{
           const [px,py,pz]=b.world([u,v,depth*.5+.005])
           panels.quad(px,py,pz,l,k,yaw+(s<0?PI:0),tile)
         }
-        if(news){
+        const face=depth/2
+        if(news && s>0){
           sign(0,2.51,3.29,.484,8)
-          if(s>0){
-            sign(0,1.43,3.26,1.35,7)
-            for(let j=0;j<6;j++)b.metal.box(0,2.18-.055*j,depth*.5+.007,3.31,.043,.041,steel)
-            b.box(0,.721,0,3.41,.113,depth,'#966b43')
-            return
-          }
+          sign(0,1.43,3.26,1.35,7)
+          for(let j=0;j<6;j++)b.metal.box(0,2.18-.055*j,face+.007,3.31,.043,.041,steel)
+          b.box(0,.721,0,3.41,.113,depth,'#966b43')
+        } else if(i===13 && s<0) {
+          // Raised jambs, recessed louvres and a lit staff-access panel on the
+          // service room's west face. No false doors on wayfinding screens.
+          b.metal.box(0,1.13,face,1.24,2.26,.082,dark)
+          b.metal.box(0,1.094,face+.051,1.083,2.168,.031,steel)
+          b.metal.box(.398,1.076,face+.1,.137,.052,.07,iron)
+          for(let j=0;j<7;j++)b.metal.box(0,.225+j*.048,face+.078,.718,.028,.035,iron)
+          b.box(-.81,1.39,face,.188,.32,.107,iron)
+          b.box(-.81,1.475,face+.066,.119,.061,.032,lit)
+          sign(0,2.44,1.27,.225,15)
+        } else {
+          // Only the public side of selected partitions carries a display.
+          // Ticket office and transfer maps are at actual decision points.
+          const tile=(s>0?{3:12,6:14,10:4,17:11,22:5,28:11}:{1:6,7:12,11:14,20:14,23:11})[i]
+          if(tile===undefined)return
+          const h=tile===11 ? .42 : 1.16
+          b.metal.box(0,1.5,0,span+.078,h+.073,depth-.004,iron)
+          sign(0,1.5,span,h,tile)
         }
-        if(service && s>0){
-          sign(0,h-.42,2.19,.382,15)
-          sign(0,1.46,3.17,2.18,11)
-          return
-        }
-        if ([1,6,7,9,19,20,24].includes(i))
-          sign(0,h-.38,span,.347,i===6||i===7?10:9)
-        const art=(i+(s<0?2:0)+(i>=19?1:0))%6
-        sign(0,1.424,span,1.24,[12,5,14,6,13,4][art])
       })
     })
   }
@@ -462,7 +462,7 @@ function concourse(b,panels,ctx) {
 function boards(group,b) {
   const c=paper(1024,512)
   const panels=new Panels()
-  for (const [i,label] of ['ASTORIA','FOREST HILLS','Waiting area','Exit  /  Canal St'].entries()) {
+  for (const [i,label] of ['ASTORIA','FOREST HILLS','BROADWAY','Exit  /  Canal St'].entries()) {
     c.save()
     c.translate(i*256,0)
     const background=i===2?'#dfac50':'#142834'
@@ -484,24 +484,22 @@ function boards(group,b) {
       for(let x=2;x<256;x+=2)c.fillRect(x,0,.45,64)
       for(let y=2;y<64;y+=2)c.fillRect(0,y,256,.6)
     } else if(i===2){
-      text(c,label,22,12,31,'#253338','left')
-      text(c,'候車區',22,242,31,'#253338','right')
+      text(c,label,26,128,31,'#253338')
     } else text(c,label,25,128,32)
     c.restore()
     c.restore()
   }
+  // One nameplate on each lower platform, between the wall piers.
+  // Hanging street exits are confined to the tops of the two exit stairs.
   for(const s of sides){
-    for (const end of sides) {
-      const x=4.6*s,z=-1+2.43*end
-      b.metal.box(x,3.15,z,4.33,.608,.137,iron,.023)
-      panels.quad(x,3.15,z+.078*end,4.21,.526,end>0?0:PI,s>0?1:0)
-    }
-    for(const [x,y,z,yaw] of [[12.5*s,6.9,5.16,0],[12.5*s,7.16,-11,0],[5.5*s,7.11,-18,0]]){
-      b.metal.box(x,y,z,3.55,.542,.127,iron,.02)
-      for(const a of sides)b.metal.box(x+a*1.52,(y+9.12)/2,z,.044,9.12-y,.044,dark)
-      panels.quad(x,y,z+.07,3.46,.468,yaw,2)
-      panels.quad(x,y,z-.07,3.46,.468,yaw+PI,3)
-    }
+    const z=s<0 ? 4.9 : -4.9
+    b.metal.box(s*21.05,1.82,z,.12,.714,4.52,dark)
+    panels.quad(s*20.972,1.82,z,4.45,.654,-s*PI/2,11)
+    const x=s*12.5
+    b.metal.box(x,6.42,4.6,3.55,.542,.127,iron,.02)
+    for(const a of sides)b.metal.box(x+a*1.52,7.858,4.6,.044,2.876,.044,dark)
+    panels.quad(x,6.42,4.523,3.46,.468,PI,3)
+    panels.quad(x,6.42,4.677,3.46,.468,0,s<0?0:1)
   }
   // Local shops advertise on the other side of the tracks.
   for(let i=0;i<3;i++){
@@ -536,12 +534,9 @@ function boards(group,b) {
     text(c,['Bowery & Canal','Open until 10pm','7  /  Delancey St'][i],14,10,83,'#fcf8e0','left')
     c.restore()
   }
-  for (const s of sides) for (let i=0;i<4;i++) {
-    const z=(i-1.5)*8.15
-    for(const y of [1.49,5.8]) {
-      b.metal.box(s*21.05,y,z,.1,2.19,4.31,dark)
-      panels.quad(s*20.99,y,z,4.15,2.05,-s*PI/2,4+(i+(s<0?1:0)+(y>4?1:0))%3)
-    }
+  for (const s of sides) for (const z of [-14.7,14.7]) {
+    b.metal.box(s*21.05,1.6,z,.1,2.19,4.31,dark)
+    panels.quad(s*20.99,1.6,z,4.15,2.05,-s*PI/2,s<0?z<0?4:5:z<0?6:4)
   }
   concourse(b,panels,c)
   panels.mesh(group,paint(c))
@@ -626,7 +621,7 @@ function ground(parent,rand) {
 function slab(b,w,d) {
   b.metal.box(0,3.3,0,w,.3,d,steel)
   b.box(0,3.504,0,w,.11,d,concrete)
-  b.metal.box(0,3.575,0,w,.04,d,iron)
+  b.metal.box(0,3.562,0,w,.019,d,iron)
   for (const s of sides) {
     const x=s*(w/2-.81)
     b.metal.box(x,3.102,0,.366,.096,d,dark)
@@ -702,7 +697,7 @@ function gallery(parent,rand) {
   geo.setAttribute('uv', new T.Float32BufferAttribute(uvs,2))
   geo.setIndex(indices)
   parent.add(new T.Mesh(geo,new T.MeshBasicMaterial({
-    map:paint(ctx),polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
+    map:paint(ctx),
   })))
 }
 
@@ -788,7 +783,7 @@ function atlas(rand) {
     ctx.beginPath()
     ctx.rect(0,0,512,512)
     ctx.clip()
-    if (i<8) {
+    {
       ctx.fillStyle='#798b90'
       ctx.fillRect(0,0,512,512)
       const rows=i<4?18:31, cols=i<4?5:13
@@ -807,15 +802,19 @@ function atlas(rand) {
       ctx.fillRect(0,0,512,512)
       ctx.fillStyle=wash(ctx,['#28415440','#ffffff02','#ffffff00','#26324936'],0,0,512,0)
       ctx.fillRect(0,0,512,512)
-      if(i===0||i===1||i===5) {
+      if(i===0||i===5) {
+        ctx.save()
+        // Keep the express nameplate legible above the car roof.
+        if(i===5)ctx.translate(0,-47)
         ctx.fillStyle='#243541'
         ctx.fillRect(22,99,468,83)
         ctx.fillStyle='#edf3f1'
         ctx.fillRect(22,104,468,3)
         text(ctx,'Canal St',62,256,145)
+        ctx.restore()
       }
-      if(i===0 || i===3 || i===4 || i===6) graffiti(ctx,rand,36,354,425)
-      if(i===1||i===2||i===7) {
+      if(i===3) graffiti(ctx,rand,36,354,425)
+      if(i===1||i===2) {
         const art=i===2
         ctx.fillStyle=dark
         ctx.fillRect(122,194,277,201)
@@ -858,94 +857,9 @@ function atlas(rand) {
           }
         }
       }
-    } else {
-      // Stainless-steel side panels, corrugated sills and door pairs.
-      ctx.fillStyle=wash(ctx,['#74868d','#e1ebeb','#adbdc5','#8598a4','#c6d1d6','#61727f'])
-      ctx.fillRect(0,0,512,512)
-      for(let j=0;j<6;j++) {
-        ctx.fillStyle='#4d627492'
-        ctx.fillRect(0,392+j*16,512,5)
-        ctx.fillStyle='#e0eced'
-        ctx.fillRect(0,397+j*16,512,3)
-      }
-      ctx.fillStyle='#415767'
-      if(i===8||i===9||i===10||i===14) {
-        ctx.fillRect(19,111,474,204)
-        ctx.fillStyle=wash(ctx,['#b4ced2','#78939b','#526270'],0,120,0,310)
-        ctx.fillRect(30,121,451,179)
-        ctx.fillStyle='#e1ece8'
-        ctx.fillRect(44,132,424,11)
-        // Restrained silhouettes sit behind the pane, poles and reflections.
-        // The moving cars remain outside the playable platforms.
-        if(i!==10) for(const n of i===9?[0,2,3]:i===8?[1,2]:[0]) {
-          const x=87+n*106, y=196+18*cos(n*1.5+i)
-          ctx.fillStyle='#354959a3'
-          ctx.beginPath()
-          ctx.ellipse(x,y,24,30,.18,0,2*PI)
-          ctx.fill()
-          ctx.beginPath()
-          ctx.moveTo(x-45,300)
-          ctx.lineTo(x-42,y+51)
-          ctx.quadraticCurveTo(x-42,y+16,x+8,y+21)
-          ctx.quadraticCurveTo(x+58,y+33,x+46,300)
-          ctx.fill()
-        }
-        ctx.fillStyle='#ccd8cfb3'
-        for(const x of [85,421])ctx.fillRect(x,143,5,154)
-        stroke(ctx,'#dbecec47',28,224,149,113,288)
-        stroke(ctx,'#dbecec1c',47,428,165,339,273)
-        ctx.fillStyle='#495a66'
-        ctx.fillRect(240,110,10,196)
-        ctx.fillRect(31,179,449,8)
-        if(i===10)graffiti(ctx,rand,48,415,405)
-        if(i===9)text(ctx,'6038',37,115,367,'#334456')
-        if(i===14){
-          ctx.fillStyle='#1d2935'
-          ctx.fillRect(64,27,384,67)
-          text(ctx,'N   ASTORIA',48,249,64,'#f6d38d')
-        }
-      } else if(i===11||i===12) {
-        ctx.fillRect(0,45,512,467)
-        for(const s of [0,1]){
-          ctx.fillStyle='#a0b3bf'
-          ctx.fillRect(8+255*s,54,241,451)
-          ctx.fillStyle='#34495a'
-          ctx.beginPath()
-          ctx.roundRect(42+255*s,99,172,225,24)
-          ctx.fill()
-          ctx.fillStyle='#718996'
-          ctx.fillRect(53+255*s,127,149,167)
-          ctx.fillStyle='#bdcbce'
-          ctx.fillRect(54+255*s,127,146,13)
-        }
-      } else {
-        ctx.fillStyle='#34424d'
-        ctx.fillRect(0,0,512,512)
-        ctx.fillStyle='#718b94'
-        for (let j=0;j<3;j++) ctx.fillRect(21+161*j,118,144,195)
-        ctx.fillStyle='#f2cc62'
-        ctx.beginPath()
-        ctx.arc(256,65,48,0,2*PI)
-        ctx.fill()
-        text(ctx,'N',72,256,70,'#293643')
-        text(ctx,'BROADWAY',24,256,353)
-        for(const x of [58,454]){
-          ctx.fillStyle='#ffffee'
-          ctx.beginPath()
-          ctx.arc(x,407,26,0,2*PI)
-          ctx.fill()
-        }
-      }
-    }
-    if(i<8) {
       frieze(ctx,i<4?36:18,i<4?42:22)
       if(i===2) newsprint(ctx,rand,84,221,86,-.12,true)
       if(i===3) newsprint(ctx,rand,438,370,68,.08,true)
-      if(i===1||i===2){
-        ctx.fillStyle='#324754'
-        ctx.fillRect(154,418,205,44)
-        text(ctx,'CANAL STREET',24,256,443,'#f6ebd4')
-      }
     }
     for(let j=0;j<160;j++) {
       brush(ctx,rand()*502,rand()*510,8+rand()*108,1+rand()**2*19,-.37,
@@ -965,9 +879,11 @@ function atlas(rand) {
 function pillar(b,panels,x,z,w,d,h,y) {
   b.metal.box(0,.076,0,w,.152,d,'#345951',.026)
   b.metal.box(0,h-.085,0,w,.17,d,steel,.017)
+  const front=z>8?0:z<0?10:9
+  const back=z<-10?0:11
   for (const s of sides) {
-    panels.quad(x,y+h/2,z+s*(d/2-.015),w-.034,h-.26,s>0?0:PI,s>0?(x<0?0:1):(x<0?1:2))
-    panels.quad(x+s*(w/2-.015),y+h/2,z,d-.034,h-.26,s*PI/2,s>0?(z>5?2:3):(z>5?3:2))
+    panels.quad(x,y+h/2,z+s*(d/2-.015),w-.034,h-.26,s>0?0:PI,s>0?front:back)
+    panels.quad(x+s*(w/2-.015),y+h/2,z,d-.034,h-.26,s*PI/2,s===Math.sign(x)?12:z>8?(x<0?2:1):z<-12 && x<0?3:13)
     for(const k of sides) b.metal.box(s*(w/2-.029),h/2,k*(d/2-.029),.058,h-.2,.058,'#335347')
   }
 }
@@ -1010,8 +926,8 @@ function newsCart(b,w,d,h) {
   bundles(b,-.82,h+.2,.103,-.04)
 }
 
-// Luggage lockers have steel returns, vent slits and recessed pull tags.
-function lockers(b,w,d,h) {
+// Low service cabinets have steel returns, vent slits and recessed pull tags.
+function cabinets(b,w,d,h) {
   b.metal.box(0,(h-.082)*.5,0,w-.082,h-.082,d-.07,dark,.03)
   b.metal.box(0,h-.041,0,w,.082,d,silver,.026)
   b.metal.box(0,.056,0,w,.112,d,iron,.023)
@@ -1034,7 +950,7 @@ function structure(b,panels) {
       if(y===3.15) slab(b,w,d)
       else if(h>2) pillar(b,panels,x,z,w,d,h,y)
       else if(box===paperCart)newsCart(b,w,d,h)
-      else if(lostProperty.includes(box))b.at(0,0,0,z>0?PI:0,()=>lockers(b,w,d,h))
+      else if(lostProperty.includes(box))b.at(0,0,0,z>0?PI:0,()=>cabinets(b,w,d,h))
       else if(box===islandSeat)b.at(0,0,0,PI,()=>bench(b,w,d,islandBack[4]))
       else if(w>d) bench(b,w,d,h)
       else b.at(0,0,0,-Math.sign(x)*PI/2,()=>bench(b,d,w,h))
@@ -1045,10 +961,10 @@ function structure(b,panels) {
     for(let i=0;i<count;i++) {
       const y=h*(i+1)/count
       const front=z+d/2-tread*i
-      b.metal.box(x,y/2,front-tread/2,w,y,tread,steel)
-      b.metal.box(x,y-.025,front-tread/2,w,.05,tread+.007,iron)
+      b.box(x,(y-.054)/2,front-tread/2,w,y-.054,tread,concrete)
+      b.metal.box(x,y-.027,front-(tread+.048)/2,w,.054,tread-.048,iron)
       const accent=i===0||i===count-1?caution:silver
-      b.box(x,y-.015,front-.018,w,.037,.056,accent)
+      b.box(x,y-.027,front-.018,w,.054,.06,accent)
       for (const s of sides) {
         b.metal.box(x+s*(w/2-.056),y+.032,front-tread/2,.11,.09,tread,dark)
         if(i%5===1) b.metal.box(x+s*(w/2-.056),y+.409,front-tread/2,.041,1,.041,iron)
@@ -1061,31 +977,69 @@ function structure(b,panels) {
 }
 
 function tracks(b,panels) {
+  // The elevated cross-track straddles the lower lines. Leave clear headroom
+  // under the girders for the passing roof, and meet each car at deck height.
+  const high=level-carDeck
+  b.box(0,high-.157,-22.49,84,.127,5.9,iron)
   for(const s of sides) {
-    // Express and local tracks cross at separate heights.
-    b.metal.box(0,3.178,-22.68*s,84,.49,6.4,iron)
-    b.metal.box(0,2.99,-19.45*s,84,.11,.092,steel)
-    b.box(18.54*s,-1.12,0,5.08,.47,90,dark)
-    for(const k of sides) {
-      b.metal.box((18.54+.78*k)*s,-.82,0,.116,.185,90,steel)
-      b.metal.box(0,3.517,(22.68+.78*k)*s,84,.174,.132,steel)
-    }
-    for(let i=-17;i<=17;i++) {
-      b.box(18.54*s,-.921,i*1.37,3.01,.18,.28,iron)
-      b.box(i*1.37,3.363,22.68*s,.28,.185,3.01,dark)
-    }
+    b.box(18.54*s,-carDeck-.26,0,5.08,.26,90,dark)
+    for(const k of sides)b.metal.box((18.54+.78*k)*s,-carDeck-.065,0,.116,.13,90,steel)
+    b.metal.box(0,high-.048,-22.49+s*.78,84,.096,.132,steel)
+    for(let i=-17;i<=17;i++)b.box(18.54*s,-carDeck-.151,i*1.37,3.01,.094,.28,iron)
     for(let i=-2;i<=2;i++) {
-      panels.quad(i*9.8,4.51,25.91*s,9.8,11.9,s>0?PI:0,4+(i+2)%4)
-      const end=Math.abs(i)===2
-      panels.quad(21.28*s,4.51,end?i*8.45:i*9.8,end?4.4:9.8,11.9,-s*PI/2,4+(i+3)%4)
-      b.metal.box(i*9.8,1.19,-20.1*s,.49,3.09,.65,steel)
+      if(s<0){
+        const raised=Math.abs(i)===2
+        panels.quad(i*9.8,raised?6.57:4.51,-25.91,9.8,raised?7.78:11.9,0,i===0?5:14)
+      }
+      if(i===-2) {
+        // Leave an actual portal through the outer wall for the express.
+        panels.quad(21.28*s,4.51,-17.48,5.56,11.9,-s*PI/2,15)
+        b.box(21.48*s,.591,-22.71,.53,4.152,4.9,iron)
+        b.box(21.48*s,8.413,-22.71,.53,3.544,4.9,steel)
+        b.box(31.32*s,6.752,-22.49,19.23,.217,4.81,dark)
+        for(const edge of sides)b.box(31.32*s,4.65,-22.49+2.31*edge,19.23,3.97,.167,dark)
+      }else panels.quad(21.28*s,4.51,i*9.8,9.8,11.9,-s*PI/2,15)
       b.metal.box(20.84*s,4.17,i*9.8,.52,10,.53,steel)
     }
-    // Railings only at world boundaries, leaving the galleries open to jumps.
+    // Return each local line into shadow beyond the passenger platforms.
+    for(const end of sides) {
+      b.box(18.54*s,2.681,35*end,5.08,.164,20.97,dark)
+      for(const edge of sides)b.box(s*(18.54+2.431*edge),.83,35*end,.174,3.63,20.97,dark)
+    }
     b.at(16.068*s,0,0,PI/2,()=>{
-      for(let i=0;i<2;i++) railing(b,i?7:0,i?level:0,i?24:38)
+      for(let i=0;i<2;i++)railing(b,i?7:0,i?level:0,i?24:38)
     })
-    for(const h of [0,level]) b.at(0,h,19.09*s,0,()=>railing(b,0,0,32))
+  }
+  // End walls support the upper line. The only upper cross-platform railing
+  // is along the edge of an actual raised floor.
+  b.box(0,1.035,-19.24,32.16,3.078,.33,concrete)
+  b.box(0,1.026,-22.49,32.08,3.09,6.21,iron)
+  b.at(0,level,-19.09,0,()=>railing(b,0,0,32))
+
+  // Street-side return: a bank of turnstiles in front of a flight up toward
+  // daylight, with a tiled spandrel above the stair opening.
+  for(const s of sides){
+    b.box(9.615*s,4.86,19.36,12.8,10.33,.62,steel)
+    b.box(3.386*s,4.88,22.38,.35,10.38,6.89,concrete)
+    for(let i=0;i<3;i++)panels.quad(s*(5.338+i*4.267),4.95,19.015,4.267,10.1,PI,15)
+  }
+  b.box(0,7.589,19.36,6.43,5.037,.62,iron)
+  b.box(0,5.112,19.087,6.428,.174,.414,silver)
+  b.box(0,5,25.9,6.54,10,.42,lit)
+  for(let i=0;i<18;i++) {
+    const y=.18*(i+1), z=20.227+i*.31
+    b.box(0,y/2,z,6.45,y,.31,concrete)
+    b.metal.box(0,y-.031,z-.167,6.38,.062,.031,iron)
+    if(i%4===0)for(const s of sides)b.metal.box(2.8*s,y+.456,z,.071,.932,.071,iron)
+  }
+  for(const s of sides)b.at(s*2.8,0,20.227,-PI/2,()=>{
+    b.metal.bar(-.12,1.024,5.33,4.188,0,.085,.087,dark)
+  })
+  b.box(0,-.1,19.572,6.46,.2,1.145,concrete)
+  for(let j=-2;j<=2;j++) {
+    b.metal.box(j*1.34,.567,19.644,.317,1.134,1.123,steel,.047)
+    b.box(j*1.34,1.176,19.33,.235,.136,.33,dark)
+    if(j<2)b.metal.bar(j*1.34+.147,.804,j*1.34+1.04,.804,19.424,.062,.073,silver)
   }
 }
 
@@ -1100,7 +1054,8 @@ function roof(b) {
   // Reinforced cast concrete, I-beams, surface conduits and suspended lights.
   b.box(0,10.32,0,55,.49,55,concrete)
   for(let i=-5;i<=5;i++) {
-    const z=i*4.76
+    // Last truss bears beyond the express track, clear of the moving cars.
+    const z=i===-5?-25.17:i*4.76
     b.metal.box(0,9.631,z,46,.94,.547,steel)
     b.metal.box(0,9.147,z,46,.094,.76,iron)
     b.box(0,9.078,z,46,.037,.594,concrete)
@@ -1161,40 +1116,17 @@ function routeSign(group,b,{x,y,z,width,label,lines,reverse=false}) {
   group.add(sign)
 }
 
-// One rolling-stock mesh shared across all four tracks. The long bodies
-// brake into the station, pause at the platform, then accelerate out.
-function trains(group,atlasTexture,animate) {
+// Carriages share geometry across all tracks. The upper line crosses
+// the lower pair above the transfer stairs.
+function trains(group,animate) {
   const cars=new T.Group()
-  const b=new Masonry(), skins=new Panels()
-  const len=17.3
-  for(let i=0;i<5;i++) {
-    const x=-i*len
-    b.box(x-8.419,1.835,0,16.842,2.73,3.1,concrete,.095)
-    b.box(x-8.419,3.21,0,16.73,.341,3.07,concrete,.136,.91)
-    b.box(x-8.419,.422,0,16.73,.23,3.09,iron,.049)
-    b.box(x-8.4,.21,0,11,.32,2.6,dark)
-    b.box(x-8.4,3.41,0,11,.21,2.08,steel)
-    if(i) b.box(x+.2,1.756,0,.86,2.66,2.83,iron,.14)
-    for(let j=0;j<21;j++) b.box(x-3.35-j*.49,3.54,0,.071,.066,1.97,iron)
-    for(const side of sides) {
-      for(let j=0;j<9;j++) {
-        const tile=j%2 ? 11 : (j===0?14:j===4?9:i%2===1&&j===8?10:8)
-        const tx=x-.97-j*1.86
-        skins.quad(tx,1.821,side*1.565,1.864,2.703,side>0?0:PI,tile)
-        b.box(tx-.925,1.832,side*1.572,.034,2.68,.034,steel)
-      }
-      for(const tx of [x-2,x-14.84])b.box(tx,.263,1.18*side,2.58,.52,.284,dark)
-      b.box(x-.009,1.72,side*1.43,.142,2.65,.107,iron)
-    }
-  }
-  skins.quad(.021,1.808,0,2.916,2.75,PI/2,13)
-  paintSteel(b,cars)
-  skins.mesh(cars,atlasTexture)
-  const local=cars.clone(), opposite=cars.clone(), far=cars.clone()
-  group.add(cars,local,opposite,far)
+  const b=new Masonry()
+  drawTrain(b,3)
+  b.mesh(cars)
+  const local=cars.clone(), opposite=cars.clone()
+  group.add(cars,local,opposite)
   local.rotation.y=-PI/2
   opposite.rotation.y=PI/2
-  far.rotation.y=PI
   function travel(time){
     const t=(time+28)%46
     if(t<7) return -53+7.5*t
@@ -1204,10 +1136,9 @@ function trains(group,atlasTexture,animate) {
     return 29.5+7.5*(t-25)
   }
   animate.push(t=>{
-    cars.position.set(travel(t+25),3.61,-22.49)
-    local.position.set(-18.54,-.752,travel(t+34))
-    opposite.position.set(18.54,-.752,-travel(t+26))
-    far.position.set(-travel(t+19),3.61,22.49)
+    cars.position.set(travel(t+25),level-carDeck,-22.49)
+    local.position.set(-18.54,-carDeck,travel(t+34))
+    opposite.position.set(18.54,-carDeck,-travel(t+26))
   })
 }
 
@@ -1262,14 +1193,12 @@ export function build(scene) {
   tracks(b,panels)
   roof(b)
   lightStrips(group)
-  routeSign(group,b,{x:0,y:7.12,z:1.63,width:8.1,label:'Uptown & Queens',lines:'NQR'})
-  routeSign(group,b,{x:0,y:7.12,z:-3.59,width:8.1,label:'Downtown',lines:'NQR',reverse:true})
-  routeSign(group,b,{x:-3.66,y:8,z:-18.86,width:5.27,label:'Canal St',lines:'NQ'})
-  routeSign(group,b,{x:3.66,y:8,z:-18.86,width:5.27,label:'Broadway',lines:'RW'})
-  routeSign(group,b,{x:0,y:7.55,z:17.4,width:6.5,label:'Exit to street',lines:'',reverse:true})
+  routeSign(group,b,{x:0,y:6.99,z:1.63,width:6.76,label:'Uptown & Queens',lines:'NQR'})
+  routeSign(group,b,{x:0,y:6.65,z:-17.36,width:4.98,label:'Broadway Express',lines:'NQ'})
+  routeSign(group,b,{x:0,y:4.49,z:18.86,width:4.94,label:'Exit to Canal St',lines:'',reverse:true})
   paintSteel(b,group,patina())
   panels.mesh(group,skins)
-  trains(group,skins,animate)
+  trains(group,animate)
   for (const update of animate)update(0)
   return {
     update(time) { for(const f of animate)f(time) },
