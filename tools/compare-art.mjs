@@ -49,6 +49,21 @@ try {
   })
   await page.addInitScript(q => {
     localStorage.setItem('last-shot', JSON.stringify({quality:q, muted:true}))
+    // Keep native browser timestamps and real draws. Once seven paints have
+    // passed after the entrance, hold this tab on that frame so that slow
+    // software rasterizers don't queue extra draws during readback.
+    const request = window.requestAnimationFrame.bind(window)
+    let first, previous, paints = 0
+    window.requestAnimationFrame = callback => request(now => {
+      if (window.captureReady) return
+      if (document.body?.dataset.mode === 'play') {
+        first ??= now
+        if (now-first >= 5500 && now !== previous) paints++
+        previous = now
+      }
+      callback(now)
+      if (paints >= 7) window.captureReady = true
+    })
     // Trigger the ordinary Play button as soon as its handlers are installed.
     // This avoids compiling a second animated scene on software renderers.
     document.addEventListener('DOMContentLoaded', () => {
@@ -61,12 +76,9 @@ try {
   const buildHash = sha256(await response.body())
   await page.evaluate(async () => { await document.fonts.ready })
   console.log('Opening Rooftop Level 1 at', quality)
-  await page.waitForSelector('body[data-mode="play"] #hud, body[data-panel="error"]')
+  await page.waitForFunction(() => window.captureReady || document.body.dataset.panel === 'error',
+    null, {polling:250,timeout:300_000})
   if (!await page.locator('#hud').isVisible()) throw Error('Renderer failed. ' + errors.join('\n'))
-  // Entrances run on wall time. Wait for the full five seconds plus two paints
-  // so the shot includes materialized actors on software and hardware renderers.
-  await page.waitForTimeout(5400)
-  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))))
   const frame = await page.screenshot()
   const info = await page.evaluate(() => ({
     mode: document.body.dataset.mode,
