@@ -189,7 +189,7 @@ test('a moving target can leave the line of flight before a shot arrives', () =>
   assert.ok(led.bolts.some(b=>b.kind==='lance' && b.hit.size===1))
 })
 
-test('the returning disc catches itself while the player moves sideways', () => {
+test('the disc finishes the first target and returns while the player moves sideways', () => {
   const { game } = start(2)
   game.take()
   game.update(.15, idle)
@@ -199,11 +199,11 @@ test('the returning disc catches itself while the player moves sideways', () => 
   assert.equal(game.item.kind, 'fists')
   const strafe={x:.2,z:0}
   game.update(1.06, strafe)
-  assert.ok(game.enemies.some(e=>e.kind==='fists' && e.reel && e.stun>0))
+  assert.equal(game.kills, 1)
   game.update(2.4, strafe)
   assert.equal(game.item.kind, 'disc')
   assert.equal(game.catches, 1)
-  assert.equal(game.kills, 0)
+  assert.equal(game.kills, 1)
 })
 
 test('parrying an incoming volley reverses a live bolt without spending ammo', () => {

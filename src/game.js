@@ -11,10 +11,15 @@ import { loadouts } from './levels.js'
 // Bolts share a single speed in world time, including volleys and reversals.
 export const boltSpeed = 7.5
 // Tune flight in world seconds, including the return trip. A throw takes
-// longer to cross a lane than a bolt. Soften the arc to keep its reach.
+// longer to cross a lane than a bolt. Heavy props dip sooner on long arcs.
 export const throwSpeed = kind => kind==='disc' ? 7.2 : kind==='brick' ? 5.8 : 6.6
+const heavyProps=new Set(['brick','maul','lance','scatter'])
+const throwGravity=kind=>heavyProps.has(kind) ? 2.95 :
+  ['pulse','stream','stapler','book'].includes(kind) ? 2.12 : 1.36
+const spinRate=kind=>kind==='disc' ? 18 : kind==='saber' ? 12 : (objectProfiles[kind]?.spin ?? 14)*.46
 const discTurn = .95
 const discReturn = 7.4
+const turnEase=t=>Math.sin(clamp(t/.085)*Math.PI*.5)
 export const gear = {
   pulse:   { name: 'Pistol', ammo: 5, delay: .29, speed: boltSpeed },
   scatter: { name: 'Shotgun', ammo: 3, delay: .54, speed: boltSpeed },
@@ -250,6 +255,12 @@ export class Game {
   }
 
   thrownHit(e,d,dir) {
+    // An edged throw finishes even an armed opponent. The ordinary hit
+    // path still absorbs the first contact on an armored suit.
+    if (d.kind==='saber' || d.kind==='disc') {
+      this.hit(e,dir,2,d.kind==='saber' ? 'Blade' : d.returning ? 'Return' : 'Disc')
+      return
+    }
     if (this.breakArmor(e,dir)) return
     if (e.kind==='fists') {
       this.hit(e,dir,2,d.kind==='shard' ? 'Burst' : 'Trick shot')
@@ -262,7 +273,7 @@ export class Game {
     const lateral=push.x*c-push.z*s, back=-push.x*s-push.z*c
     const side=(d.pos.x-e.pos.x)*push.z-(d.pos.z-e.pos.z)*push.x
     const turn=Math.abs(side)>.035 ? clamp(side*3,-1,1) : e.id%2 ? .62 : -.62
-    const heavy=['brick','maul','lance','scatter'].includes(d.kind)
+    const heavy=heavyProps.has(d.kind)
     const light=['can','phone','shard'].includes(d.kind)
     const force=(heavy ? 1.24 : light ? .81 : 1)*(e.type==='warden' ? .78 : 1)
     const loose=this.dislodge(e,true)
@@ -277,7 +288,7 @@ export class Game {
     e.flyby=null
     e.stun=1
     e.wait=.14
-    if (d.kind!=='disc') this.focus=Math.max(this.focus,.24)
+    this.focus=Math.max(this.focus,.24)
     this.beat=Math.max(this.beat,.18)
     this.score+=50
     this.emit('disarm',{enemy:e,loose,pos:e.pos,dir,thrown:true})
@@ -420,7 +431,7 @@ export class Game {
     const origin=eye.addScaledVector(offset,clamp(fraction-.015))
     const speed=throwSpeed(item.kind)
     const d=this.drop(item,origin,dir.multiplyScalar(speed),true)
-    d.vel.y+=item.kind==='disc' ? .19 : .48
+    if (item.kind!=='disc') d.vel.y+=.48
     d.vel.clampLength(0,speed)
     if(item.kind==='disc') d.launch=origin.clone()
     d.grace=.23-throwTime(item.kind)
@@ -692,33 +703,58 @@ export class Game {
     }
   }
 
+  stepDisc(d,dt) {
+    // Coast into the turn and ease back out. Use elapsed world time,
+    // not frames, and leave the rotation clock running through a rebound.
+    if (d.age < discTurn && !d.returning) {
+      d.vel.setLength(throwSpeed('disc')*turnEase(discTurn-d.age+dt*.5))
+      return
+    }
+    d.returning=true
+    const eye=this.eye
+    const clear=this.space.clear(d.pos,eye,.19)
+    if (clear || d.launch?.distanceToSquared(d.pos)<.08) d.launch=null
+    if (clear && eye.distanceTo(d.pos)<.45 && !this.scenery.obstructs(d.pos,eye)) {
+      if (this.item.kind==='fists' && !this.throwing && !this.kicking) {
+        this.item = armed('disc')
+        d.remove = true
+        this.catches++
+        this.emit('catch', d)
+      } else {
+        // A full hand lets the disc fall at the player's feet. Never
+        // orbit inside the camera or replace a newly acquired item.
+        d.thrown=false
+        d.vel.set(0,-1,0)
+      }
+      return
+    }
+    // Retrace the open lane before steering toward a player who
+    // sidestepped around a corner. Never return through a partition.
+    const speed=discReturn*turnEase(d.age-(d.turnAt ?? discTurn)+dt*.5)
+    d.vel.copy(d.launch || eye).sub(d.pos).normalize().multiplyScalar(speed)
+    if (d.age > discTurn + 6) d.thrown = false
+  }
+
   stepDrop(d, dt, realDt) {
     d.grace = dec(d.grace,realDt)
     d.age += dt
     if (d.ground || d.remove) return
-    d.spin += dt * (d.thrown ? (objectProfiles[d.kind]?.spin ?? 14)*.46 : 6)
+    d.spin += dt * (d.thrown ? spinRate(d.kind) : 6)
+    const delta = d.vel.clone()
     if (d.thrown && d.kind === 'disc') {
-      if (d.age >= discTurn) {
-        // Retrace the open lane before steering toward a player who
-        // sidestepped around a corner. Never return through a partition.
-        const eye=this.eye
-        const clear=this.space.clear(d.pos,eye,.19)
-        if (clear || d.launch?.distanceToSquared(d.pos)<.08) d.launch=null
-        d.vel.copy(d.launch || eye).sub(d.pos).normalize().multiplyScalar(discReturn)
-        if (clear && eye.distanceTo(d.pos) < .45 && this.item.kind === 'fists') {
-          this.item = armed('disc')
-          d.remove = true
-          this.catches++
-          this.emit('catch', d)
-          return
-        }
-        if (d.age > discTurn + 6) d.thrown = false
-      }
+      this.stepDisc(d,dt)
+      if (d.remove || !d.thrown) return
+      delta.copy(d.vel)
     } else if (d.thrown) {
-      d.vel.y-=dt*1.36
+      d.vel.y-=dt*throwGravity(d.kind)
       d.vel.clampLength(0,throwSpeed(d.kind))
-    } else d.vel.y -= dt * 10.5
-    const delta = d.vel.clone().multiplyScalar(dt)
+      // Integrate the arc with the mean of the start and end velocity.
+      delta.lerp(d.vel,.5)
+    } else {
+      d.vel.y -= dt * 10.5
+      delta.copy(d.vel)
+    }
+    delta.multiplyScalar(dt)
     const t = this.space.trace(d.pos,delta,.19)
     if (d.thrown) {
       const hit = this.scenery.first(d.pos,delta,.15,Math.min(1,t))
@@ -726,7 +762,11 @@ export class Game {
     }
     d.pos.addScaledVector(delta,clamp(t - .01))
     if (t <= 1) {
-      if (d.thrown && d.kind === 'disc' && d.age < discTurn) { d.age = discTurn; return }
+      if (d.thrown && d.kind === 'disc' && !d.returning) {
+        d.returning=true
+        d.turnAt=d.age
+        return
+      }
       if (d.thrown) {
         const object=objectProfiles[d.kind] || d.kind==='shard'
         this.emit(object?'objectHit':'wall',{kind:d.kind,pos:d.pos,dir:d.vel.clone().normalize()})
@@ -764,7 +804,8 @@ export class Game {
       }
       if (d.kind !== 'disc') {
         d.thrown = false
-        d.vel.set(-dir.x*1.7-dir.z*3.55*scatter,-1.25,-dir.z*1.7+dir.x*3.55*scatter)
+        if (d.kind==='saber') d.vel.copy(dir).multiplyScalar(.82)
+        else d.vel.set(-dir.x*1.7-dir.z*3.55*scatter,-1.25,-dir.z*1.7+dir.x*3.55*scatter)
         if (!d.ammo || d.kind==='mug') d.remove = true
         return
       }

@@ -23,8 +23,8 @@ function collide(game,kind='mug',x=0) {
   return d
 }
 
-test('all throwable items interrupt an armed actor and produce one catchable drop',()=>{
-  for(const kind of Object.keys(gear).filter(k=>k!=='fists')) {
+test('blunt throws interrupt an armed actor and produce one catchable drop',()=>{
+  for(const kind of Object.keys(gear).filter(k=>!['fists','saber','disc'].includes(k))) {
     const {game,e,events}=scene()
     Object.assign(e,{attack:.7,charge:.98,burst:2,stun:.23})
     game.item={kind,ammo:gear[kind].ammo}
