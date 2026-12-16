@@ -1,4 +1,6 @@
-import { mix, smoothstep, vec3 } from 'three/tsl'
+import { gildedInk } from './gilding.js'
+import { bakeFoilAO } from './foil-ao.js'
+import { ornament } from './ornament.js'
 import { frame } from './collection.js'
 import * as THREE from 'three/webgpu'
 import { Follow, bladeCutStart, bladeContact, bladeLift, bladeDuration, punchContact, punchDuration, kickContact, kickDuration } from './motion.js'
@@ -14,10 +16,8 @@ const V = THREE.Vector3
 function surfaceMaterial(drop,gold=false) {
   const mat = new THREE.MeshBasicNodeMaterial({ toneMapped: false, fog: !drop })
   const ink=propInk(drop ? .84 : 1)
-  // Keep engraved shadows black and the sharpest glints unprinted.
-  // Reserve a green-dominant channel signature for the gold print pass.
-  const foil=ink.r.sqrt()
-  mat.colorNode = gold ? mix(vec3(.39,1,.012).mul(foil.mul(.87).add(.085)),ink,smoothstep(.77,.97,foil)) : ink
+  mat.colorNode=gold ? gildedInk(ink) : ink
+  mat.userData.gilded=gold
   return mat
 }
 const material = surfaceMaterial(false)
@@ -139,11 +139,11 @@ export function makeBrass() {
   })
 }
 
-function blade(m) {
+function blade(m,gold) {
   m.loft('carbon',16,[[-111,18,26],[-47,21,26],[65,18,23],[94,23,30],[105,20,27]],1)
   m.loft('graphite',16,[[-123,20,65,0,-8],[-110,25,72,0,-7],[-96,20,62,0,-5]],1)
-  m.loft('carbon',4,[[-780,1,1,0,34],[-695,6,25,0,10],[-635,8,34,0,3],
-    [-208,11,37],[-111,14,36]],.8,0)
+  m.loft(gold?'graphite':'carbon',4,[[-780,1,1,0,34],[-695,6,25,0,10],[-635,8,34,0,3],
+    ...(gold ? [] : [[-208,11,37]]),[-111,14,36]],.8,0)
   m.loft('nickel',4,[[-784,1,1,0,35],[-691,4,9,0,31],[-594,6,11,0,28],
     [-210,9,14,0,29],[-119,7,10,0,26]],0,0)
 }
@@ -190,29 +190,36 @@ export function makeRelic(kind, isDrop = false, animated = false, gold=false) {
   root.name = kind
   root.userData.gold=!!gold
   if ((!tips[kind] && !objectProfiles[kind]) || kind === 'fists') return root
-  if (animated && isRanged(kind)) {
-    const keys = ['body','jacket','inset'].map(id=>kind+'-'+id)
+  if ((animated || gold) && isRanged(kind)) {
+    const keys = ['body','jacket','inset'].map(id=>kind+'-'+id+(gold ? '-foil' : ''))
     if (!cache.has(keys[0])) {
       const layers = keys.map(()=>new Shape())
       frame(layers[0],kind,layers[1],layers[2])
-      layers.forEach((layer,i)=>cache.set(keys[i],layer.mesh()))
+      if(gold) ornament(kind,...layers)
+      const meshes=layers.map(layer=>layer.mesh())
+      if(gold) bakeFoilAO(meshes)
+      meshes.forEach((mesh,i)=>cache.set(keys[i],mesh))
     }
     for (const key of keys) {
-      const panel = new THREE.Mesh(cache.get(key),gold ? foilMaterial : material)
+      const panel = new THREE.Mesh(cache.get(key),gold ? (isDrop ? foilDrop : foilMaterial) : material)
       panel.name = key
       root.add(panel)
     }
     return root
   }
-  const model = part(kind, m => {
+  const model = part(gold ? kind+'-foil' : kind, m => {
     if (objectProfiles[kind]) objectProfiles[kind].build(m)
     else if (isRanged(kind)) frame(m,kind)
     else if (kind === 'shard') bottle(m)
     else if (kind === 'disc') ring(m)
-    else if (kind === 'saber') blade(m)
+    else if (kind === 'saber') blade(m,gold)
     else bat(m)
+    if(gold) ornament(kind,m)
   })
-  if(gold) model.material=isDrop ? foilDrop : foilMaterial
+  if(gold) {
+    if(!model.geometry.hasAttribute('cavity')) bakeFoilAO([model.geometry])
+    model.material=isDrop ? foilDrop : foilMaterial
+  }
   else if (isDrop) model.material = dropMaterial
   root.add(model)
   return root

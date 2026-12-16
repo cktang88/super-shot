@@ -63,7 +63,9 @@ export function print(display,high,data,effects=high) {
     // Only collectible surfaces encode this green signature. Keep
     // yellow paint on hoists and scaffolding on the paper plate.
     const gold=smoothstep(.068,.185,c.g.sub(c.b)).mul(smoothstep(.021,.090,c.g.sub(c.r)))
-    const foil=mix(vec3(.41,.212,.031),vec3(1,.78,.225),smoothstep(.29,.92,c.g))
+    const bronze=mix(vec3(.14,.075,.029),vec3(.785,.479,.106),smoothstep(.19,.56,c.g))
+    const honey=mix(bronze,vec3(1,.816,.365),smoothstep(.48,.78,c.g))
+    const foil=mix(honey,vec3(1,.987,.844),smoothstep(.80,.986,c.g))
     print.assign(mix(print,mix(foil,ink,edge),gold))
     plate.assign(plate.max(cobalt).max(gold))
 

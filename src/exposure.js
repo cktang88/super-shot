@@ -2,6 +2,9 @@
 // in the arena rather than sampling the backdrop behind the player's hands.
 import { mix, normalView, positionView, smoothstep, uniform } from 'three/tsl'
 import { clamp, clip, vec } from './space.js'
+import { Matrix3 } from 'three/webgpu'
+import { gildedInk } from './gilding.js'
+import { propInk } from './engraving.js'
 import { roofs } from './rain.js'
 
 function visible(game,p,x,y,z) {
@@ -54,6 +57,7 @@ export function illumination(game,p) {
 
 export class ForegroundLight {
   constructor(hands) {
+    this.basis=uniform(new Matrix3())
     this.light=uniform(vec(1,1,0))
     this.key=uniform(vec(0,1,0))
     this.surfaces=new Map()
@@ -77,10 +81,11 @@ export class ForegroundLight {
         const face=normalView.dot(this.key).saturate()
         // Keep reflected fill in the leather hatching. Suppress the broad
         // white cut on polished surfaces when direct light is blocked.
-        const white=smoothstep(.06,.55,source.colorNode.r)
+        const pigment=source.userData.gilded ? gildedInk(propInk(1),this.basis) : source.colorNode
+        const white=smoothstep(.06,.55,pigment.r)
         const gain=mix(light.sqrt(),light,white)
         const reflected=gain.mul(face.mul(.12).add(.88))
-        mat.colorNode=source.colorNode.mul(mix(reflected,1,this.light.z))
+        mat.colorNode=pigment.mul(mix(reflected,1,this.light.z))
         this.surfaces.set(source,mat)
       }
       mesh.material=this.surfaces.get(source)
@@ -89,6 +94,7 @@ export class ForegroundLight {
 
   update(game,camera,item,dt,flash) {
     this.bind(item)
+    this.basis.value.setFromMatrix4(camera.matrixWorld)
     const p=camera.position.clone()
     const player=illumination(game,p)
     // A virtual sleeve can reach through a close wall. Stop the second
