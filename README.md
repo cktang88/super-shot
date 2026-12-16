@@ -126,6 +126,8 @@ Open [localhost on port 3000](http://localhost:3000/).
 | `node tools/layout.mjs` | Inspect floors and regenerate the sightline plans |
 | `node tools/pursuit.mjs` | Simulate pursuit at 30 Hz and report failed routes and abrupt turns |
 | `node tools/materials.mjs` | Validate triangle area, UVs and metal tags across all six locations. Requires `@napi-rs/canvas` |
+| `node tools/coplanar.mjs` | Check both storeys for overlapping horizontal surfaces that can flicker. Requires `@napi-rs/canvas` |
+| `node tools/tour.mjs` | Capture fixed views across all six locations. Add `--only 0-5,0-6,0-7` for the slow rooftop pan. Requires Playwright and Chromium |
 | `node tools/compare-art.mjs --quality high` | Capture live Rooftop gameplay beside the [original ink reference](docs/art/rooftop-red-ink.png). Requires Playwright and Chromium |
 
 For a local comparison, run `npm run package` first and add `--local` to the comparison command. Open `side-by-side.png` for the full frames and `detail-sheet.png` for matching close-ups.
