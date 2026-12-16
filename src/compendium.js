@@ -40,7 +40,7 @@ const notes = {
 }
 const hints = {
   Enemies:'Meet a suit in combat to reveal its profile.',
-  Minibosses:'Break one gold mark per opening. Dodge the counter or reflect a shot.',
+  Minibosses:'Break one shield per opening. Dodge until the countdown ends. Bosses cannot be disarmed.',
   Weapons:'Encounter a weapon in play or move into pickup range.',
   Throwables:'Move into pickup range to identify an object.',
 }

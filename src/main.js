@@ -1,7 +1,8 @@
 import { compendium, discoveryCards } from './compendium.js'
 import { encounter, restoreDiscoveries } from './discoveries.js'
 import { restoreCampaign, recordWin, collect, rewards, newRun, nextMission } from './campaign.js'
-import { bosses, bossFor, counterTime } from './bosses.js'
+import { duelHud, guardHelp } from './duel-hud.js'
+import { bosses, bossFor } from './bosses.js'
 import { drawIntro } from './intro.js'
 const $ = selector => document.querySelector(selector)
 const $$ = selector => [...document.querySelectorAll(selector)]
@@ -193,7 +194,7 @@ function show(name) {
       break
     case 'pause':
       html = `<small>${arenaName} · ${stageLabel()} &nbsp; / &nbsp; ${difficulties[game.difficulty].name}${game.map.tutorial?'':' · '+roundLabel(game)}</small><h2>Paused</h2>`+
-        (game.boss ? '<p>Break the gold marks one at a time. Dodge during the counter. A reflected shot can break through early.</p>' : '')+
+        (game.boss ? '<p>'+guardHelp(game.boss)+' Bosses keep their gear until defeat.</p>' : '')+
         game.events.map(id=>`<p><strong>${events[id].name}</strong> · ${events[id].description}</p>`).join('')+
         primary('resume','Resume')+(level===tutorial?action('next','Skip tutorial'):'')+action('retry','Restart')+action('controls','How to play')+
         action('compendium','Compendium')+action('settings','Settings')+action('home','Main menu')
@@ -379,7 +380,7 @@ function event(name,data) {
     case 'bossClear': notice(bosses[data.kind].name+' defeated'); break
     case 'hurt': damage = 1; break
     case 'armor':
-      if(data.broken) toast('Guard cracked',.7)
+      if(data.broken) toast(game.boss.marks ? 'Boss guard −1' : 'Last shield hit',.65)
       else if(!data.gold) toast('Blocked  ·  Black suit',.6)
       break
     case 'hit': hit = .18; toast('Staggered'); break
@@ -389,6 +390,7 @@ function event(name,data) {
     case 'kickHit':
       if(data.knockdown) toast('Knockdown')
       else if(data.disarmed) toast('Disarmed')
+      else if(data.enemy) toast('Staggered',.45)
       break
     case 'disarm': toast('Disarmed'); break
     case 'deflect': toast('Deflected',.66,true); break
@@ -535,6 +537,8 @@ function updateRoute(g) {
   change(el,Math.ceil(g.pos.distanceTo(end))+' m')
 }
 
+const duel=$('#duel')
+const updateDuel=duelHud(duel)
 function updateHud(dt,target) {
   const g = game
   cards.update(dt)
@@ -547,27 +551,17 @@ function updateHud(dt,target) {
   const jump=g.boss?.actors[0]?.leap
   const warning=jump && jump.time<jump.windup+jump.air &&
     Math.hypot(g.pos.x-jump.to.x,g.pos.z-jump.to.z)<=2 && Math.abs(g.pos.y-jump.to.y)<.55
+  const close=g.boss?.actors.find(e=>!e.dead && e.check)
   const dodge=$('#dodge')
-  dodge.hidden=!warning
-  if(warning) dodge.style.setProperty('--left',1-jump.time/(jump.windup+jump.air))
-  $('#toast').style.opacity=warning ? 0 : clamp((messageEnd-g.real)*5)
-  updateRoute(g)
-  const duel=$('#duel')
-  duel.hidden=!g.boss || !!g.next
-  if(g.boss) {
-    const {id,actors}=g.boss
-    duel.dataset.id=id
-    const {marks,maxMarks,counter}=g.boss
-    const resolve=$('#resolve')
-    resolve.hidden=!(marks || counter)
-    resolve.classList.toggle('countering',!!counter)
-    resolve.style.setProperty('--left',counter/counterTime)
-    change(resolve.firstElementChild,counter?'Counter · Dodge':'Break guard')
-    bars(resolve.lastElementChild,marks,maxMarks)
-    const close=actors.some(e=>!e.dead && e.check)
-    change(duel.querySelector('strong'),close?'Back away':actors[0].recovery>0?'Recovering':bosses[id].name)
-    bars(duel.lastElementChild,actors.reduce((n,e)=>n+Math.max(0,e.life),0),bosses[id].life ?? actors.length)
+  dodge.hidden=!(warning || close)
+  if(!dodge.hidden) {
+    change(dodge,warning?'Dodge':'Incoming strike')
+    dodge.style.setProperty('--left',warning?1-jump.time/(jump.windup+jump.air):1-close.charge)
   }
+  $('#toast').style.opacity=dodge.hidden ? clamp((messageEnd-g.real)*5) : 0
+  updateRoute(g)
+  duel.hidden=!g.boss || !!g.next
+  if(!duel.hidden) updateDuel(g.boss,bosses[g.boss.id].name,!dodge.hidden)
   change($('#wave'),g.boss?'Miniboss  /  '+g.remaining+' left':g.map.tutorial?'Practice  /  No damage':g.destination?'Move to the marker':roundLabel(g)+(endless?'  ∞':' / 3')+'   ·   '+(g.remaining+g.pending.length)+' left')
   change($('#score'),String(g.score).padStart(6,'0'))
   change($('#combo'),g.combo>1?'×'+g.combo+' Chain':'')
@@ -646,7 +640,8 @@ function updateHud(dt,target) {
   else if (g.real < 5 && !g.kills && !touch && !g.rules.handsOff) tip = 'WASD Move  ·  Click Attack  ·  E Grab  ·  V Kick'
   else if (g.real < 14 && g.kills===1 && !touch && !g.rules.handsOff) tip = 'Stand still to slow time  ·  F Parry'
   else if (kind==='fists' && !target) tip=touch?'Strike to disarm':'Click Punch  ·  V Kick  ·  E Disarm'
-  change($('#tip'),g.boss || target?.action==='Catch' ? '' : tip)
+  if(g.boss) tip=g.boss.actors[0].recovery>0 ? 'Drummer recovering' : ''
+  change($('#tip'),target?.action==='Catch' ? '' : tip)
   // Tie recovery to each visible suit in world time, including during slow motion.
   const guards = $('#guards')
   let active=0

@@ -35,14 +35,14 @@ These are the base rules. Check the pause menu for any [global events](#global-e
 1. **Watch the entrances.** Doors open, lifts arrive and suits step out of trains or descend from the helicopter. Heat and sparks still mark other arrivals. Each entrance gives five seconds of active play before combat, even in slow motion. White arrows point to entrances out of sight. Blocking a spot moves the entrance and restarts the warning.
 2. **Read the trails.** Moving brings the world up to 74% speed. Turning and attacking also speed it up. Your shots travel at the same speed as incoming shots. A bright flash marks the spot an opponent has targeted.
 3. **Look for ivory diamonds.** They mark items you can take. There are no reloads. Swap an empty item for a fresh one or throw it. Mugs, cans, books, staplers, handsets and bricks work too.
-4. **Catch the drop.** Punches, kicks and blunt throws stagger and disarm. A punch or kick during the stagger knocks them down. Aim at their body and land another melee hit before they stand up. Only the Blade and Disc are lethal when thrown. When **Catch** appears, press **E** or tap **Grab**. You need a clear path and must be within 1.5 game units. A disarmed opponent will eventually seek another item.
+4. **Catch the drop.** Punches, kicks and blunt throws stagger and disarm regular suits. A punch or kick during the stagger knocks them down. Aim at their body and land another melee hit before they stand up. Only the Blade and Disc are lethal when thrown. When **Catch** appears, press **E** or tap **Grab**. You need a clear path and must be within 1.5 game units. A disarmed opponent will eventually seek another item.
 
 <details>
 <summary>Timing, special items and armor</summary>
 
 **Punch** connects after 0.13 seconds and **Kick** after 0.19. The next unarmed strike is available 0.55 seconds after starting a punch or 0.80 seconds after starting a kick. Both run on your clock. Switching between them or grabbing another item cannot skip recovery. The target must be within 30° of center when the strike lands. A punch reaches 1.75 game units and a kick reaches 1.95. Cover blocks both.
 
-**Knockdown** gives you time to catch the dropped item or turn to another opponent. Land a punch or kick while a suit is stumbling. The suit falls in the direction of the hit, then pushes back up immediately. The fall takes 0.74 world seconds and the rise takes 1.04. A close melee hit after landing and before they finish standing earns a **Finisher**. Start by aiming down and follow the torso as it rises. Blunt throws stay nonlethal.
+**Knockdown** gives you time to catch the dropped item or turn to another opponent. Land a punch or kick while a suit is stumbling. The suit falls in the direction of the hit, then pushes back up immediately. Only the struck suit speeds up for the stumble and fall, then eases back into slow motion during the rise. Even at a standstill the suit lands before your next punch can connect. A close melee hit after landing and before they finish standing earns a **Finisher**. Start by aiming down and follow the torso as it rises. Blunt throws stay nonlethal.
 
 **Blade parries** work throughout the downswing, from 0.033 to 0.275 seconds. One cut can deflect several approaching shots within 1.13 game units. The upward return leaves you exposed. Face both the shooter and the incoming path within 7° for a return along the original path. Wider blocks send the shot harmlessly aside. Each swing takes 0.72 seconds, including the follow-through and recovery.
 
@@ -106,9 +106,15 @@ Pick any mission directly. If you finish Backstage Level 3 early, the next desti
 
 Clear the final regular wave for a five-second entrance with a [distinct theme](src/boss-score.js) and a hint. Press **Space** or **Enter**, left click or tap **Skip** to jump into the fight. You keep your health and equipment, regain your dash and get a brief grace period.
 
-**Break the gold guard first.** Rookie has two gold marks, Standard has three and Expert has four. The Twins share their marks. Each opening lets you break one mark. During **Counter · Dodge**, a gold bar shows how long the counter lasts. It drains in 3.75 seconds of world time, so it slows down when you stand still. A reflected shot can break through after the first world second. Watch for **Back away** if you crowd a ranged boss.
+**Read the boss display.** HP shows the remaining health. Gold shields protect that health. Rookie starts with two shields, Standard with three and Expert with four. The Twins share one guard.
 
-Once the last counter ends, the usual damage, staggers and disarms apply. The boss’s own armor and blue guard still work.
+| Cue | What it means |
+| --- | --- |
+| Guard open · Hit now | One hit can remove a gold shield. The opening lasts until a hit connects. |
+| Blocking · Dodge | The boss blocks ordinary hits for 3.75 world seconds, even after the last shield is spent. Moving speeds up the countdown. A reflected shot can get through after the first world second. |
+| Guard broken · Attack | The gold guard stays down. Hits can take HP and the boss can stagger or fall. Permanent armor and blue blocks still work. |
+
+**Incoming strike** warns of a close counter. Bosses hold onto their gear until defeat, even when knocked down.
 
 | Miniboss | What to watch for |
 | --- | --- |

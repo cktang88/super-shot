@@ -350,12 +350,38 @@ body[data-mode=replay] #intro .credit{display:none}
 @media(max-aspect-ratio: 23/20){
   #intro .bill{bottom:12%;font-size:min(14vw,10vh)}
 }
-#duel{bottom:var(--edge);left:50%;transform:translateX(-50%);text-align:center;background:var(--ink);padding:.3em 1.4em .45em;mask:var(--brush);letter-spacing:.08em}
-#duel div{display:flex;gap:.18em;margin-top:.22em}
-#duel b{height:.32em;flex:1;background:var(--fire)}
-#duel b.empty{background:#776e65}
-#duel[data-id=counter] b,#duel[data-id=king] b{background:#4aa2ff}
-@media(pointer:coarse),(max-width:600px){#duel{font-size:12px;padding:.5em 1em}}
+/* Keep identity, health and unbroken shields visible through all three
+   states. The colored stroke calls out the action, never a second HP bar. */
+#duel{
+  bottom:var(--edge);left:50%;transform:translateX(-50%);width:15.5em;
+  color:var(--ivory);font-weight:800;letter-spacing:.04em;white-space:nowrap;
+  filter:drop-shadow(1px 2px 0 #14100d66)
+}
+.duel-stats,.duel-cue{display:flex;align-items:center;justify-content:center}
+.duel-stats{background:var(--ink);padding:.34em .75em .52em;gap:.62em;clip-path:polygon(1.8% 0,100% 0,98% 100%,0 100%)}
+.duel-stats strong{font-size:1.05em;margin-right:auto}
+#duelHp,#duelClock{font:500 .76em/1 var(--mono);letter-spacing:0}
+#duelHp{color:var(--ivory);border-left:1px solid #ffecd56b;padding-left:.72em}
+#resolve{display:flex;gap:.12em}
+#resolve b{
+  display:block;position:relative;width:.85em;height:.96em;background:#ffcb57;
+  clip-path:polygon(50% 0,100% 13%,93% 64%,77% 85%,50% 100%,23% 85%,7% 64%,0 13%)
+}
+#resolve .empty{background:#b89e77}
+#resolve .empty:before{content:"";position:absolute;inset:15%;background:var(--ink);clip-path:inherit}
+.duel-cue{
+  position:relative;isolation:isolate;margin:-.24em -.33em 0;gap:.6em;
+  height:1.73em;color:var(--ink);transform:skewX(-7deg)
+}
+.duel-cue:before{content:"";position:absolute;inset:0;background:#ffcf68;mask:var(--brush);z-index:-1}
+#duel[data-state=blocking] .duel-cue{color:var(--ivory)}
+#duel[data-state=blocking] .duel-cue:before{background:var(--vermillion)}
+#duel[data-state=broken] .duel-cue:before{background:var(--ivory)}
+#duelClock:empty{display:none}
+#duelClock{background:var(--ink);padding:.23em .38em;transform:skewX(7deg)}
+#duel[data-state=open] .duel-cue,#duel[data-state=broken] .duel-cue{animation:guard-open .27s ease-out}
+@keyframes guard-open{from{scale:1.1;rotate:-3deg}}
+@media(pointer:coarse),(max-width:600px){#duel{font-size:13px}}
 #stages .finale{position:absolute;top:.48em;right:0;font:800 .92em/1.36 'Barlow Condensed',sans-serif;
   background:var(--vermillion);color:var(--ivory);letter-spacing:.06em;padding:0 .44em 0 .7em;transform:rotate(-3deg)}
 @media(max-width:660px){#stages .finale{top:auto;bottom:.25em;right:72%;font-size:.8em}}
@@ -379,10 +405,8 @@ body[data-mode=replay] #intro .credit{display:none}
   #dodge{left:21%;top:40%}
 }
 @media(max-width:480px){
-  #duel{bottom:calc(var(--edge) + 48px)}
+  #duel{bottom:calc(var(--edge) + 42px);font-size:clamp(11px,3.4vw,13px)}
 }
-#resolve{color:#ffd270;margin-bottom:.36em;white-space:nowrap;font:500 max(9px,.62em)/1.3 var(--mono);position:relative}
-#duel #resolve b{background:#ffcc58;height:.44em;transform:skewX(-15deg)}
-#duel #resolve b.empty{background:#66543a}
-#duel #resolve.countering div{visibility:hidden}
-#resolve.countering:after{content:"";position:absolute;bottom:0;left:0;width:100%;height:.44em;transform:scaleX(var(--left));transform-origin:left;background:currentColor}
+@media(pointer:coarse) and (orientation:landscape) and (max-width:680px){
+  #dodge{left:44%}
+}
