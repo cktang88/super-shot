@@ -37,7 +37,6 @@ export const dashCooldown = 1.65
 export const idleRate = .07
 export const movingRate = .74
 export const warningTime = 5
-const Y = vec(0, 1, 0)
 const horizontal = v => Math.hypot(v.x, v.z)
 const dec = (n, dt) => Math.max(0, n - dt)
 const forward = (y, p = 0) => vec(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p))
@@ -71,6 +70,7 @@ export class Game {
     this.wave = 0
     this.next = null
     this.finished = ''
+    this.volleyIndex = 0
     this.id = 0
     this.throwing = null
     this.kicking = 0
@@ -488,6 +488,32 @@ export class Game {
     return b
   }
 
+  volley(source,axis,kind,hostile=false) {
+    const center=this.bolt(source,axis,kind,hostile)
+    if (kind!=='scatter') return center
+
+    // Build the cone around the actual trajectory, including steep shots.
+    // Pair opposite samples so the pattern stays centered. Rotate the next
+    // volley without consuming the encounter RNG or changing replay timing.
+    const n=center.dir
+    const right=vec().crossVectors(n,Math.abs(n.y)>.99 ? vec(0,0,1) : vec(0,1,0)).normalize()
+    const up=vec().crossVectors(right,n)
+    const pairs=hostile ? 2 : 4
+    const phase=.58+this.volleyIndex++*2.39996323
+    center.armorHits=new Set()
+    for (let i=0;i<pairs;i++) {
+      const angle=phase+i*Math.PI/pairs
+      const radius=pairs===4 && i%2 ? .09 : .138
+      const offset=right.clone().multiplyScalar(Math.cos(angle)*radius)
+        .addScaledVector(up,Math.sin(angle)*radius)
+      for (const sign of [-1,1]) {
+        const dir=n.clone().addScaledVector(offset,sign)
+        this.bolt(source.clone(),dir,kind,hostile).armorHits=center.armorHits
+      }
+    }
+    return center
+  }
+
   parry(range) {
     const dir = this.dir
     let count = 0
@@ -554,16 +580,7 @@ export class Game {
     this.item.ammo--
     this.beat = kind === 'stream' ? .09 : .225
     const {source,axis,depth,scale} = playerShot(this,kind)
-    const shot = this.bolt(source,axis,kind)
-    if (kind === 'scatter') {
-      // Count the entire spread as one attack against an armored suit.
-      shot.armorHits=new Set()
-      for (let i = 0; i < 8; i++) {
-        const spread=forward(this.yaw + Math.sin(i * Math.PI / 4) * .137,
-          this.pitch + Math.cos(i * Math.PI / 4) * .077)
-        this.bolt(shot.source.clone(),spread.sub(dir).add(axis),kind).armorHits=shot.armorHits
-      }
-    }
+    const shot = this.volley(source,axis,kind)
     this.emit('fire',{ kind,shot,depth,scale })
   }
 
@@ -647,12 +664,7 @@ export class Game {
       return
     }
     const {source:start,axis:aim} = enemyShot(e,e.lock)
-    this.bolt(start,aim,e.kind,true)
-    if (e.kind === 'scatter') {
-      for (const angle of [-.21,-.105,.105,.21]) {
-        this.bolt(start.clone(),aim.clone().applyAxisAngle(Y, angle),e.kind,true)
-      }
-    }
+    this.volley(start,aim,e.kind,true)
     if (e.kind === 'stream') {
       e.burst = (e.burst + 1) % 3
       if (e.burst) e.wait = .155
