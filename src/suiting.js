@@ -1,8 +1,28 @@
 import { tiePattern } from './drape.js'
 
+// A cross-section of the black jacket in torso space. The open side
+// follows the chest curvature, receding 0.45 mm for each mm sideways.
+// The simulation and the rendered linen share this pattern exactly.
+const spreadDelta=[0,19,23,25,20,14,8,4,0]
+export const seamDepth=.45
+export function shirtFront(kind,opening=0) {
+  const coat=kind==='warden', short=kind==='runner'
+  const belt=coat ? 284 : short ? 315 : 233
+  const size=coat ? 1.17 : short ? .92 : 1
+  const depth=coat ? 1.21 : short ? .94 : 1
+  const heights=[belt,347,386,432,480,519,551,579,604]
+  const half=[8,short?36:50,67,81,85,78,67,56,42]
+  const front=[130*depth,137*depth,149*depth,151*depth+6,150*depth+4,140*depth,123,108,99]
+  const relief=[0,5,9,13,13,12,8,7,5]
+  return heights.map((y,i)=>{
+    const extra=opening*spreadDelta[i]
+    return [y*.001,(size*half[i]+extra)*.001,front[i]*.001,(front[i]-relief[i]-extra*seamDepth)*.001]
+  })
+}
+
 // Seam coordinates share the chest sculpt's local millimetre space. The
 // fourth coordinate weights the hem deformation in the vertex shader.
-export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
+export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck,armored}) {
   const coat=kind==='warden', short=kind==='runner', player=kind==='player'
   const {sin,cos,PI,sqrt,max}=Math
   const white=4, black=3, silk=5, wine=6, gold=7, scarlet=8
@@ -26,22 +46,45 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
   // Curved shirt front and a folded placket. The narrow end disappears
   // under the jacket when the chest bends.
   const seams = [belt,347,386,432,480,519,551,579,604]
+  const opening=armored ? shirtFront(kind) : null
   const spread = y=>Math.min(72,5+(y-belt)*.219)
   for(const side of [-1,1]) {
-    const inner=seams.map(y=>point(0,y,5))
-    const outer=seams.map(y=>point(side*spread(y),y,6))
-    ribbon(inner,outer,shirt,false)
-    const line = seams.map(y=>point(side*spread(y),y,10))
+    // Slot 13 in the flow channel is reserved for the opening seam.
+    // Duplicate the displacement on both sides of the piping so the
+    // moving black silk and the exposed shirt never separate.
+    const inner=armored ? opening.map(([y,,z])=>[0,y*1000,z*1000]) : seams.map(y=>point(0,y,5))
+    const outer=armored ? opening.map(([y,w,,z],i)=>[side*w*1000,y*1000,z*1000,13+spreadDelta[i]*.001])
+      : seams.map(y=>point(side*spread(y),y,6))
+    if (armored) {
+      // Use the fixed diagonals of the contact surface. A shortest-edge
+      // ribbon could swap the fold on alternate rows of the shirt.
+      const [left,right]=side<0 ? [outer,inner] : [inner,outer]
+      for(let i=1;i<inner.length;i++) {
+        tri(left[i-1],right[i-1],left[i],white)
+        tri(left[i],right[i-1],right[i],white)
+      }
+    } else ribbon(inner,outer,shirt,false)
+    const line = armored ? outer : seams.map(y=>point(side*spread(y),y,10))
     const apex = coat ? 173 : short ? 112 : 142
-    const fold = [[3,belt],[63,346],[88,385],[112,432],[apex,coat?518:491],
-      [95,coat?495:511],[apex-19,539],[94,578],[73,603]].map(([x,y])=>point(side*x,y,9))
-    const ridge = seams.map(y=>point(side*(spread(y)+Math.min(9,(y-belt)*.1)),y,17))
+    const pattern=armored ? [[5,belt],[90,346],[115,385],[139,432],[163,491],
+      [123,506],[140,539],[94,578],[73,603]] :
+      [[3,belt],[63,346],[88,385],[112,432],[apex,coat?518:491],
+        [95,coat?495:511],[apex-19,539],[94,578],[73,603]]
+    const scale=armored ? (coat ? 1.13 : short ? .91 : 1) : 1
+    const fold=pattern.map(([x,y])=>point(side*x*scale,y,9))
+    const ridge = armored ? outer.map(([x,y,z,k])=>[x+side*6,y,z+4,k])
+      : seams.map(y=>point(side*(spread(y)+Math.min(9,(y-belt)*.1)),y,17))
     ribbon(line,ridge,short?scarlet:black,false)
     ribbon(ridge,fold,facing,false,true)
     strip(fold,side*5,0,11)
     // Notch and upper collar curl past the shoulder towards the nape.
-    const start = point(side*96,coat?495:511,18)
-    tri(start,point(side*(apex-19),539,17),point(side*70,550,23),black)
+    if (armored) {
+      // A tapered satin notch stays outside the spreading seam.
+      tri(fold[5],fold[6],point(side*101,542,26),silk)
+    } else {
+      const start = point(side*96,coat?495:511,18)
+      tri(start,point(side*(apex-19),539,17),point(side*70,550,23),black)
+    }
     if(!short) {
       // Raised linen collar with a black underside that outlines the two
       // points even against a white shirt. Keep the collar below the jaw.
@@ -64,7 +107,7 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
       tri(crease(36,471),crease(33,452),crease(35,426),silk)
       tri(crease(43,418),crease(34,393),crease(22,385),11)
       tri(crease(15,329),crease(29,379),crease(29,354),11)
-      tri(crease(92,402,20),crease(101,426,20),crease(89,462,23),wine)
+      if(!armored) tri(crease(92,402,20),crease(101,426,20),crease(89,462,23),wine)
       tri(crease(142,386,16),crease(149,355,17),crease(77,308,16),11)
       tri(crease(136,362,14),crease(138,348,19),crease(87,321,16),11)
     }
@@ -127,8 +170,8 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
     const front=(x,y)=>point(x*side,y,22)
     tri(front(15,220),front(132,288),front(77,194),11)
     tri(front(16,208),front(90,302),front(64,216),11)
-    tri(front(18,209),front(96,186),front(55,194),white)
-    tri(front(61,137),front(11,205),front(23,172),white)
+    tri(front(18,209),front(96,186),front(55,194),armored?silk:white)
+    tri(front(61,137),front(11,205),front(23,172),armored?silk:white)
     tri(front(25,144),front(55,174),front(108,112),11)
     ribbon(sheen,hemRidge,side<0 ? scarlet : wine,false)
     ribbon(previous,previous.map(([x,y,z,f])=>[x*.998,y-7,z*.996,f]),11,false)
@@ -146,16 +189,22 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
     cut([[575,neck+15,81,8],[600,neck+16,81,14],[633,neck+9,78,15]],
       18,white,.08)
     cut([[631,neck+9,76,14],[636,neck+9,77,15]],18,11,.08)
-    cut([[514,9,8,138*bulk],[549,18,18,135*bulk],[586,24,17,121*bulk],
+    // Lift both the knot and its lower fold over the raised black-suit
+    // placket. Leave room for the loose end to swing back in a gust.
+    const lift=armored ? 9 : 0
+    cut([[514,9,8,138*bulk+lift],[549,18,18,135*bulk+lift],[586,24,17,121*bulk],
       [601,16,15,111*bulk],[607,13,14,106*bulk]],12,11,.11)
     // The broad front blade floats above the shirt below its knot.
-    const silkPoint=(x,y,h)=>[...point(x,y,h),20+(519-y)/300]
+    const silkPoint=(x,y,h)=>[...point(x,y,h+lift),20+(519-y)/300]
     const edge = [belt-14,belt+3,belt+36,347,386,414,432,480,519]
-      .map((y,i)=>[y,i===0 ? 0 : 13+(519-y)*.045])
+      .map((y,i)=>[y,i===0 ? 0 : armored ? 12+(519-y)*.011 : 13+(519-y)*.045])
     const center=edge.map(([y])=>silkPoint(0,y,22))
-    for (const s of [-1,1]) ribbon(center,edge.map(([y,x])=>silkPoint(s*x,y,18)),s<0?black:silk,false)
+    for (const s of [-1,1]) {
+      const lane=armored ? 11 : s<0 ? black : silk
+      ribbon(center,edge.map(([y,x])=>silkPoint(s*x,y,18)),lane,false)
+    }
     ribbon([silkPoint(-19,414,27),silkPoint(16,417,27)],
-      [silkPoint(-19,419,27),silkPoint(16,422,27)],gold,false)
+      [silkPoint(-19,419,27),silkPoint(16,422,27)],armored?silk:gold,false)
   }
   // Black waistband and a polished rectangular clasp visible in the vent.
   cut([[71,waist+10,127*bulk],[83,waist+10,127*bulk],[101,waist+10,127*bulk]],20,11,.03)
@@ -183,6 +232,7 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
   const outer=width-19
   const welt=[116,(116+outer)*.5,outer].map((x,i)=>point(x,439+i*4,10))
   strip(welt,0,-9,wine)
-  tri(point(119,440,12),point(outer-10,462,10),point(outer,447,12),short?black:white)
-  tri(point(125,442,13),point(outer-28,466,10),point(outer-14,445,14),short?black:white)
+  const square=armored ? silk : shirt
+  tri(point(119,440,12),point(outer-10,462,10),point(outer,447,12),square)
+  tri(point(125,442,13),point(outer-28,466,10),point(outer-14,445,14),square)
 }

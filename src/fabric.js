@@ -73,17 +73,17 @@ export function suitColor(worldNormal,impact,reach,guardState) {
     const base = attribute('baseInk','vec4')
     const lit = attribute('lightInk','vec4')
     const color = mix(mix(shade.rgb,base.rgb,fill),lit.rgb,light).toVar()
-    // On armored actors, reverse the jacket and retain red screen space
-    // on the sleeves. The same mesh immediately turns red on armor break.
+    // Satin lapels keep the border around the open shirt dark, leaving
+    // the white paper for the exposed linen and face. Scarlet bands on
+    // both sleeves distinguish a turned back from the cobalt guards.
     const lapel = shade.a.mul(impact.w)
     const band = base.a.mul(impact.w)
     const black = mix(vec3(.042),vec3(.22),fill.mul(.46).add(light.mul(.54)))
     color.assign(mix(color,black,impact.w.mul(cloth.select(1,0))))
-    color.assign(mix(color,mix(vec3(.45),vec3(.99),fill),lapel))
+    color.assign(mix(color,mix(vec3(.11),vec3(.31),fill),lapel))
     color.assign(mix(color,mix(vec3(.57,.036,.01),vec3(1,.105,.035),fill),band))
     // A few long, tapered strokes catch the key along the outer leg.
-    // The same creases go dark again when the armor breaks.
-    color.assign(mix(color,vec3(.94),lit.a.mul(impact.w)))
+    color.assign(mix(color,vec3(.59),lit.a.mul(impact.w)))
     // Blue suits keep the same garment shadows, hatching and rim light.
     // Ivory chevrons wrap both upper sleeves and fade to navy during
     // recovery. The lapels stay pale for recognition between blocks.
@@ -104,6 +104,13 @@ export function suitColor(worldNormal,impact,reach,guardState) {
     const hatch = smoothstep(.37,.74,grain).mul(close)
     const penumbra = smoothstep(.01,.31,tone.sub(terminator).abs()).oneMinus()
     color.mulAssign(hatch.mul(penumbra).mul(.81).oneMinus())
+    // Retain a high paper value in shadow. The moving tie, collar
+    // points and pen strokes remain independent layers over the panel.
+    const linen=costume.x.equal(1).and(id.equal(4))
+    const skin=costume.x.equal(2).and(id.equal(2))
+    const paper=mix(vec3(.8),vec3(1),fill)
+    color.assign(mix(color,paper,linen.select(impact.w,0)))
+    color.assign(mix(color,mix(vec3(.54),vec3(1),fill),skin.select(impact.w.mul(.72),0)))
     const facing = n.dot(eye).abs()
     const glint = n.dot(eye.add(sun).normalize())
     const gleam = smoothstep(.963,.977,glint.add(rake.mul(.012)))

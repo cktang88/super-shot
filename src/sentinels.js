@@ -3,7 +3,7 @@ import { Drape } from './drape.js'
 import { graspTime, standTime } from './rearm.js'
 import { creases } from './creases.js'
 import { portrait } from './portrait.js'
-import { suiting } from './suiting.js'
+import { suiting, seamDepth } from './suiting.js'
 import { paintSwatches, suitColor } from './fabric.js'
 import * as THREE from 'three/webgpu'
 import {
@@ -23,7 +23,7 @@ const cache = new Map()
 // Each joint is cut from angular cross-sections in millimetres. Successive
 // rings turn slightly, giving each plane its own direction instead of forming
 // long vertical strips. The silhouette and material are shared across poses.
-function sculpt(kind) {
+function sculpt(kind,armored) {
   const heavy = kind === 'warden', fast = kind === 'runner'
   const neighbours = new Map()
   const pos = [], joint = [], flow = [], chips = [], tint = [], codes = [], markings = []
@@ -32,7 +32,7 @@ function sculpt(kind) {
     if (a===b || b===c || a===c) return
     const seed = (pos.length * .468232739) % 1
     const mid = [0,1,2].map(i => (a[i]+b[i]+c[i])/3000)
-    // Ivory facings and scarlet bands give the intact suit a second cue
+    // A sharp lapel seam and scarlet bands give the black suit a second cue
     // beyond its hue. Use whole strips so the trim deforms with the arm.
     const upper = pivot===ARM || pivot===ARM+SIDE
     const cuff = pivot===WRIST || pivot===WRIST+SIDE
@@ -120,7 +120,7 @@ function sculpt(kind) {
     [626,neck+5,70,-3]],20,1,.32)
   cut([[575,neck+29,78,-9],[611,neck+12,74,4],[641,neck-2,68,16],
     [681,neck-7,62,27],[712,neck-4,61,39],[747,neck+1,62,47]],18,2,.16)
-  suiting({kind,cut,tri,ribbon,waist,width,bulk,neck})
+  suiting({kind,cut,tri,ribbon,waist,width,bulk,neck,armored})
 
   pivot = FACE
   portrait({kind,cut,ribbon,tri})
@@ -284,8 +284,9 @@ function tailoring(joints, drape, impact, guardState) {
     const sway=air.x.mul(2.1).sub(drop.mul(4)).sin().mul(air.y)
     const blade=vec3(sway.mul(.041).add(drive.z.mul(.032)).add(lag.mul(.58)),
       sway.mul(.014),sway.add(1.5).mul(.023).add(drive.x.mul(.016))).mul(drop.pow2())
+    const part=vec3(x.sign(),0,-seamDepth).mul(weight.sub(13).mul(guardState.z))
     const flap=weight.greaterThanEqual(20).select(blade,
-      weight.greaterThanEqual(2).select(loose,hem))
+      weight.greaterThanEqual(13).select(part,weight.greaterThanEqual(2).select(loose,hem)))
     // Every triangle retains a center and seed. During the final fraction
     // of a fall the shapes fly apart, then contract into the debris burst.
     const chip = attribute('chip', 'vec4')
@@ -333,7 +334,7 @@ function solve(upper, lower, tip, bend, leg, cuff=0) {
 const pole = new V(), offset = new V()
 const ease = x => x * x * (3 - 2 * x)
 const ramp = x => ease(min(1,max(0,x)))
-export function createSentinel(kind = 'ranger') {
+export function createSentinel(kind = 'ranger',poseOnly=false) {
   const fast = kind === 'runner', heavy = kind === 'warden'
   const root = new THREE.Group()
   const joints = Array.from({ length: COUNT }, () => new THREE.Object3D())
@@ -341,15 +342,28 @@ export function createSentinel(kind = 'ranger') {
   const socket = new THREE.Group()
   socket.rotation.y = PI
   joints[HAND].add(socket)
-  if (!cache.has(kind)) cache.set(kind, sculpt(kind))
-  const drape = new Drape(kind)
-  const impact = uniform(new THREE.Vector4())
-  const guardState = uniform(new THREE.Vector2())
-  const finish = tailoring(joints, drape, impact, guardState)
-  const mesh = new THREE.Mesh(cache.get(kind), finish)
+  // The simulation samples these same joints without a material or a
+  // separate copy of the sculpt, cloth state or GPU uniform arrays.
+  const pair = index => [joints[index],joints[index+SIDE]]
+  const shins=pair(SHIN)
+  const landmarks = {hip,torso,head,knees:shins,thighs:pair(THIGH),shins,boots:pair(BOOT),
+    shoulders:pair(ARM),elbows:pair(WRIST),hands:pair(HAND),opening:0}
   root.name = kind
   const feet = [new THREE.Object3D(),new THREE.Object3D()]
-  root.add(mesh, joints[HAND], ...feet)
+  let mesh, drape, impact, guardState
+  const costume=armored=>{
+    const key=armored ? kind+'-black' : kind
+    if(!cache.has(key)) cache.set(key,sculpt(kind,armored))
+    return cache.get(key)
+  }
+  if(!poseOnly) {
+    drape = new Drape(kind)
+    impact = uniform(new THREE.Vector4())
+    guardState = uniform(new THREE.Vector3())
+    mesh = new THREE.Mesh(costume(false),tailoring(joints,drape,impact,guardState))
+    root.add(mesh)
+  }
+  root.add(joints[HAND],...feet)
 
   const grip = new THREE.Quaternion(), rollPose = new THREE.Euler()
   const carryOffset = new V()
@@ -371,6 +385,7 @@ export function createSentinel(kind = 'ranger') {
     if(dead && down && knockdown) {
       // Break the ink silhouette apart exactly where it was struck.
       // Keep the last joint matrices, including a partially raised hand.
+      if(poseOnly) return
       impact.value.x=.31+.52*death
       impact.value.y=death
       return
@@ -428,7 +443,6 @@ export function createSentinel(kind = 'ranger') {
     const low=tracked ? 1-ramp((guardPoint.y-.05)/1.27) : 0
     const high=tracked ? ramp((guardPoint.y-1.56)/.56) : 0
     const followGuard=tracked && guard ? ramp((elapsed-.021)/.094) : 0
-    guardState.value.set(Number(deflector),1-ramp(guard/.12))
     const move = speed * (1 - stun) * (1 - death)
     const close = melee || !armed
     const maul = item==='maul' && armed
@@ -793,6 +807,13 @@ export function createSentinel(kind = 'ranger') {
     }
     if (collapse) for(let i=0;i<2;i++) joints[CAP+i].quaternion.copy(torso.quaternion)
     for (const j of joints) j.updateMatrix()
+    // The lapels pull apart on each footfall. Derive this from the
+    // gait, not the render clock, so the exposed panel and the hit
+    // surface travel together through slow motion and replay.
+    landmarks.opening=armored ? ramp(.11+.06*breath+move*(.56+.25*sin(2*phase-.8))+.31*stun+.14*focus) : 0
+    if(poseOnly) return
+    if(!!impact.value.w!==armored) mesh.geometry=costume(armored)
+    guardState.value.set(Number(deflector),1-ramp(guard/.12),landmarks.opening)
     drape.update(clothTime,id,windStrength,root.rotation.y+torso.rotation.y,pos,move,strafe,turn,stun)
     const openHand = pickup && !pickup.held ? .6*scoop : blend*(dead ? 1 : ramp(stun*1.86))
     // The longer recovery must not extend the white contact flash.
@@ -801,7 +822,5 @@ export function createSentinel(kind = 'ranger') {
       death, collapse?.open ?? openHand, armored ? 1 : 0)
   }
   animate()
-  const pair = index => [joints[index],joints[index+SIDE]]
-  const landmarks = {hip,torso,head,knees:pair(SHIN),shoulders:pair(ARM),elbows:pair(WRIST),hands:pair(HAND)}
   return { root, socket, animate, feet, landmarks }
 }
