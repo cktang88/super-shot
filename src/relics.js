@@ -214,17 +214,15 @@ export function makeRelic(kind, isDrop = false, animated = false) {
 // the little finger tucks in toward the palm as the fingers close.
 const fingerY = [33,10,-13,-34]
 function glove(m) {
+  // Keep the palm continuous into the wrist, with just one projecting thumb.
   m.loft('hide',14,[[-39,13,38,19,-3],[-26,21,46,23],[-10,23,49,22],
-    [12,25,47,17,-1],[34,27,44,12,-4],[53,27,39,8,-5],[69,25,34,6,-6]],.75)
+    [8,27,46,15,-1],[21,31,45,11,-2],[34,32,43,8,-3],[48,31,41,6,-5],[61,29,36,5,-6],[69,25,33,5,-6]],.75)
   for (let i=0;i<4;i++) {
     const y = fingerY[i], x = [34,36,35,31][i], z=[-1,-4,0,5][i]
     m.loft('hide',11,[[-39+z,6,7,x-3,y],[-28+z,11,10,x,y],
       [-20+z,12,11,x,y],[-8,9,10,x+1,y],[13,4,5,x,y*.9]],.42)
     m.loft('suede',8,[[-15,2,3,x+8,y],[2,3,6,x+5,y*.94],[29,2,2,x+1,y*.75]])
   }
-  m.loft('suede',13,[[-5,10,13,-12,25],[12,16,20,-13,19],
-    [30,17,23,-10,17],[50,13,17,-4,9]],.5)
-  m.loft('suede',14,[[35,28,42,10,-4],[42,30,43,9,-5],[65,26,35,6,-6]],.5)
 }
 function thumb(m,segment) {
   // Three overlapping cuts cover the saddle, first knuckle and terminal
@@ -293,7 +291,7 @@ function hold(offset, angles, spread, fingers, thumb, cuff) {
     spread, fingers, thumb, cuff }
 }
 const holds = {
-  pulse:hold([-.028,-.018,-.018],[.31,-.13,-.22],.12,
+  pulse:hold([-.021,-.017,-.012],[.31,-.13,-.22],.12,
     [.14,.045,-.04,-.08],[-.5,-.58,-.14],[-.009,-.013,.055]),
   stream:hold([-.017,.046,-.197],[.24,-.32,.89],.21,
     [.025,-.04,-.06,-.04],[-.36,.21,-.29],[-.012,-.008,.054]),
@@ -339,17 +337,22 @@ function hand(root, side) {
   return {
     pivot,
     snapshot() {
-      return {joints:joints.map(j=>j.quaternion.clone()), position:arm.position.clone(),
+      return {joints:joints.map(j=>j.quaternion.clone()), offset:body.position.clone(), position:arm.position.clone(),
         rotation:arm.quaternion.clone(), scale:arm.scale.clone()}
     },
     blend(previous,weight) {
       joints.forEach((j,i)=>j.quaternion.slerp(previous.joints[i],weight))
+      body.position.lerp(previous.offset,weight)
       arm.position.lerp(previous.position,weight)
       arm.quaternion.slerp(previous.rotation,weight)
       arm.scale.lerp(previous.scale,weight)
     },
     update(spread, twist = 0, brace = 0, hold, kind) {
       body.rotation.y = twist
+      // Lift the near glove within its animation pivot without moving
+      // the prop. Carry the same displacement through the cuff and sleeve.
+      const close=kind==='pulse' && side===1 ? 1-ease(spread/.68) : 0
+      body.position.set(-.005*close,.017*close,.002*close)
       for (let i=0;i<4;i++) {
         const [proximal, middle, distal]=digits[i]
         const reach = THREE.MathUtils.clamp(spread * (1.12-i*.072)
@@ -358,6 +361,14 @@ function hand(root, side) {
         proximal.rotation.set(fan[i]*reach, a+(.075-a)*reach, -.035*i, 'YXZ')
         middle.rotation.y=b+(.095-b)*reach
         distal.rotation.y=c+(.11-c)*reach
+        if (!i && close) {
+          // The curled index tip previously appeared beside the thumb
+          // as a second lit oval from the game camera.
+          proximal.rotation.y+=.27*close
+          proximal.rotation.z+=.24*close
+          middle.rotation.y+=.32*close
+          distal.rotation.y+=.13*close
+        }
       }
       // Opposition starts in the web of the palm. The two smaller joints
       // unfold on offset curves, keeping a soft hook at the tip until the
@@ -388,7 +399,7 @@ function hand(root, side) {
         pad.rotation.y+=((tucked ? .28 : -.33)-pad.rotation.y)*blend
         arm.position.lerp(direction.fromArray(cuff),brace)
       }
-      arm.position.applyQuaternion(body.quaternion).applyQuaternion(pivot.quaternion).add(pivot.position)
+      arm.position.applyQuaternion(body.quaternion).add(body.position).applyQuaternion(pivot.quaternion).add(pivot.position)
       elbow.x = .396*side + (hold===holds.pulse ? .056 : -.023)*brace + pivot.position.x*.14
       elbow.y = -.48 + brace*.083 + (pivot.position.y+.18)*.24
       elbow.z = -.023 + brace*.036
