@@ -95,13 +95,15 @@ test('a bottle staggers visible neighbours, with cover blocking the burst',()=>{
   assert.equal(game.kills,0)
 })
 
-test('a second throw finishes a disarmed actor without awarding a duplicate drop',()=>{
+test('a second blunt throw staggers a disarmed actor without awarding a duplicate drop',()=>{
   const {game,e,events}=scene('maul')
   collide(game)
   assert.equal(e.life,2)
+  const first=e.reel
   collide(game,'book')
-  assert.ok(e.dead)
-  assert.equal(game.kills,1)
+  assert.ok(!e.dead && e.reel!==first && e.stun===1)
+  assert.equal(e.life,2)
+  assert.equal(game.kills,0)
   assert.equal(game.drops.filter(d=>d.kind==='maul').length,1)
   assert.equal(events.filter(ev=>ev.name==='disarm').length,1)
 })

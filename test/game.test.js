@@ -215,6 +215,8 @@ test('parrying an incoming volley reverses a live bolt without spending ammo', (
   }
   assert.ok(incoming)
   game.attack(true)
+  assert.equal(incoming.hostile,true)
+  game.update(.13,idle)
   assert.equal(incoming.hostile, false)
   assert.ok(incoming.reflected)
   assert.equal(game.parries, 1)

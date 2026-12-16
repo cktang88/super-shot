@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
 import { arenas, maps } from '../src/levels.js'
-import { kickContact, throwTime } from '../src/motion.js'
+import { kickContact, kickDuration, punchContact, punchDuration, throwTime } from '../src/motion.js'
 import { objectProfiles } from '../src/objects.js'
 import { Take } from '../src/replay.js'
 
@@ -62,7 +62,7 @@ for (const kind of Object.keys(objectProfiles)) {
   })
 }
 
-test('kick connects at extension, knocks back, and allows a second kick to finish', () => {
+test('kick connects at extension, knocks back and cannot finish a staggered opponent', () => {
   const { game, events, enemy } = rooftop()
   enemy.pos.z = game.pos.z - 1.45
   const held = game.item
@@ -76,8 +76,13 @@ test('kick connects at extension, knocks back, and allows a second kick to finis
   game.update(.35,idle)
   assert.ok(enemy.pos.z < z)
   game.kick()
+  game.attack(true)
+  assert.equal(game.kicking+game.punching,0)
+  game.update(kickDuration-kickContact-.35,idle)
+  game.kick()
   game.update(kickContact,idle)
-  assert.ok(enemy.dead)
+  assert.ok(!enemy.dead && enemy.reel.melee)
+  assert.equal(game.score,50)
   assert.equal(game.item,held)
   assert.equal(events.filter(e=>e==='kickHit').length,2)
 })
@@ -104,7 +109,7 @@ test('an empty item stays empty through idle time and can still be thrown', () =
   assert.equal(game.drops.find(d=>d.thrown).ammo,0)
 })
 
-test('replay reproduces the rooftop mug throw, midair catch and kick finish', () => {
+test('replay reproduces the rooftop mug throw, midair catch and nonlethal kick', () => {
   const tape = new Take(0,1,false,false)
   const events = [], replayed = []
   const g = tape.create(name=>events.push(name))
@@ -132,7 +137,7 @@ test('replay reproduces the rooftop mug throw, midair catch and kick finish', ()
   tape.apply(g,'kick')
   tape.record(g,.45,idle)
   assert.ok(events.includes('kickHit'))
-  assert.equal(g.kills,1)
+  assert.equal(g.kills,0)
   assert.equal(g.catches,1)
   const replay = tape.playback(name=>replayed.push(name))
   let complete=false
@@ -140,4 +145,36 @@ test('replay reproduces the rooftop mug throw, midair catch and kick finish', ()
   assert.ok(complete)
   assert.deepEqual(replayed,events)
   assert.equal(replay.game.score,g.score)
+})
+
+test('a punch checks the target at extension and shared recovery survives swaps',()=>{
+  const {game,enemy,events}=rooftop()
+  enemy.pos.z=game.pos.z-1.25
+  game.attack(true)
+  game.kick()
+  game.toss()
+  game.take()
+  game.update(punchContact-.001,idle)
+  assert.equal(enemy.kind,'pulse')
+  assert.equal(game.item.kind,'pulse')
+  game.update(.001,idle)
+  assert.ok(enemy.reel.melee && enemy.kind==='fists')
+  const z=enemy.pos.z
+  // Take a close item before recovery ends. The low equip time must
+  // not bypass the shared punch/kick timer.
+  const nearby=game.drop({kind:'book',ammo:1},game.eye.addScaledVector(game.dir,.4),game.dir)
+  game.take()
+  assert.ok(nearby.remove)
+  game.update(punchDuration-punchContact-.01,idle)
+  game.attack(true)
+  game.kick()
+  assert.equal(game.punching+game.kicking,0)
+  assert.ok(enemy.pos.z<z)
+  game.update(.01,idle)
+  game.attack(true)
+  game.look(Math.PI,0)
+  game.update(punchContact,idle)
+  assert.equal(events.filter(e=>e==='punch').length,2)
+  assert.equal(events.filter(e=>e==='punchHit').length,1)
+  assert.equal(enemy.life,1)
 })

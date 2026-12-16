@@ -19,7 +19,7 @@ import { boltSprite, makeBolt, tickBolts } from './bolt.js'
 import { objectProfiles } from './objects.js'
 import { Follow, throwTime } from './motion.js'
 import { graspTime } from './rearm.js'
-import { gear } from './game.js'
+import { gear, guardCooldown } from './game.js'
 import { focusDistance, enemyPose, tips } from './shot.js'
 import { vec, up, clamp } from './space.js'
 
@@ -176,7 +176,7 @@ function actor(e,releases) {
     item.visible = armed
     const melee = !!gear[e.kind].range
     const firingPose = melee ? null : enemyPose(e.kind, ((e.flyby || e.lock)?.clone() || up(g.eye,-.39)).sub(e.pos))
-    sentinel.animate({ ...e, time, armed, melee, firingPose,
+    sentinel.animate({ ...e, time, armed, melee, firingPose, guard:e.guard/guardCooldown,
       clothTime:fabricClock(time,g.real), windStrength:exposure[g.index] })
     // Preserve the actual orientation of the ground model at contact.
     // Re-evaluate it relative to the moving socket as the actor rises.
@@ -316,6 +316,15 @@ export class View {
       const incoming=drop?.root.visible && transferPose(drop.model,this.camera.matrixWorldInverse)
       this.hands.equip(game.item.kind,name,incoming && incoming.position.z<-.35 ? incoming : null)
     }
+    if (data?.loose && data.enemy) {
+      // Preserve the held transform right through the first tumbling frame.
+      const held=this.figures.get(data.enemy)?.item
+      if (held) {
+        const release=transferPose(held,new T.Matrix4())
+        release.origin=data.loose.pos.clone()
+        this.releases.set(data.loose,release)
+      }
+    }
     if (name!=='disarm' || !(data.thrown || data.punched)) this.hands.play(name === 'disarm' ? 'punch' : name)
     switch (name) {
       case 'rearm': {
@@ -336,6 +345,15 @@ export class View {
       case 'break': this.props.break(data.index,data.pos,data.dir); break
       case 'dash': fx.dash(data.pos,data.dir); this.lean += .052; break
       case 'kick': this.lean-=.045; break
+      case 'deflect':
+        fx.flash(data.pos,0x419bff,1.6)
+        fx.impact(data.pos,data.dir.clone().negate(),0x488cff,1.04)
+        break
+      case 'punchHit':
+        fx.impact(data.pos,data.dir.clone().negate(),ivory,.86)
+        this.impulse=.027
+        this.shake=.01
+        break
       case 'kickHit':
         fx.impact(data.pos,data.dir.clone().negate(),ivory,1.22)
         this.impulse=.045
@@ -346,13 +364,6 @@ export class View {
         break
       case 'parry': fx.flash(data.pos,ivory,1.45); this.kick = .048; break
       case 'disarm': {
-        // Preserve the held transform right through the first tumbling frame.
-        const held=this.figures.get(data.enemy)?.item
-        if (held && data.loose) {
-          const release=transferPose(held,new T.Matrix4())
-          release.origin=data.loose.pos.clone()
-          this.releases.set(data.loose,release)
-        }
         const dir=data.dir || game.dir
         fx.impact(up(data.pos,1.3),dir.clone().negate(),ivory)
         if (data.thrown) this.shake=.009

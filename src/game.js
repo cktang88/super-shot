@@ -5,12 +5,13 @@ import { Gait } from './gait.js'
 import { Space, vec, clamp, up, flat } from './space.js'
 
 import { objectProfiles } from './objects.js'
-import { kickContact, throwTime } from './motion.js'
+import { kickContact, kickDuration, punchContact, punchDuration, throwTime } from './motion.js'
 import { enemyShot, playerShot, tips, focusDistance } from './shot.js'
 import { Scenery } from './scenery.js'
 import { loadouts } from './levels.js'
 // Bolts share a single speed in world time, including volleys and reversals.
 export const boltSpeed = 7.5
+export const guardCooldown = 1.65
 // Tune flight in world seconds, including the return trip. A throw takes
 // longer to cross a lane than a bolt. Heavy props dip sooner on long arcs.
 export const throwSpeed = kind => kind==='disc' ? 7.2 : kind==='brick' ? 5.8 : 6.6
@@ -28,7 +29,7 @@ export const gear = {
   lance:   { name: 'Rifle', ammo: 3, delay: .54, speed: boltSpeed },
   saber:   { name: 'Blade', range: 2.85, delay: .36 },
   maul:    { name: 'Bat', range: 3.25, delay: .68 },
-  fists:   { name: 'Fists', range: 2.15, delay: .27 },
+  fists:   { name: 'Fists', range: 2.15, delay: punchDuration },
   shard:   { name: 'Bottle', ammo: 1 },
   disc:    { name: 'Disc', ammo: 1 },
   ...Object.fromEntries(Object.entries(objectProfiles).map(([kind,{name}]) => [kind,{name,ammo:1}])),
@@ -74,7 +75,7 @@ export class Game {
     this.volleyIndex = 0
     this.id = 0
     this.throwing = null
-    this.kicking = 0
+    this.kicking = this.punching = this.meleeWait = 0
     let stockId = 0
     for (const [x,z,kind,y=0,displayY,yaw] of map.items) {
       // Give the additional dressing its own IDs so it never changes patrol phases.
@@ -119,6 +120,15 @@ export class Game {
       if (i>=3) armored = j>0 && j%5===1
       return { spot, kind, at, j, armored, down }
     }).sort((a,b)=>a.at-b.at)
+    // Select from the actual wave, without consuming shuffle randomness.
+    // Never combine a guard with armor or make the tutorial lead a guard.
+    const eligible=this.pending.filter(s=>!s.armored && !(i===0 && !this.map.stage && s.j===0))
+    const quota=this.difficulty===2 ? Math.ceil(eligible.length/3)
+      : this.difficulty===1 && (i>0 || this.map.stage) ? 1 : 0
+    for(let n=0;n<quota && n<eligible.length;n++) {
+      const index=Math.floor((n+.5)*eligible.length/quota)
+      eligible[index].deflector=true
+    }
     this.next = null
     this.reinforce()
   }
@@ -146,7 +156,7 @@ export class Game {
     const runner=this.index===0 && !this.map.stage && !this.shuffle && this.wave===1 && spot===11
     const path=!flyby && !runner && this.map.patrols?.[spot]
     const facing=path ? this.space.waypoint(pos,this.entrances[path[0]]) : undefined
-    slot.warning={path,facing,id:++this.id,pos:pos.clone(),left:warningTime,kind,type,armored:slot.armored}
+    slot.warning={path,facing,id:++this.id,pos:pos.clone(),left:warningTime,kind,type,armored:slot.armored,deflector:!!slot.deflector}
     this.warnings.push(slot.warning)
   }
 
@@ -184,7 +194,7 @@ export class Game {
       }
       const j=slot.j
       const e = {
-        pos:pos.clone(), type, kind, id, armored, life:armored || type==='warden' ? 2 : 1,
+        pos:pos.clone(), type, kind, id, armored, deflector:warning.deflector, guard:0, life:armored || type==='warden' ? 2 : 1,
         phase:j*1.55, speed:0, strafe:0, side:j%2?-1:1, attack:0,
         wait:(.45 + (j%4)*.205 + (this.wave>1?.14:0)) / this.threat, charge:0,
         stun:0, dead:false, death:0, path:0, burst:0, aim:0, vy:0,
@@ -263,36 +273,43 @@ export class Game {
       return
     }
     if (this.breakArmor(e,dir)) return
-    if (e.kind==='fists') {
-      this.hit(e,dir,2,d.kind==='shard' ? 'Burst' : 'Trick shot')
-      return
-    }
+    return this.stagger(e,dir,d.kind,d.pos)
+  }
+
+  // Unarmed strikes and ordinary thrown items cannot remove health.
+  // A second contact interrupts recovery but never awards a second disarm.
+  stagger(e,dir,kind,point) {
+    const melee=kind==='punch' || kind==='kick'
     // Save the approach in the actor's frame. Looking away after release
     // must not redirect either the recoil or the step that catches it.
     const push=flat(dir).normalize()
+    if(!push.lengthSq()) push.copy(flat(e.pos.clone().sub(this.pos))).normalize()
     const c=Math.cos(e.gait.yaw), s=Math.sin(e.gait.yaw)
     const lateral=push.x*c-push.z*s, back=-push.x*s-push.z*c
-    const side=(d.pos.x-e.pos.x)*push.z-(d.pos.z-e.pos.z)*push.x
+    const side=(point.x-e.pos.x)*push.z-(point.z-e.pos.z)*push.x
     const turn=Math.abs(side)>.035 ? clamp(side*3,-1,1) : e.id%2 ? .62 : -.62
-    const heavy=heavyProps.has(d.kind)
-    const light=['can','phone','shard'].includes(d.kind)
-    const force=(heavy ? 1.24 : light ? .81 : 1)*(e.type==='warden' ? .78 : 1)
+    const heavy=heavyProps.has(kind), light=['can','phone','shard'].includes(kind)
+    const force=kind==='kick' ? 1.18 : kind==='punch' ? .9 :
+      (heavy ? 1.24 : light ? .81 : 1)*(e.type==='warden' ? .78 : 1)
     const loose=this.dislodge(e,true)
-    // Separate the airborne reward and the rebounding object in screen
-    // space, even on a straight-on hit. Keep the actor's face visible.
     const scatter=side>0 ? -1 : 1
-    loose.vel.x+=push.z*2.85*scatter
-    loose.vel.z-=push.x*2.85*scatter
-    e.reel={back,lateral,turn,force,duration:.56+.24*force}
-    e.push=push.multiplyScalar(3.26*force)
-    e.attack=e.charge=e.speed=e.strafe=e.path=0
-    e.flyby=null
+    if (loose && !melee) {
+      // Keep the airborne reward separate from the rebounding object.
+      loose.vel.x+=push.z*2.85*scatter
+      loose.vel.z-=push.x*2.85*scatter
+    }
+    const duration=kind==='kick' ? .85 : kind==='punch' ? .69 : .56+.24*force
+    e.reel={back,lateral,turn,force,duration,melee}
+    e.push=push.multiplyScalar(kind==='kick' ? 5.35 : kind==='punch' ? 3.2 : 3.26*force)
+    e.attack=e.charge=e.speed=e.strafe=e.path=e.burst=0
+    e.flyby=e.patrol=e.lock=e.pickup=e.seek=null
     e.stun=1
     e.wait=.14
     this.focus=Math.max(this.focus,.24)
     this.beat=Math.max(this.beat,.18)
-    this.score+=50
-    this.emit('disarm',{enemy:e,loose,pos:e.pos,dir,thrown:true})
+    if (loose) this.score+=50
+    if (melee) this.emit(kind+'Hit',{enemy:e,loose,pos:point,dir,disarmed:!!loose})
+    else if(loose) this.emit('disarm',{enemy:e,loose,pos:e.pos,dir,thrown:true})
     return scatter
   }
 
@@ -348,7 +365,7 @@ export class Game {
   // Rank with both view angle and distance so a tumbling item can be caught
   // after it has passed below the crosshair. Cover always blocks the reach.
   target() {
-    if (this.throwing || this.kicking) return
+    if (this.throwing || this.kicking || this.punching) return
     const eye = this.eye, dir = this.dir
     let best, value = -Infinity
     for (const d of this.drops) {
@@ -410,7 +427,7 @@ export class Game {
   }
 
   toss() {
-    if (this.item.kind === 'fists' || this.kicking || this.throwing) return
+    if (this.item.kind === 'fists' || this.kicking || this.punching || this.throwing) return
     const item=this.item, duration=throwTime(item.kind)
     // Preserve the point chosen on input while the player sidesteps.
     const target=this.eye.addScaledVector(this.dir,clamp(focusDistance(this),1,14))
@@ -441,45 +458,39 @@ export class Game {
   }
 
   kick() {
-    if (this.cool>.001 || this.kicking || this.throwing) return
+    if (this.cool>.001 || this.meleeWait>.001 || this.throwing) return
     this.kicking=kickContact
-    this.cool=.5
+    this.cool=this.meleeWait=kickDuration
     this.beat=.24
     this.emit('kick')
   }
 
-  kickImpact() {
-    const dir=this.dir, origin=up(this.eye,-.5)
-    const reach=2.35, sweep=dir.clone().multiplyScalar(reach)
-    const barrier=this.scenery.first(origin,sweep,.19,Math.min(1,this.space.trace(origin,sweep,.09)))
+  // Resolve range, cover and facing at extension. A missed windup
+  // still spends the recovery time on the player's real-time clock.
+  strikeImpact(kind) {
+    const kick=kind==='kick', reach=kick ? 2.35 : gear.fists.range
+    if (!kick && this.parry(reach+.65)) return
+    const dir=this.dir, origin=kick ? up(this.eye,-.5) : this.eye
+    const sweep=dir.clone().multiplyScalar(reach)
+    const barrier=this.scenery.first(origin,sweep,kick ? .19 : .14,Math.min(1,this.space.trace(origin,sweep,.09)))
     let nearest=barrier ? origin.distanceTo(barrier.point) : reach
-    let target
+    let target,point
     for(const e of this.enemies) {
       if(e.dead) continue
-      const p=up(e.pos,1.04), ray=p.clone().sub(origin), distance=ray.length()
-      if(distance>nearest || ray.normalize().dot(dir)<.68 ||
+      const p=up(e.pos,kick ? 1.04 : 1.2), ray=p.clone().sub(origin), distance=ray.length()
+      if(distance>nearest || ray.normalize().dot(dir)<(kick ? .68 : .52) ||
         !this.space.clear(origin,p) || this.scenery.obstructs(origin,p)) continue
       nearest=distance
       target=e
+      point=p
     }
     if (!target && !barrier) return
-    this.stop=.057
+    this.stop=kick ? .057 : .038
     if (target) {
-      if (this.breakArmor(target,dir)) return
-      const finishing=target.kind==='fists' || target.stun>.1
-      if (!finishing) {
-        this.dislodge(target,true)
-        target.stun=1
-        target.attack=target.charge=0
-        target.wait=.55
-        this.score+=50
-        this.focus=.28
-      } else this.hit(target,dir,2,'Kick finish')
-      if (!target.dead) target.push=flat(dir).normalize().multiplyScalar(5.35)
-      this.emit('kickHit',{pos:up(target.pos,1.04),dir,disarmed:!finishing})
+      if (!this.breakArmor(target,dir)) this.stagger(target,dir,kind,point)
     } else {
-      this.scenery.break(barrier.prop,barrier.point,dir)
-      this.emit('kickHit',{pos:barrier.point,dir})
+      if(barrier.prop.kind!=='core') this.scenery.break(barrier.prop,barrier.point,dir)
+      this.emit(kind+'Hit',{pos:barrier.point,dir})
     }
   }
 
@@ -544,32 +555,29 @@ export class Game {
     const kind = forceFist ? 'fists' : this.item.kind
     const g = gear[kind]
     if (kind === 'disc' || kind === 'shard' || objectProfiles[kind]) return this.toss()
+    if (kind==='fists') {
+      if (this.meleeWait>.001) return
+      this.punching=punchContact
+      this.cool=this.meleeWait=g.delay
+      this.beat=.17
+      this.emit('punch',{kind})
+      return
+    }
     this.cool = g.delay
     const dir = this.dir, eye = this.eye
     if (g.range) {
       this.beat = .17
       if (this.parry(g.range + .65)) return
-      const punch = kind === 'fists'
-      this.emit(punch ? 'punch' : 'swing', { kind })
+      this.emit('swing', { kind })
       const sweep = dir.clone().multiplyScalar(g.range)
       const prop = this.scenery.first(eye,sweep,.14,Math.min(1,this.space.trace(eye,sweep,.1)))
-      if (prop) {
-        this.scenery.break(prop.prop,prop.point,dir)
-        if (punch) return
-      }
-      for (const e of this.enemies.filter(e => !e.dead).sort((a,b) =>
-        a.pos.distanceToSquared(eye) - b.pos.distanceToSquared(eye))) {
+      if (prop) this.scenery.break(prop.prop,prop.point,dir)
+      for (const e of this.enemies) {
+        if(e.dead) continue
         const p = up(e.pos,1.2), d = p.clone().sub(eye)
-        if (d.length() > g.range || d.normalize().dot(dir) < (punch ? .52 : .2) ||
+        if (d.length() > g.range || d.normalize().dot(dir) < .2 ||
           !this.space.clear(eye,p) || this.scenery.obstructs(eye,p)) continue
-        if (punch && !e.armored && e.kind !== 'fists') {
-          this.dislodge(e,true)
-          e.stun = 1
-          e.charge = 0
-          this.focus = .3
-          this.emit('disarm', {...e,punched:true})
-        } else this.hit(e,dir,kind === 'maul' ? 2 : 1,punch ? 'Knockout' : 'Cleave')
-        if (punch) break
+        this.hit(e,dir,kind === 'maul' ? 2 : 1,'Cleave')
       }
       return
     }
@@ -591,6 +599,7 @@ export class Game {
       e.death += Math.max(dt, this.stop ? 0 : elapsed * .53) / .24
       return
     }
+    if(e.guard) e.guard=dec(e.guard,dt)
     e.stun = dec(e.stun, e.reel ? dt/e.reel.duration : dt*1.5)
     if (!e.stun && e.reel) e.reel=null
     e.attack = dec(e.attack, dt * 2.75)
@@ -673,10 +682,30 @@ export class Game {
     this.emit('enemyFire',{ pos:start.clone(), kind:e.kind })
   }
 
+  // One shared guard per suit. Consume it immediately so other contacts
+  // in this same substep (including the rest of a spread) still count.
+  deflect(e,pos,dir) {
+    if(!e.deflector || e.guard || e.stun || e.pickup) return false
+    e.guard=guardCooldown
+    e.attack=e.charge=e.burst=0
+    e.lock=e.flyby=null
+    e.wait=Math.max(e.wait,.36)
+    this.emit('deflect',{enemy:e,pos:pos.clone(),dir:dir.clone()})
+    return true
+  }
+
   stepBolt(b, dt) {
     const dx = b.dir.clone().multiplyScalar(dt * b.speed)
     const wall = this.space.trace(b.pos,dx,.028)
     const hit = this.scenery.first(b.pos,dx,.04,Math.min(1,wall))
+    // The spent trail glances off to one side, then fades at cover.
+    // It never becomes a new hostile shot or damages scenery.
+    if (b.deflected) {
+      b.age+=dt
+      b.pos.addScaledVector(dx,hit ? b.pos.distanceTo(hit.point)/dx.length() : Math.min(1,wall))
+      if(hit || wall<=1 || b.age>.38) b.remove=true
+      return
+    }
     if (hit) {
       this.scenery.break(hit.prop,hit.point,b.dir)
       if (hit.prop.kind!=='glass' && b.kind!=='lance') { b.remove=true; return }
@@ -700,6 +729,16 @@ export class Game {
       const offset = b.pos.clone().sub(e.pos)
       if (offset.y < .02 || offset.y > 2.1 || horizontal(offset) > (e.type === 'warden' ? .53 : .435)) continue
       b.hit.add(e.id)
+      if(this.deflect(e,b.pos,b.dir)) {
+        b.deflected=true
+        b.source.copy(b.pos)
+        b.age=0
+        const lateral=vec(-b.dir.z,0,b.dir.x).normalize()
+        b.dir.multiplyScalar(-.29).addScaledVector(lateral,e.side)
+        b.dir.y=-.68
+        b.dir.normalize()
+        return
+      }
       if (b.armorHits?.has(e.id)) { b.remove=true; return }
       if (e.armored) b.armorHits?.add(e.id)
       const piercing = b.kind === 'lance'
@@ -728,7 +767,7 @@ export class Game {
     const clear=this.space.clear(d.pos,eye,.19)
     if (clear || d.launch?.distanceToSquared(d.pos)<.08) d.launch=null
     if (clear && eye.distanceTo(d.pos)<.45 && !this.scenery.obstructs(d.pos,eye)) {
-      if (this.item.kind==='fists' && !this.throwing && !this.kicking) {
+      if (this.item.kind==='fists' && !this.throwing && !this.kicking && !this.punching) {
         this.item = armed('disc')
         d.remove = true
         this.catches++
@@ -778,6 +817,10 @@ export class Game {
     delta.multiplyScalar(dt)
     const t = this.space.trace(d.pos,delta,.19)
     const hit = this.scenery.first(d.pos,delta,.15,Math.min(1,t))
+    if (hit?.prop.kind==='core' && d.kind!=='saber' && d.kind!=='disc') {
+      d.thrown=false
+      return
+    }
     if (hit) this.scenery.break(hit.prop,hit.point,delta.clone().normalize())
     d.pos.addScaledVector(delta,clamp(t - .01))
     if (t <= 1) {
@@ -799,6 +842,16 @@ export class Game {
       if (e.dead || d.hit.has(e.id) || horizontal(e.pos.clone().sub(d.pos)) > .58 || d.pos.y > e.pos.y + 2.16 || d.pos.y < e.pos.y) continue
       const dir = d.vel.clone().normalize()
       d.hit.add(e.id)
+      if(this.deflect(e,d.pos,dir)) {
+        if(d.kind==='disc') {
+          d.returning=true
+          d.turnAt=d.age
+        } else {
+          d.thrown=false
+          d.vel.set(-dir.x-2.65*e.side*dir.z,.64,-dir.z+2.65*e.side*dir.x)
+        }
+        return
+      }
       if (objectProfiles[d.kind] || d.kind==='shard') this.emit('objectHit',{kind:d.kind,pos:d.pos.clone(),dir})
       const scatter=this.thrownHit(e,d,dir) ?? 1
       if (d.kind === 'shard') {
@@ -859,7 +912,11 @@ export class Game {
     if (this.throwing && (this.throwing.left-=dt)<=1e-8) this.release()
     if (this.kicking && (this.kicking-=dt)<=1e-8) {
       this.kicking=0
-      this.kickImpact()
+      this.strikeImpact('kick')
+    }
+    if (this.punching && (this.punching-=dt)<=1e-8) {
+      this.punching=0
+      this.strikeImpact('punch')
     }
     if (walking || this.air || this.dash || input.crouch) this.entered=true
     if (this.entered) this.entry *= Math.exp(-9*dt)
@@ -879,6 +936,7 @@ export class Game {
     this.focus = dec(this.focus,dt)
     this.beat = dec(this.beat,dt)
     this.cool = dec(this.cool,dt)
+    this.meleeWait=dec(this.meleeWait,dt)
     this.dashWait = dec(this.dashWait,world + .17 * dt)
     this.invuln = dec(this.invuln,world + .16 * dt)
     if (this.time - this.lastKill > 2.65) this.combo = 0
