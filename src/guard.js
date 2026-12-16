@@ -1,10 +1,11 @@
 import { MathUtils } from 'three/webgpu'
-import { guardCooldown } from './game.js'
+import { playerShot } from './shot.js'
+import { gear, guardCooldown, boltSpeed, throwSpeed } from './game.js'
 import { clamp, vec, up } from './space.js'
 
 // Let the cuff meet the incoming trail. This estimate is purely visual.
 // A near miss can draw a flinch but only real contact consumes the guard.
-export function prepareGuard(e,g,contact) {
+export function prepareGuard(e,g,contact,ready=false) {
   if(!e.deflector || e.dead || e.guard || e.stun || e.pickup) return 0
   let soonest=.16
   function approach(p,v,speed,radius) {
@@ -28,7 +29,31 @@ export function prepareGuard(e,g,contact) {
     approach(b.pos,b.dir,b.speed,e.type==='warden' ? .53 : .435)
   for(const d of g.drops) if(d.thrown && !d.remove && !d.hit.has(e.id))
     approach(d.pos,d.vel,1,.58)
-  return 1-MathUtils.smoothstep(soonest,.018,.16)
+  let weight=1-MathUtils.smoothstep(soonest,.018,.16)
+  if(ready && g.item && !e.attack && !e.charge) {
+    // Very short flights leave almost no time to lift the sleeve.
+    // Start from a raised guard while facing a nearby threat, and
+    // read a visible throw windup. Only a real collision spends it.
+    const distance=e.pos.distanceTo(g.pos)
+    const closeness=1-MathUtils.smoothstep(distance,1.35,2.06)
+    const kind=g.throwing?.item.kind ?? g.item.kind
+    if(closeness>0 && kind!=='fists' && g.dir.dot(e.pos.clone().sub(g.pos).normalize())>.57) {
+      if(soonest===.16) {
+        if(!g.throwing && gear[kind].speed) {
+          const {source,axis}=playerShot(g,kind)
+          approach(source,axis,boltSpeed,e.type==='warden' ? .53 : .435)
+        } else {
+          const p=g.eye
+          const axis=g.throwing ? g.throwing.target.clone().sub(p).normalize() : g.dir
+          p.addScaledVector(axis,.58)
+          p.y-=.055
+          approach(p,axis,throwSpeed(kind),.58)
+        }
+      }
+      if(soonest<.16) weight=Math.max(weight,closeness)
+    }
+  }
+  return weight
 }
 
 // Track the leading object in the actor's moving frame. On contact the
@@ -40,12 +65,12 @@ export class GuardPose {
   turn=0
 
   update(e,g,time) {
-    const dt=time-(this.last ?? time)
+    const dt=this.last===undefined ? .1 : time-this.last
     this.last=time
     const yaw=e.gait.yaw
     const hit=e.guard && e.guardContact
     const age=guardCooldown-e.guard
-    let weight=prepareGuard(e,g,this.contact)
+    let weight=prepareGuard(e,g,this.contact,true)
     if(hit) {
       this.contact.copy(hit)
       weight=1-MathUtils.smoothstep(age,.13,.43)

@@ -1,5 +1,5 @@
 import { GuardPose } from '../src/guard.js'
-import { guardCooldown } from '../src/game.js'
+import { Game, guardCooldown } from '../src/game.js'
 import { vec, clamp } from '../src/space.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -97,4 +97,38 @@ test('a moving defender follows the first intercept and ignores the departing ob
   assert.ok(guard.point.distanceTo(contact)<1e-6)
   e.stun=1
   assert.equal(guard.update(e,world,.15),e.gait.yaw)
+})
+
+test('a nearby suit braces before a very short flight without spending its guard',()=>{
+  for(const kind of ['mug','pulse']) {
+    const g=new Game({bounds:[8,8],start:[0,5],boxes:[],spawns:[[0,0]],items:[],
+      waves:[[[0,'saber',0]]]},0,1,false)
+    g.reinforce(5)
+    const [e]=g.enemies
+    e.deflector=true
+    e.wait=5
+    g.item={kind,ammo:1}
+    g.pos.z=1.35
+    g.viewport(16/9)
+    const pose=new GuardPose()
+    const rig=createSentinel('runner')
+    const up=vec(0,1,0)
+    let previous,step=0
+    for(let frame=0;frame<120 && !e.guard;frame++) {
+      if(frame===45) {
+        assert.equal(e.guard,0)
+        assert.ok(pose.weight>.9)
+        g.attack()
+      }
+      g.update(1/120,{x:0,z:0})
+      const yaw=pose.update(e,g,g.time)
+      rig.animate({...e,guard:e.guard/guardCooldown,guardPrep:pose.weight,
+        guardPoint:pose.point,melee:true,time:g.time})
+      const hand=rig.landmarks.hands[1].position.clone().applyAxisAngle(up,yaw).add(e.pos)
+      if(previous) step=Math.max(step,hand.distanceTo(previous))
+      previous=hand
+    }
+    assert.ok(e.guard>0 && !e.dead)
+    assert.ok(step<.065,kind+' hand moved '+step)
+  }
 })
