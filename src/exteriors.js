@@ -80,31 +80,81 @@ export function deckWear(ctx,index,rand) {
   }
 }
 
+// Arched leaves have a folded midrib, with a darker underwing and a
+// light catching edge. The top of the arch comes before the drooping tip.
+const foliage=['#66716c','#778079','#8b9388','#9da296','#abb0a4']
+export function frond(b,x,y,z,a,length,rise,drop,width,tone) {
+  const c=cos(a),s=sin(a), curl=.28*length*sin(a*3)
+  let root=[x,y,z], left=root, right=root
+  for(let i=1;i<=4;i++) {
+    const t=i*.25, u=length*t*(.6+.4*t)
+    const arc=curl*t*(1-t)
+    const mid=[x+c*u-s*arc,y+rise*t-drop*t*t,z+s*u+c*arc]
+    const w=width*sin(t*PI), tilt=sin(a*4+t*2)*.72
+    const l=[mid[0]-s*w,mid[1]+w*(tilt-.34),mid[2]+c*w]
+    const r=[mid[0]+s*w,mid[1]-w*(tilt+.34),mid[2]-c*w]
+    const light=.65+.52*t
+    if(i===1) {
+      b.face([root,l,mid],tone,light,.51)
+      b.face([root,r,mid],tone,light*.64,.45)
+    } else if(i===4) {
+      b.face([root,left,mid],tone,light,.84)
+      b.face([root,right,mid],tone,light*.67,.72)
+    } else {
+      b.face([root,left,l,mid],tone,light,.75)
+      b.face([root,right,r,mid],tone,light*.62,.75)
+    }
+    root=mid; left=l; right=r
+  }
+}
+
+function coneflower(b,x,y,z,angle) {
+  // A tilted seed head above a ring of slender, slightly swept ray petals.
+  const p=(a,r,h)=>[x+r*cos(a),y+h+r*.55*sin(a+angle),z+r*sin(a)]
+  for(let i=0;i<8;i++) {
+    const a=angle+i*PI/4, h=-.014+.01*cos(3*a)
+    b.face([p(a,.01,0),p(a+.39,.04,h*.4),p(a+.26,.062,h),
+      p(a-.05,.061,h),p(a-.22,.042,h*.52)],'#deded0',1+.21*sin(4*a),.67)
+    b.face([p(a,.018,.002),p(a+PI/4,.018,.002),[x,y+.017,z]],'#514942',1+.42*sin(a))
+  }
+}
+
+function plant(b,rand,x,z,height,rosette) {
+  const lean=(rand()-.5)*.166, angle=rand()*2*PI
+  const bloom=rand()<.48 && !rosette, top=.55+height
+  if(!rosette) {
+    // Crossed strips keep a slim stem visible even side-on along the rail.
+    b.bar(x,.55,x+lean,top,z,.009,0,'#71796d')
+    b.face([[x,.55,z-.004],[x,.55,z+.004],[x+lean,top,z+.003],[x+lean,top,z-.003]],'#71796d',1,.56)
+  }
+  for(let j=0;j<7;j++) {
+    const a=angle+j*2.4, t=j/6
+    const root=rosette ? 0 : .07+t*(bloom ? .67 : .92)
+    // Keep low leaves behind the rail. The rosettes have broad outer
+    // leaves sheltering narrower, more upright new growth at the centre.
+    const span=(.232+.115*rand())*(1-t*(rosette ? .73 : .42))
+    const reach=Math.min(span,(.235-z*Math.sign(sin(a)))/Math.max(.01,Math.abs(sin(a))))
+    const rise=rosette ? .51+.14*t : span*(1.1+.69*t+.36*cos(angle*3))
+    const drop=rise*(rosette ? .89-.51*t : .58+.68*rand())
+    const width=rosette ? .052-.029*t : .021+.009*(1+sin(2*angle))+.015*rand()
+    frond(b,x+lean*root,.55+height*root,z,a,reach,rise,drop,width,foliage[Math.floor(rand()*foliage.length)])
+  }
+  if(bloom) coneflower(b,x+lean,top,z,angle)
+}
+
 function beds(b,rand,width) {
   b.box(0,.26,0,width,.49,.7,'#97765d',.03,.95)
   b.box(0,.522,0,width,.06,.73,'#c29c77',.016)
   b.box(0,.544,0,width-.08,.042,.63,'#524b41')
   for(let j=0;j<3;j++) b.panel(0,.13+.127*j,.354,width-.035,.013,'#775d52')
   for(const s of [-1,1]) b.box(s*(width*.5-.096),.27,0,.072,.54,.72,steel)
-  // Tufts grow in clumps, each blade with a bright tip and shaded root.
-  for(let i=0;i<width*12;i++) {
-    const x=(rand()-.5)*(width-.16), z=(rand()-.5)*.57
-    const h=.24+rand()*.39
-    for(let j=0;j<9;j++) {
-      const a=rand()*2*PI, r=.06+rand()*.31, y=.5+h*(1.15-r*1.54)
-      const dx=cos(a)*r, dz=sin(a)*r, w=.019+rand()*.046
-      const l=sin(a)*w, m=-cos(a)*w
-      const tip=[x+dx,y,z+dz], root=[x,.5,z]
-      const mid=[x+dx*.38,y*.71+.216,z+dz*.38]
-      const color=leaf[Math.floor(rand()*leaf.length)]
-      b.face([root,[mid[0]+l,mid[1],mid[2]+m],tip],color,1.39,.54)
-      b.face([root,[mid[0]-l,mid[1],mid[2]-m],tip],color,1.06,.56)
-    }
-    if(i%3===0) {
-      const y=.72+h
-      b.bar(x,.54,x+.08,y,z,.014,0,'#769564')
-      b.box(x+.08,y,z,.084,.059,.081,i%2 ? '#eec06a' : '#ebe4c8',.024,.75)
-    }
+  // Two staggered rows break up the parapet while leaving the skyline open.
+  const count=Math.ceil(width*5.5), phase=rand()*PI*2
+  for(let i=0;i<count;i++) {
+    const x=((i+.3+.4*rand())/count-.5)*width
+    const z=(i%2 ? 1 : -1)*(.04+.089*rand())
+    const swell=sin(phase+i*.82)
+    plant(b,rand,x,z,.327+.17*rand()+.086*swell,swell<-.42)
   }
 }
 
@@ -239,9 +289,8 @@ function nursery(b) {
       b.box(x,y,-5.386,.284,.177,.256,'#b47956',.086,1.26)
       b.box(x,y+.095,-5.386,.37,.049,.338,'#db9c67',.104)
       for(let k=0;k<17;k++) {
-        const u=x+.23*sin(k*14), v=y+.146+.084*sin(k*72)
-        b.bar(x,y+.132,u,v,-5.38+.183*cos(k*14),.087,.028,leaf[k%6])
-        if (!(k%3)) b.bar(u,v,u+.04,v-.18-.086*sin(k*10),-5.24,.059,.032,leaf[(k+3)%6])
+        const angle=k*2.4+x, reach=.21+.083*cos(3*k)
+        frond(b,x,y+.118,-5.38,angle,reach,.35,.34+.17*cos(k),.036,foliage[k%5])
       }
     }
   }
@@ -311,10 +360,11 @@ function garden(b,rand) {
     b.box(.295,.021,.05,.197,.027,.179,'#e5ddbe',.014)
   })
   for (const s of [-1,1]) {
-    // Timber garden parapets run all the way around the planting terrace.
-    for(const z of [-10.5,-6.5,-2.5,1.5,5.5,9.5]) {
+    // The ventilation banks occupy z=-7.7 to 1.7. Leave the louvres
+    // clear, including room for the leaves to spread past the end boards.
+    for(const [z,width] of [[-10.5,3.92],[2.81,1.3],[5.5,3.92],[9.5,3.92]]) {
       if(s>0 && z===5.5) continue // Stair tower landing
-      b.at(s*11.46,.32,z,-s*PI/2,()=>beds(b,rand,3.92))
+      b.at(s*11.46,.32,z,-s*PI/2,()=>beds(b,rand,width))
     }
     for(const x of [2.04,6.09]) b.at(s*x,.32,-13.49,0,()=>beds(b,rand,4))
     for (const x of [-7.5,7.5]) b.at(x,0,.4+s*1.04,0,()=>{
@@ -381,7 +431,7 @@ function garden(b,rand) {
     b.box(0,y,0,.28,.06,.28,'#cd9875',.075)
     b.box(0,y+.03,0,.222,.012,.222,'#50483d',.071)
     b.bar(0,y,.054,y+.32,0,.014,0,'#85a369')
-    b.face([[.021,y+.102,0],[.132,y+.236,.09],[.067,y+.226,.028]],leaf[i])
+    for(let j=0;j<5;j++) frond(b,.016+j*.009,y+.1+.054*j,0,j*2.4+i,.136,.22,.18,.031,foliage[j])
   })
   // A gardener's folded daily and empty seed packets.
   newspaper(b,-5.51,1.075,6.99,.08,.41)
