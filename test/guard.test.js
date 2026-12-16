@@ -160,3 +160,19 @@ test('the sleeve rises in anticipation without spending a deflection on misses o
   assert.equal(prepareGuard(e,game),0)
   assert.equal(e.guard,0)
 })
+
+test('Rookie trims scripted and shuffled entrances without stranding a kill gate',()=>{
+  for(const stages of campaign) for(const map of stages) for(const shuffle of [false,true]) {
+    const game=new Game({...map,boxes:[],items:[],props:[],stairs:[],patrols:null},1,0,true,undefined,shuffle,()=>.32)
+    for(let i=0;i<6;i++) {
+      if(i) game.spawnWave()
+      const size=i<3 ? map.waves[i].length : 5+i
+      assert.equal(game.pending.length,Math.round(size*.6))
+      assert.equal(game.pending[0].at,0)
+      for (const [n,slot] of game.pending.entries()) {
+        assert.ok(slot.down<=n && !slot.deflector)
+        if(!shuffle && i<3) assert.equal(slot.at,map.waves[i][slot.j][2])
+      }
+    }
+  }
+})

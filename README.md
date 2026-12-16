@@ -53,7 +53,7 @@ From level two onward, **black suits** with ivory lapels and red armbands resist
 
 ## Locations and modes
 
-Each location has three levels, each with three waves. The numbers below are total opponents across those waves. Clear a level to advance or select any level from **Locations**.
+Each location has three levels, each with three waves. The table shows totals across those waves on Standard and Expert. Rookie keeps about 60% of each wave, including in Shuffle and Endless. For example, the first Rooftop level has six opponents on Rookie. Clear a level to advance or select any level from **Locations**.
 
 | Location | Level 1 | Level 2 | Level 3 | Landmarks |
 | --- | ---: | ---: | ---: | --- |
@@ -76,7 +76,7 @@ Choose **Settings → Difficulty** from the main or pause menu. A change during 
 
 | Difficulty | Lives | Blue suits |
 | --- | ---: | --- |
-| Rookie | 4 | None |
+| Rookie | 4 | None, with smaller waves |
 | Standard | 2 | One per wave after the opening wave of Level 1 |
 | Expert | 1 | Present from the first wave, with more in larger groups |
 

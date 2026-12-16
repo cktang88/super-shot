@@ -19,7 +19,7 @@ import { Title } from './title.js'
 import { Soundscape } from './audio.js'
 import { Take } from './replay.js'
 import { objectProfiles } from './objects.js'
-import { gear, dashCooldown, guardCooldown } from './game.js'
+import { gear, dashCooldown, guardCooldown, waveSize } from './game.js'
 import { arenas, loadouts, campaign } from './levels.js'
 import { fallDuration,resetDuration } from './fall.js'
 import { View } from './view.js'
@@ -36,7 +36,7 @@ const load = () => {
   catch { return {} }
 }
 const difficulties = [
-  { name:'Rookie', lives:'4 lives', hint:'No blue suits. More room to learn the timing.' },
+  { name:'Rookie', lives:'4 lives', hint:'About 40% fewer opponents. No blue suits.' },
   { name:'Standard', lives:'2 lives', hint:'Occasional blue suits can deflect a shot or throw.' },
   { name:'Expert', lives:'1 life', hint:'More blue suits. Each can deflect a shot or throw.' },
 ]
@@ -111,7 +111,7 @@ function show(name) {
       html = heading('Locations')+`<div class="options">${modes}${levels}</div><div id="stages">${arenas.map((a,i)=>{
         const key = rankKey(i,endless,settings.difficulty)
         const best = settings.scores[key]
-        const count = campaign[i][endless?0:stage].waves.flat().length
+        const count = campaign[i][endless?0:stage].waves.reduce((n,w)=>n+waveSize(w.length,settings.difficulty),0)
         const caption = endless ? gear[loadouts[i]].name : count+' enemies'
         return `<button data-act="level" data-level="${i}"><img src="${posters[i]}" alt=""><span><small>0${i+1}</small>${a}${settings.clears[key]?'<b aria-label="Cleared">✓</b>':''}</span><small>${caption}${best?'  /  Best '+fmt(best):endless?'  /  Start':'  /  '+gear[loadouts[i]].name}</small></button>`
       }).join('')}</div><p>${endless?'Survive escalating waves. Recover one life every three waves.':(shuffle?'Random entrances, roles and timing. ':'Three waves per level. ')+(stage?'Black suits resist disarms. Break the armor with one hit, then finish the fight.':'Clear each level to advance or jump straight to a harder one.')}</p>`

@@ -2,7 +2,7 @@ import { skipOpening } from '../tools/fixture.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maps, arenas } from '../src/levels.js'
-import { Game, gear } from '../src/game.js'
+import { Game, gear, waveSize } from '../src/game.js'
 import { up, vec } from '../src/space.js'
 
 const idle = { x: 0, z: 0 }
@@ -320,7 +320,7 @@ for (const [index, name] of arenas.entries()) {
       assert.equal(game.finished, 'won', 'ended in wave ' + game.wave + ' after ' + game.kills + ' kills')
       assert.ok(game.life > 0)
       assert.equal(game.remaining, 0)
-      assert.equal(game.kills, maps[index].waves.flat().length)
+      assert.equal(game.kills, maps[index].waves.reduce((n,w)=>n+waveSize(w.length,difficulty),0))
       assert.equal(events.filter(type => type === 'clear').length, 3)
       assert.ok(game.score > 0)
     })

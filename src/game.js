@@ -42,6 +42,7 @@ export const dashCooldown = 1.65
 export const idleRate = .07
 export const movingRate = .74
 export const warningTime = 5
+export const waveSize=(size,difficulty)=>difficulty===0 ? Math.round(size*.6) : size
 const horizontal = v => Math.hypot(v.x, v.z)
 const dec = (n, dt) => Math.max(0, n - dt)
 const forward = (y, p = 0) => vec(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p))
@@ -123,6 +124,17 @@ export class Game {
       if (i>=3) armored = j>0 && j%5===1
       return { spot, kind, at, j, armored, down }
     }).sort((a,b)=>a.at-b.at)
+    if(this.difficulty===0) {
+      // Sample across the whole script to keep the opener and the finale.
+      // Only retained earlier entrances can count toward a kill gate.
+      const full=this.pending, count=waveSize(full.length,this.difficulty)
+      const indices=Array.from({length:count},(_,n)=>Math.round(n*(full.length-1)/Math.max(1,count-1)))
+      this.pending=indices.map((index,n)=>{
+        const slot=full[index]
+        slot.down=indices.slice(0,n).filter(i=>i<slot.down).length
+        return slot
+      })
+    }
     // Select from the actual wave, without consuming shuffle randomness.
     // Never combine a guard with armor or make the tutorial lead a guard.
     const eligible=this.pending.filter(s=>!s.armored && !(i===0 && !this.map.stage && s.j===0))
