@@ -31,7 +31,7 @@ test('every third campaign stop has a finale including direct selection and Shuf
       assert.equal(new Take(map,0,false,true,stage).create().finale,id)
     }
   }
-  assert.deepEqual(schedule,['tank','counter','twins','ghost','king','tank','twins','ghost','king'])
+  assert.deepEqual(schedule,['tank','counter','twins','ghost','breaker','vault','drummer','duet','king'])
   assert.equal(bossFor(tutorial,1),undefined)
   for(const t of [new Take(tutorial),new Take(3,1,true,false)]) assert.equal(t.create().finale,undefined)
 })
@@ -91,7 +91,7 @@ test('intro locks inputs, carries health and inventory, and hands off the same t
 })
 
 test('skipping an entrance is replayable and cannot duplicate the cast',()=>{
-  const tape=shortTake(3,2)
+  const tape=shortTake(8,0)
   const g=tape.create()
   tape.record(g,2.3,idle)
   assert.ok(g.intro)

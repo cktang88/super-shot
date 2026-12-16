@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {
   attribute, normalFlat, cameraViewMatrix, positionView, smoothstep, step, mix,
-  uv, vec2, vec3, screenUV, viewportSharedTexture,
+  uniform, uv, vec2, vec3, screenUV, viewportSharedTexture,
 } from 'three/tsl'
 import { windscreen } from './splinters.js'
 import { Effects, advanceDebris } from './fx.js'
@@ -59,9 +59,16 @@ function materials() {
     .max(line(slant.sub(.29),.004).mul(.83))
   const stroke = line(edge.sub(.497),.0034).max(steel)
   const ice = mix(vec3(.13,.35,.54), vec3(.56,.85,1), v.add(.5))
-  pane.colorNode = mix(mix(ice, vec3(1,1.16,1.24), etching.max(glint.mul(1.8)).min(1)), vec3(.003,.003,.003), stroke)
+  // The Breaker's destructible partitions carry a diagonal caution
+  // stripe on the glass itself, including upper gallery balustrades.
+  const breaker=uniform(0)
+  const tape=line(v.sub(.196),.021).mul(breaker)
+  const slash=step(.44,u.add(v.mul(.68)).mul(22).fract())
+  const caution=mix(vec3(.003),vec3(.92,.019,.006),slash)
+  const ordinary = mix(mix(ice, vec3(1,1.16,1.24), etching.max(glint.mul(1.8)).min(1)), vec3(.003,.003,.003), stroke)
+  pane.colorNode = mix(ordinary,caution,tape)
   pane.opacityNode = v.negate().add(.5).mul(.18).add(.105).add(rim.mul(.42))
-    .add(glint.mul(.97)).add(etching.mul(.26)).add(stroke.mul(.86)).min(.96)
+    .add(glint.mul(.97)).add(etching.mul(.26)).add(stroke.mul(.86)).max(tape).min(.96)
 
   const shade = new T.MeshBasicNodeMaterial({...translucent, color:0x282039})
   shade.opacityNode = smoothstep(.13,.5,uv().sub(.5).length()).oneMinus().mul(.4)
@@ -70,7 +77,7 @@ function materials() {
   const contact=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,color:0x100c09})
   const radial=uv().sub(.5).length()
   contact.opacityNode=smoothstep(.22,.49,radial).oneMinus().mul(.88)
-  return {solid, fragment, pane, shade, contact}
+  return {solid, fragment, pane, shade, contact, breaker}
 }
 
 // A chunk is a contiguous range of triangles with its own pivot. Every
@@ -456,6 +463,7 @@ export class Breakables {
     launch(part.model,local,dir.clone().applyAxisAngle(up,-root.rotation.y),kind)
   }
   update(dt,game,camera) {
+    this.materials.breaker.value=Number(game.boss?.id==='breaker')
     this.wind?.update(game,camera)
     if (this.owned) this.fx.update(dt)
     for (const p of this.props) {

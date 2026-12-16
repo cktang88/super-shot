@@ -4,15 +4,19 @@ import { vec, clamp } from './space.js'
 
 // Every third stop, including direct selections and Shuffle. Difficulty
 // changes the ordinary cast, never the promised finale on a location card.
-const order=['tank','counter','twins','ghost','king','tank','twins','ghost','king']
+const defaultOrder=['tank','counter','twins','ghost','breaker','vault','drummer','duet','king']
 export const bosses={
   tank:{name:'The Tank',hint:'Three exposed hits',cast:['maul'],armor:true,life:3},
   counter:{name:'The Counter',hint:'Rapid deflection',cast:['pulse'],guard:.68},
   twins:{name:'The Twins',hint:'Two opponents',cast:['pulse','stream']},
   ghost:{name:'The Ghost',hint:'Double speed in slow time',cast:['saber']},
+  vault:{name:'The Vault',hint:'Escape the landing ring',cast:['maul']},
+  breaker:{name:'The Breaker',hint:'Ink blasts shatter glass',cast:['lance']},
+  duet:{name:'The Duet',hint:'Alternating shots',cast:['stream']},
+  drummer:{name:'The Drummer',hint:'Long burst · Long recovery',cast:['stream']},
   king:{name:'The King',hint:'Armor and deflection',cast:['pulse'],armor:true,guard:1.65},
 }
-export function bossFor(index,stage=0) {
+export function bossFor(index,stage=0,order=defaultOrder) {
   const stop=itinerary.indexOf(index)
   if(stop<0) return
   const mission=stop+1+stage*itinerary.length
@@ -58,7 +62,7 @@ export function startBoss(g) {
       armored:!!profile.armor,deflector:!!profile.guard}
     beginEntrance(g,w,entry,side.clone().multiplyScalar(lane*.302))
     const actor=w.cue.actor
-    return Object.assign(actor,{boss:id,twin:i,life:profile.life ?? 1,guardTime:profile.guard})
+    return Object.assign(actor,{boss:id,gold:id,twin:i,life:profile.life ?? 1,guardTime:profile.guard})
   })
   g.boss={id,actors}
   g.intro={...path,id,actors,age:0}

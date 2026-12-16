@@ -88,6 +88,7 @@ export function recoverItem(game,e,dt) {
       p.drop.remove=true
       e.kind=p.drop.kind
       e.lootAmmo=p.drop.ammo
+      e.gold=p.drop.gold
       e.seek=null
       game.emit('rearm',{pos:e.pos,kind:e.kind,enemy:e,drop:p.drop})
     }

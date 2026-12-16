@@ -48,12 +48,53 @@ export function stormCollar({ribbon}) {
 }
 
 // The long end uses the same moving control points as the narrow tie.
-export function scarf({ribbon}) {
+export function scarf({ribbon},color) {
   const band=(y,w,d,t)=>Array.from({length:20},(_,i)=>{
     const a=Math.PI*i/10, z=Math.cos(a)
     return [w*Math.sin(a),y+t*Math.sin(a)-18*z,12+d*z]
   })
   const rows=[band(559,85,94,35),band(594,107,111,28),
     band(607,99,106,-10),band(644,105,108,-6),band(675,92,96,5),band(681,79,85,3)]
-  for(let i=1;i<rows.length;i++) ribbon(rows[i-1],rows[i],i===2 ? 6 : vermilion)
+  for(let i=1;i<rows.length;i++) ribbon(rows[i-1],rows[i],i===2 ? ink : color)
+}
+
+// Soft eight-panel cap with a stove-red peak. The front overhangs the
+// dark lining so the two planes still separate in a low-angle shot.
+export function flatCap({ribbon,tri}) {
+  const ring=(w,d,y,lean=0)=>Array.from({length:32},(_,i)=>{
+    const a=Math.PI*i/16, z=Math.cos(a)
+    return [Math.sin(a)*w,y-lean*z+(i%4 ? 0 : -3),z*d-5]
+  })
+  const rim=ring(101,125,45,10)
+  ribbon(ring(98,123,31,10),rim,ink)
+  const bill=ring(106,131,41,12).map(([x,y,z])=>[x,y,z+Math.max(0,z)*.46])
+  ribbon(rim,bill,satin)
+  const upper=bill.map(([x,y,z])=>[x,y+6,z])
+  ribbon(bill,upper,vermilion)
+  const crown=ring(116,147,78,27)
+  ribbon(upper,crown,vermilion)
+  const cap=ring(91,98,127,16)
+  ribbon(crown,cap,vermilion)
+  for(let i=0;i<cap.length;i++){
+    tri(cap[i],cap[(i+1)%cap.length],[0,157,-12],vermilion)
+    if(i%4===0) {
+      const [x,y,z]=cap[i]
+      tri([0,159,-12],[x-3,y+2,z],[x+3,y+2,z],ink)
+    }
+  }
+}
+
+// Rows of ivory soutache and glass buttons on the Drummer's jacket.
+// Trace the curves on the chest so the ends wrap toward the sleeve.
+export function braid({point,ribbon,cut,side}) {
+  for(let row=0;row<4;row++) {
+    const height=285+row*48, reach=105+row*11
+    const edge=Array.from({length:12},(_,i)=>{
+      const t=i/11
+      return point(side*(26+t*(reach-26)),height-17*Math.sin(Math.PI*t)+13*t,26)
+    })
+    ribbon(edge,edge.map(([x,y,z])=>[x,y+11,z+1]),ivory,false)
+    const [x,y,z]=edge.at(-1)
+    cut([[y-7,7,6,z,x],[y+5,13,8,z,x],[y+17,7,6,z,x]],10,ink,.04)
+  }
 }

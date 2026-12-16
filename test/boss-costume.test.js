@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createSentinel } from '../src/sentinels.js'
+import { duetPose } from '../src/barrage.js'
+import { vec } from '../src/space.js'
 import { vermilion, cobalt, ivory } from '../src/boss-clothes.js'
 
 function fitting(kind) {
@@ -25,7 +27,7 @@ function patches(geometry,joint,ink) {
 
 test('each miniboss uses its own tailoring and ordinary suits keep their geometry',()=>{
   const fit=fitting('ranger')
-  const regular=fit(), roles=['tank','counter','twins','ghost','king']
+  const regular=fit(), roles=['tank','counter','twins','ghost','king','duet','vault','breaker','drummer']
   const costumes=roles.map(role=>fit(role))
   assert.equal(new Set(costumes).size,roles.length)
   for(const [i,role] of roles.entries()) {
@@ -48,7 +50,7 @@ test('the twins mirror their jacket sleeves and keep the same pair of white band
   }
 })
 
-test('the five costumes retain distinguishing inks without painting over the armored shirt',()=>{
+test('the original costumes retain distinguishing inks without painting over the armored shirt',()=>{
   const tank=fitting('warden')('tank')
   const fit=fitting('ranger')
   const king=fit('king')
@@ -65,4 +67,77 @@ test('the five costumes retain distinguishing inks without painting over the arm
     }
     assert.ok(seam>0)
   }
+})
+
+test('the new silhouettes retain their identifying trim and split colors',()=>{
+  const fit=fitting('ranger')
+  assert.ok(patches(fit('breaker'),2,vermilion)>0)
+  const duet=fit('duet')
+  assert.ok(patches(duet,3,ivory)>0 && patches(duet,9,0)>0)
+  const drummer=fit('drummer')
+  assert.ok(patches(drummer,3,ivory)>0 && patches(drummer,9,ivory)>0)
+  const vault=fitting('warden')('vault')
+  assert.ok(patches(vault,0,3)>0 && patches(vault,7,vermilion)>0)
+})
+
+test('Duet sockets follow separate wrists and alternate their animation on every beat',()=>{
+  const figure=createSentinel('ranger',true)
+  const sockets=[figure.socket,figure.secondSocket]
+  for(const kind of ['pulse','stream']) {
+    const firingPose=duetPose(vec(0,1.25,5),kind)
+    const pose={boss:'duet',kind,charge:1,firingPose}
+    figure.animate(pose)
+    const controls=[firingPose,firingPose.second]
+    for(const [i,socket] of sockets.entries()) {
+      assert.equal(socket.parent,figure.landmarks.hands[i])
+      assert.ok(socket.getWorldPosition(vec()).distanceTo(controls[i].position)<1e-6)
+      assert.ok(socket.parent.quaternion.angleTo(controls[i].rotation)<1e-6)
+    }
+    for(const offhand of [false,true]) {
+      figure.animate({...pose,offhand,attack:.85})
+      for(const [i,socket] of sockets.entries()) {
+        const change=socket.getWorldPosition(vec()).distanceTo(controls[i].position)
+        assert.ok(i===Number(offhand) ? change>.06 : change<1e-6)
+      }
+    }
+  }
+})
+
+test('Vault bends on both contacts, folds the trailing leg and recovers continuously',()=>{
+  const figure=createSentinel('warden',true)
+  const {hip,head,boots}=figure.landmarks
+  const leap={windup:.48,air:.64,recover:.69,duration:1.81}
+  const pose={boss:'vault',kind:'maul'}
+  figure.animate(pose)
+  const height=hip.position.y
+  for(let tick=0;tick<=181;tick++) {
+    leap.time=tick*.01
+    const last=hip.position.clone()
+    figure.animate({...pose,leap})
+    assert.ok(hip.position.distanceTo(last)<.05)
+    assert.ok(head.position.y+.18<1.95)
+    if(tick===32 || tick===126) {
+      assert.ok(hip.position.y<height-.24)
+      assert.ok(boots.every(b=>Math.abs(b.position.y-.1)<.002))
+    }
+    if(tick===80) {
+      assert.ok(boots.every(b=>b.position.y>.4))
+      assert.ok(boots[1].position.z-boots[0].position.z>.55)
+    }
+  }
+  assert.ok(Math.abs(hip.position.y-height)<1e-6)
+})
+
+test('Drummer drops the held prop and bows the head until recovery ends',()=>{
+  const figure=createSentinel('ranger',true)
+  const pose={boss:'drummer',kind:'stream'}
+  const {head,hands}=figure.landmarks
+  figure.animate(pose)
+  const start=head.position.clone(), wrist=hands[0].position.clone()
+  figure.animate({...pose,recovery:1.6})
+  assert.ok(head.position.y<start.y-.09)
+  assert.ok(hands[0].position.y<wrist.y-.18)
+  figure.animate({...pose,recovery:0})
+  assert.ok(head.position.distanceTo(start)<1e-6)
+  assert.ok(hands[0].position.distanceTo(wrist)<1e-6)
 })

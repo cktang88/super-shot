@@ -1,3 +1,6 @@
+import { inkBurst, inkCharge, inkPulse } from './breaker.js'
+import { vaultMarker } from './vault.js'
+import { hasDuet, duetPose } from './barrage.js'
 import { introCamera } from './intro.js'
 import { Slash } from './slash.js'
 import { GuardPose } from './guard.js'
@@ -64,7 +67,7 @@ export function makeDrop(d,release) {
   const tumble=vec(-1,.23,.27).normalize()
   const group = new T.Group()
   const pivot = new T.Group()
-  const model = makeRelic(d.kind,true)
+  const model = makeRelic(d.kind,true,false,d.gold)
   const bounds = new T.Box3().setFromObject(model)
   const center=bounds.getCenter(vec())
   model.position.sub(center)
@@ -163,8 +166,9 @@ function actor(e,releases) {
   const visualShield=e.deflector && (!e.approaching || e.boss) ? new GuardPose() : null
   const sentinel = createSentinel(e.type)
   const group = sentinel.root
-  let item = makeRelic(e.kind)
+  let item = makeRelic(e.kind,false,false,e.gold)
   sentinel.socket.add(item)
+  let second
   const sketch=e.approaching && !e.boss ? entryInk(group.children[0],item) : null
   const shade = contactShadow(sentinel), light = boltSprite(true)
   const prints = sentinel.feet.map(shadow)
@@ -177,14 +181,24 @@ function actor(e,releases) {
     group.position.copy(e.pos)
     group.rotation.y = e.gait.yaw
     const armed = e.kind !== 'fists'
-    if (armed && item.name!==e.kind) {
+    if (armed && (item.name!==e.kind || item.userData.gold!==!!e.gold)) {
       item.removeFromParent()
-      item=makeRelic(e.kind)
+      item=makeRelic(e.kind,false,false,e.gold)
       sentinel.socket.add(item)
     }
     item.visible = armed
     const melee = !!gear[e.kind].range
-    const firingPose = melee ? null : enemyPose(e.kind, ((e.flyby || e.lock)?.clone() || up(g.eye,-.39)).sub(e.pos))
+    const dual=hasDuet(e)
+    if(dual && (!second || second.name!==e.kind || second.userData.gold!==!!e.gold)) {
+      second?.removeFromParent()
+      second=makeRelic(e.kind,false,false,e.gold)
+      sentinel.secondSocket.add(second)
+    }
+    if(second) second.visible=dual
+    const lit=dual && e.offhand ? sentinel.secondSocket : sentinel.socket
+    if(light.parent!==lit) lit.add(light)
+    const offset=((e.flyby || e.lock)?.clone() || up(g.eye,-.39)).sub(e.pos)
+    const firingPose=melee ? null : dual ? duetPose(offset,e.kind) : enemyPose(e.kind,offset)
     const shield=e.shield ?? visualShield
     if(shield && !e.approaching) group.rotation.y=e.shieldYaw ?? shield.update(e,g,time)
     sentinel.animate({ ...e, time, armed, melee, firingPose, guard:e.guard/(e.guardTime ?? guardCooldown),
@@ -211,7 +225,7 @@ function actor(e,releases) {
     light.visible = focus > .16 && !e.dead && !gear[e.kind].range
     if (light.visible) light.position.fromArray(tips[e.kind])
     light.scale.setScalar(focus * (e.lock && !e.attack ? 1.46 : 1.12))
-    const planted=!(e.age>5.15) && (!e.entryPose || Math.abs(e.pos.y-g.space.floor(e.pos))<.1)
+    const planted=!(e.leap?.lift>.06) && !(e.age>5.15) && (!e.entryPose || Math.abs(e.pos.y-g.space.floor(e.pos))<.1)
     shade.mesh.visible=planted
     if(planted) shade.update(e,g)
     for (let i=0; i<prints.length; i++) {
@@ -302,7 +316,7 @@ export class View {
     this.stride.reset()
     this.lastYaw=game.yaw
     this.lastPitch=game.pitch
-    this.hands.equip(game.item.kind)
+    this.hands.equip(game.item.kind,null,null,game.item.gold)
     this.resize(settings)
   }
 
@@ -327,11 +341,11 @@ export class View {
       const hand=transferPose(this.hands.item,this.camera.matrixWorld)
       hand.origin=data.pos.clone()
       this.releases.set(data,hand)
-      this.hands.equip(game.item.kind,name)
+      this.hands.equip(game.item.kind,name,null,game.item.gold)
     } else if (name === 'catch') {
       const drop=this.figures.get(data)
       const incoming=drop?.root.visible && transferPose(drop.model,this.camera.matrixWorldInverse)
-      this.hands.equip(game.item.kind,name,incoming && incoming.position.z<-.35 ? incoming : null)
+      this.hands.equip(game.item.kind,name,incoming && incoming.position.z<-.35 ? incoming : null,game.item.gold)
     }
     if (data?.loose && data.enemy) {
       // Preserve the held transform right through the first tumbling frame.
@@ -363,12 +377,14 @@ export class View {
         this.impulse = data.kind === 'stream' ? .013 : data.kind === 'scatter' ? .059 : .031
         this.shake = this.impulse * .25
         break
+      case 'inkBurst': inkBurst(fx,data); this.shake=.017; break
+      case 'slam': this.shake=.021; break
       case 'bossIntro':
         fx.clear()
         this.flash=this.shake=this.kick=this.impulse=0
         this.slash.left=0
         this.launch=null
-        this.hands.equip(game.item.kind)
+        this.hands.equip(game.item.kind,null,null,game.item.gold)
         break
       case 'break': this.props.break(data.index,data.pos,data.dir); break
       case 'dash': fx.dash(data.pos,data.dir); this.lean += .052; break
@@ -444,9 +460,13 @@ export class View {
       if(cue.cancelled && cue.age<5.36) sync(cue.actor,o=>actor(o,this.releases))
     }
     if(game.intro) for(const e of game.intro.actors) sync(e,o=>actor(o,this.releases))
-    for (const e of game.enemies) sync(e,o=>actor(o,this.releases))
+    for (const e of game.enemies) {
+      sync(e,o=>actor(o,this.releases))
+      if(e.boss==='breaker' && e.charge>0 && !e.dead && !e.stun) sync(e.gait,()=>inkCharge(e))
+      if(e.leap) sync(e.leap,()=>vaultMarker(e))
+    }
     for (const d of game.drops) if (!d.remove) sync(d,makeDrop)
-    for (const b of game.bolts) sync(b,makeBolt)
+    for (const b of game.bolts) sync(b,b.ink && b.hostile ? inkPulse : makeBolt)
     for (const [o,f] of this.figures) if (!seen.has(o)) {
       this.scene.remove(f.root)
       this.figures.delete(o)

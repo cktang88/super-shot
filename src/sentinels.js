@@ -1,4 +1,4 @@
-import { homburg, scarf, stormCollar, ivory, vermilion } from './boss-clothes.js'
+import { homburg, flatCap, scarf, stormCollar, ivory, vermilion } from './boss-clothes.js'
 import { Knockdown } from './knockdown.js'
 import { Drape } from './drape.js'
 import { graspTime, standTime } from './rearm.js'
@@ -42,6 +42,13 @@ function sculpt(kind,armored,boss,twin) {
       (cuff && mid[1] < -.274 && value === (heavy ? 5 : 6))
     let code=value<1.5 ? 0 : value===12 ? 11 : Math.round(value)
     if (boss==='ghost' && code===0) code=ivory
+    if (code===0) {
+      const sleeve=upper || cuff || pivot>=CAP
+      if (boss==='duet' && (sleeve ? pivot===ARM || pivot===WRIST || pivot===CAP : mid[0]<0)) code=ivory
+      if (boss==='breaker' && sleeve) code=3
+      if (boss==='drummer' && sleeve) code=ivory
+      if (boss==='vault' && (pivot===HIP || pivot===THIGH || pivot===THIGH+SIDE || pivot===SHIN || pivot===SHIN+SIDE)) code=3
+    }
     // Opposite black sleeves, from shoulder cap to wrist.
     if (boss==='twins' && code===0 &&
         (pivot===ARM+darkArm || pivot===WRIST+darkArm || pivot===CAP+1-twin)) code=3
@@ -56,7 +63,8 @@ function sculpt(kind,armored,boss,twin) {
       // Tuck the tall quiff inside the felt crown. Leave the brow and
       // temples below the brim at their original widths.
       const hair=underHat ? 1-.32*min(1,max(0,(y-38)/34)) : 1
-      pos.push(x*hair/1000,y/1000,z*hair/1000)
+      const crown=underHat && boss==='breaker' ? y-.47*max(0,y-54) : y
+      pos.push(x*hair/1000,crown/1000,z*hair/1000)
       flow.push(finger ? -finger : t)
       codes.push(code)
       // Broad contact shadows at the armholes and inside the cuffs keep
@@ -131,13 +139,14 @@ function sculpt(kind,armored,boss,twin) {
     [681,neck-7,62,27],[712,neck-4,61,39],[747,neck+1,62,47]],18,2,.16)
   suiting({kind,cut,tri,ribbon,waist,width,bulk,neck,armored,boss,twin})
   if(boss==='tank') stormCollar({ribbon})
-  if(boss==='ghost') scarf({ribbon})
+  if(boss==='ghost' || boss==='vault') scarf({ribbon},boss==='vault' ? ivory : vermilion)
 
   pivot = FACE
-  underHat=boss==='king'
+  underHat=boss==='king' || boss==='breaker'
   portrait({kind,cut,ribbon,tri})
   underHat=false
   if(boss==='king') homburg({tri,ribbon})
+  if(boss==='breaker') flatCap({tri,ribbon})
 
   for(const s of [-1,1]) {
     const j=s===-1?0:SIDE
@@ -166,6 +175,11 @@ function sculpt(kind,armored,boss,twin) {
           18,tank ? vermilion : ivory,.05)
       }
     }
+    if (boss==='breaker') {
+      // Wide, pleated shoulder yoke with a double red piping.
+      for (const y of [-124,-101]) cut([[y,85,90,5],[y+12,86,91,5]],18,vermilion,.04)
+      cut([[-89,86,93,4],[-78,91,97,4],[-6,99,106],[35,89,84],[66,56,58],[76,28,34]],18,ivory,.08)
+    }
     pivot = CAP+(s===-1?0:1)
     // The inner seam holds the top of the jacket against the clavicle
     // while the continuous sleeve turns around it.
@@ -174,6 +188,11 @@ function sculpt(kind,armored,boss,twin) {
     pivot = WRIST+j
     sleeve([[-318,34,33],[-299,36,37],[-295,40,40],[-264,41,43],[-234,40,42],
       [-188,46,50],[-121,55,57],[-77,61,62],[-42,60,59],[-30,55,53],[-17,57,55],[21,48,49],[39,32,35]])
+    if(boss==='drummer' || boss==='duet') {
+      const trim=boss==='drummer' ? vermilion : 11
+      cut([[-282,48,52],[-267,53,56],[-217,61,66],[-210,60,65]],16,trim,.05)
+      cut([[-232,61,66],[-223,62,67]],16,boss==='drummer' ? 11 : s<0 ? vermilion : ivory,.05)
+    }
     if(boss==='counter') {
       // Extra long folded shirt cuffs, dark satin edging and woven stripe.
       cut([[-276,47,49],[-270,51,53],[-208,55,56],[-177,54,55]],16,ivory,.04)
@@ -215,6 +234,10 @@ function sculpt(kind,armored,boss,twin) {
       [-199,57,68,-13],[-145,64,72,-14],[-106,64,72,-12],[-61,58,63,-7],[-39,61,69,1],
       [-14,57,66,5],[22,50,56,4],[43,39,45,2]])
     cut([[-411,71,80],[-400,77,87],[-386,75,83]],16,6,.18)
+    if(boss==='vault') {
+      cut([[-402,84,95],[-388,86,96],[-332,80,88,-5]],18,vermilion,.07)
+      cut([[-372,87,97],[-359,86,96]],18,ivory,.04)
+    }
     pivot = BOOT+j
     cut([[-99,58,144,64],[-94,62,147,65],[-82,62,147,65],[-78,59,144,64],
       [-62,60,142,64],[-47,58,133,56],[-37,56,110,37],[-16,53,85,20],
@@ -368,9 +391,10 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
   const root = new THREE.Group()
   const joints = Array.from({ length: COUNT }, () => new THREE.Object3D())
   const [hip, torso, head] = joints
-  const socket = new THREE.Group()
-  socket.rotation.y = PI
+  const socket = new THREE.Group(), secondSocket = new THREE.Group()
+  socket.rotation.y = secondSocket.rotation.y = PI
   joints[HAND].add(socket)
+  joints[HAND+SIDE].add(secondSocket)
   // The simulation samples these same joints without a material or a
   // separate copy of the sculpt, cloth state or GPU uniform arrays.
   const pair = index => [joints[index],joints[index+SIDE]]
@@ -392,7 +416,7 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
     mesh = new THREE.Mesh(costume(false),tailoring(joints,drape,impact,guardState))
     root.add(mesh)
   }
-  root.add(joints[HAND],...feet)
+  root.add(joints[HAND],...feet,joints[HAND+SIDE])
 
   const grip = new THREE.Quaternion(), rollPose = new THREE.Euler()
   const carryOffset = new V()
@@ -409,6 +433,7 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
     id = 0, time = 0, clothTime=time, windStrength=1, phase = 0, speed = 0, charge = 0, attack = 0,
     stun = 0, armed = true, armored = false, aim = 0, death = 0, strafe = 0, melee = fast || heavy, pose, collapse,
     kind: item = 'pulse', gait, reel, pickup, pos, dead = death>0, firingPose,
+    leap, recovery = 0, offhand = false,
     boss, twin = 0, approaching = false, deflector = false, guard = 0, guardPrep = 0, guardPoint, knockdown, entryPose,
   } = {}) {
     if(dead && down && knockdown) {
@@ -476,6 +501,18 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
     const close = melee || !armed
     const maul = item==='maul' && armed
     const compact = !close && item==='pulse'
+    const dual = boss==='duet' && !close && (compact || item==='stream') && !pickup
+    // The world moves the root along its arc. Anticipation and impact
+    // compress the legs here without adding any height to that arc.
+    const jumping = leap && !dead && !stun && !knockdown
+    const sinceLaunch = jumping ? leap.time-leap.windup : 0
+    const sinceLanding = jumping ? sinceLaunch-leap.air : 0
+    const tuck = jumping ? sin(PI*min(1,max(0,sinceLaunch/leap.air))) : 0
+    const coil = jumping ? ramp(leap.time/(.69*leap.windup))*(1-ramp(1+sinceLaunch/(.31*leap.windup))) : 0
+    const land = jumping ? ramp(sinceLanding/.135)*(1-ramp((sinceLanding-.14)/(leap.recover-.14))) : 0
+    const spring = jumping ? ramp(leap.time/.22)*(1-ramp(sinceLanding/leap.recover)) : 0
+    const sag = boss==='drummer' && !close && !dead && !stun && !pickup ?
+      ramp((2.8-recovery)/.46)*ramp(recovery/.68) : 0
     // Lower the hips before reaching, keep both hands continuous through
     // the grip change, then bring the item up ahead of the shoulders.
     // A prop on a counter needs a forward reach with a shallow dip.
@@ -544,6 +581,8 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
       hip.rotation.y*=1-hang
       hip.rotation.x-=.22*hang-.22*sit
     }
+    hip.position.y-=.273*coil+.318*land+.053*tuck+.092*sag
+    hip.position.z-=.135*coil+.136*land+.051*sag
     torso.position.copy(hip.position)
     // Keep the walking cycle centered on its original jacket angle.
     // Ease the shoulders square as the stride settles or the arms rise.
@@ -555,6 +594,9 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
       .074*kick - (reel ? .47*back-.38*brace : .6*stun) + .35*stagger - 1.05*fall,
       1.07*twistStep + .71*twist + wind + look*.48 + turn*.068 + .042*balance + .5*stagger + .78*fall,
       roll,'YXZ')
+    torso.rotation.x+=.44*coil+.52*land+.186*tuck+sag*(.245+.034*sin(recovery*8))
+    torso.rotation.y+=.28*tuck+.13*land+.19*sag
+    if(dual) torso.rotation.y*=1-.93*focus
     if(tracked) {
       torso.rotation.x+=block*(.12+.97*low+.22*high-torso.rotation.x)
       torso.rotation.y+=block*(-.32+.48*followGuard-torso.rotation.y)
@@ -588,6 +630,7 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
     }
     if(pickup) head.rotation.x+=(.92-head.rotation.x)*dip
     if (rope) head.rotation.x+=.29*rope.hang+.15*rope.land
+    head.rotation.x+=.17*coil+.29*land+.32*sag
     react(HIP)
     react(CHEST)
     react(FACE)
@@ -625,6 +668,16 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
         boot.rotation.x+=.32*hang*(1-rope.tuck)
         pole.lerp(offset.set(side*.31,0,1),hang)
       }
+      if(jumping) {
+        // One knee leads over the obstacle. The trailing toe folds
+        // under, then swings clear just before both shoes touch down.
+        const front=i===1
+        boot.position.lerp(offset.set(side*.225,.1+(front ? .425 : .324)*tuck,
+          side*.162+(front ? .091 : -.254)*tuck),spring)
+        boot.rotation.set(boot.rotation.x*(1-spring)+(front ? .24 : .94)*tuck,
+          boot.rotation.y*(1-spring)+side*.19*spring,boot.rotation.z*(1-spring))
+        pole.lerp(offset.set(side*.31,0,1),spring)
+      }
       solve(thigh,shin,boot,pole,true)
       feet[i].position.set(0,-.099,.064).applyQuaternion(boot.quaternion).add(boot.position)
       feet[i].quaternion.copy(boot.quaternion)
@@ -635,7 +688,24 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
       const heightStep=path ? path.wristY*carry : -.09*step
       // The second wrist follows the animated item through every phase
       // including turns, cross-body carry and settling after contact.
-      if (!close) {
+      if (dual) {
+        // Each hand traces its own arc to the shared focus beat. On
+        // alternating flashes only the active wrist snaps upward.
+        const active=i===Number(offhand) ? kick : 0
+        const target=i===0 ? firingPose : firingPose?.second
+        offset.set(side*(.288+.052*carry),.142+.038*side+.09*step+.017*breath,
+          .364+.39*leadStep+.027*side)
+        hand.rotation.set(.82-.21*side-.37*heightStep,-.14*side,.22*side,'YXZ')
+        if(target) {
+          hand.position.copy(offset).add(torso.position).lerp(target.position,focus)
+          offset.copy(hand.position).sub(torso.position)
+          hand.quaternion.slerp(target.rotation,focus)
+        }
+        offset.z+=.085*sin(PI*focus)-.066*active
+        offset.y+=.074*active
+        hand.rotateX(-.235*active)
+        hand.rotateZ(side*.083*active)
+      } else if (!close) {
         if (i===0) {
           const angle = (compact?.036:.47) + .08*move + .057*balance + .13*strafe-.26*leadStep
           const dip = (compact?.678:.33) + .1*move - aim*.54-.46*heightStep
@@ -702,6 +772,18 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
           .306+1.15*heightStep-.158*carry+.116*focus+.013*breath,
           .339+1.13*leadStep-.136*carry+.13*focus-.32*lunge)
         hand.rotation.set(-.38-.96*leadStep,-.33+.14*step,-.55-.72*leadStep)
+      }
+      // Modify the lead wrist before solving its partner so the second
+      // grip travels with it through a landing or a labored breath.
+      if(i===0 && spring) {
+        offset.lerp(carryOffset.set(-.274+.119*tuck,.31+.184*tuck-.1*land,.48+.062*land),spring)
+        rollPose.set((maul ? -.72 : .52)-.33*tuck+.24*land,.83-.47*tuck,.78,'YXZ')
+        hand.quaternion.slerp(grip.setFromEuler(rollPose),spring)
+      }
+      if(i===0 && sag) {
+        offset.lerp(carryOffset.set(-.217,.114+.018*sin(recovery*8),.431),sag)
+        rollPose.set(.934,.66,-.19,'YXZ')
+        hand.quaternion.slerp(grip.setFromEuler(rollPose),sag)
       }
       hand.position.copy(offset).add(torso.position)
       if (block) {
@@ -855,5 +937,5 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
       death, collapse?.open ?? openHand, armored ? 1 : 0)
   }
   animate()
-  return { root, socket, animate, feet, landmarks }
+  return { root, socket, secondSocket, animate, feet, landmarks }
 }

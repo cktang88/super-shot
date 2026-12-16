@@ -1,4 +1,4 @@
-import { ivory, vermilion, cobalt } from './boss-clothes.js'
+import { ivory, vermilion, cobalt, braid } from './boss-clothes.js'
 import { tiePattern } from './drape.js'
 
 // A cross-section of the black jacket in torso space. The open side
@@ -27,7 +27,7 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck,armored,boss,
   const coat=kind==='warden', short=kind==='runner', player=kind==='player'
   const {sin,cos,PI,sqrt,max}=Math
   const white=4, black=3, silk=5, wine=6, gold=7, scarlet=8
-  const shirt = short ? black : white
+  const shirt = short || boss==='duet' || boss==='drummer' ? black : white
   const facing = coat ? black : short ? wine : scarlet
   const belt = coat ? 284 : short ? 315 : 233
   const profile = [[-40,waist+10,126*bulk],[80,waist+6,122*bulk],[260,waist+1,117*bulk],
@@ -77,7 +77,9 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck,armored,boss,
       : seams.map(y=>point(side*(spread(y)+Math.min(9,(y-belt)*.1)),y,17))
     ribbon(line,ridge,boss==='king' ? cobalt : short ? scarlet : black,false)
     const mirrored=boss==='twins' && (twin ? side<0 : side>0)
-    ribbon(ridge,fold,mirrored ? ivory : facing,false,true)
+    const lapel=boss==='duet' ? (side>0 ? ivory : vermilion) : boss==='drummer' ? black : mirrored ? ivory : facing
+    ribbon(ridge,fold,lapel,false,true)
+    if(boss==='drummer') braid({point,ribbon,cut,side})
     strip(fold,side*(boss==='king'?10:5),0,boss==='king' ? ivory : 11)
     // Notch and upper collar curl past the shoulder towards the nape.
     if (armored) {
@@ -115,8 +117,8 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck,armored,boss,
     }
     // Wind lifts the double vent away from the belt. The inner lip is
     // inked, with a narrow triangular reflection on the opposite edge.
-    const depth = coat ? 535 : short ? 409 : 463
-    const flare = player ? 35 : short ? 191 : coat ? 208 : 237
+    const depth = boss==='vault' ? 312 : coat ? 535 : short ? 409 : 463
+    const flare = boss==='vault' ? 88 : player ? 35 : short ? 191 : coat ? 208 : 237
     const edge=[], seam=[], sheen=[], hemRidge=[], cloth=[]
     let previous
     for (let i=0;i<=8;i++) {
@@ -216,10 +218,10 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck,armored,boss,
   if(!player) {
     // Each vertex carries the index of its moving cross-section.
     const path=tiePattern(kind)
-    if(boss==='ghost') path.forEach(point=>point[3]*=1.86)
+    if(boss==='ghost' || boss==='vault') path.forEach(point=>point[3]*=1.86)
     const row=sign=>path.map(([x,y,z,w],i)=>[x,y+sign*w,z+sign*w*.5,2+i])
     const low=row(-1), high=row(1)
-    ribbon(low,high,boss==='ghost' ? vermilion : boss==='counter' ? ivory : 11,false)
+    ribbon(low,high,boss==='ghost' ? vermilion : boss==='counter' || boss==='vault' ? ivory : 11,false)
     // A narrow silk reflection rolls along one folded edge.
     const fold=high.map(([x,y,z,k],i)=>[x,y-path[i][3]*.23,z+1,k])
     ribbon(high,fold,5,false)

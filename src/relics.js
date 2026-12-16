@@ -1,3 +1,4 @@
+import { mix, smoothstep, vec3 } from 'three/tsl'
 import { frame } from './collection.js'
 import * as THREE from 'three/webgpu'
 import { Follow, bladeCutStart, bladeContact, bladeLift, bladeDuration, punchContact, punchDuration, kickContact, kickDuration } from './motion.js'
@@ -10,13 +11,17 @@ const { sin, cos, PI } = Math
 const half = PI / 2, tau = PI * 2
 const V = THREE.Vector3
 
-function surfaceMaterial(drop) {
+function surfaceMaterial(drop,gold=false) {
   const mat = new THREE.MeshBasicNodeMaterial({ toneMapped: false, fog: !drop })
-  mat.colorNode = propInk(drop ? .84 : 1)
+  const ink=propInk(drop ? .84 : 1)
+  // Keep engraved shadows black and the sharpest glints unprinted.
+  const foil=ink.r.sqrt()
+  mat.colorNode = gold ? mix(vec3(1,.55,.012).mul(foil.mul(.87).add(.085)),ink,smoothstep(.77,.97,foil)) : ink
   return mat
 }
 const material = surfaceMaterial(false)
 const dropMaterial = surfaceMaterial(true)
+const foilMaterial=surfaceMaterial(false,true), foilDrop=surfaceMaterial(true,true)
 const cache = new Map()
 const values = {
   alloy:-13, bronze:-16, umber:-20, walnut:-24, iris:-30, brass: -10, nickel: -6, pearl: -3, mint: -1, ink: .16, carbon: .43, graphite: .87, glass: 1.46,
@@ -179,9 +184,10 @@ function ring(m) {
 }
 const isRanged = kind => kind === 'pulse' || kind === 'scatter' || kind === 'stream' || kind === 'lance'
 
-export function makeRelic(kind, isDrop = false, animated = false) {
+export function makeRelic(kind, isDrop = false, animated = false, gold=false) {
   const root = new THREE.Group()
   root.name = kind
+  root.userData.gold=!!gold
   if ((!tips[kind] && !objectProfiles[kind]) || kind === 'fists') return root
   if (animated && isRanged(kind)) {
     const keys = ['body','jacket','inset'].map(id=>kind+'-'+id)
@@ -191,7 +197,7 @@ export function makeRelic(kind, isDrop = false, animated = false) {
       layers.forEach((layer,i)=>cache.set(keys[i],layer.mesh()))
     }
     for (const key of keys) {
-      const panel = new THREE.Mesh(cache.get(key),material)
+      const panel = new THREE.Mesh(cache.get(key),gold ? foilMaterial : material)
       panel.name = key
       root.add(panel)
     }
@@ -205,7 +211,8 @@ export function makeRelic(kind, isDrop = false, animated = false) {
     else if (kind === 'saber') blade(m)
     else bat(m)
   })
-  if (isDrop) model.material = dropMaterial
+  if(gold) model.material=isDrop ? foilDrop : foilMaterial
+  else if (isDrop) model.material = dropMaterial
   root.add(model)
   return root
 }
@@ -497,7 +504,7 @@ export function createHands() {
   const gait = new Follow(21), height = new Follow(23)
   let focus = 1/5
   let transition
-  function equip(next, action, incoming) {
+  function equip(next, action, incoming, gold=false) {
     transition = action ? {
       action, incoming,
       gloves:[right.snapshot(), left.snapshot()],
@@ -505,8 +512,9 @@ export function createHands() {
     } : null
     kind = tips[next] || objectProfiles[next] ? next : 'fists'
     if (relic) mount.remove(relic)
-    if (!models.has(kind)) models.set(kind, makeRelic(kind,false,true))
-    relic = models.get(kind)
+    const key=gold ? kind+'-gold' : kind
+    if (!models.has(key)) models.set(key, makeRelic(kind,false,true,gold))
+    relic = models.get(key)
     relic.position.set(0,0,0)
     relic.quaternion.identity()
     relic.scale.setScalar(1)

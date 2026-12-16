@@ -1,3 +1,6 @@
+import { fireInk, stepInk } from './breaker.js'
+import { barrage, barrageStride } from './barrage.js'
+import { stepVault, cancelVault } from './vault.js'
 import { bossFor, startBoss, advanceBoss } from './bosses.js'
 import { suitContact, suitPose } from './armor.js'
 import { warningTime, beginEntrance, advanceEntrances } from './entrances.js'
@@ -359,6 +362,9 @@ export class Game {
     const v = d.normalize().multiplyScalar(speed)
     v.y = toward ? 3.35 : 2.95
     const loot=armed(e.kind)
+    if(e.gold) loot.gold=e.gold
+    e.gold=null
+    if(e.boss==='drummer') e.recovery=0
     if(e.lootAmmo!=null) loot.ammo=e.lootAmmo
     e.lootAmmo=null
     const loose=this.drop(loot, up(e.pos, 1.36), v)
@@ -383,6 +389,7 @@ export class Game {
   // Stagger itself never removes health.
   // Only a bare follow-up during a stagger can start a knockdown.
   stagger(e,dir,kind,point) {
+    if(e.leap) cancelVault(e)
     if(e.knockdown) return
     const melee=kind==='punch' || kind==='kick'
     const topple=melee && e.stun>0
@@ -460,6 +467,7 @@ export class Game {
       strength=e.boss==='tank' ? 1 : e.life
       if (!style) style=contact.zone==='head' ? 'Headshot' : 'Precision'
     }
+    if(e.leap) cancelVault(e)
     e.reel=e.lock=e.pickup=e.seek=null
     e.burst=0
     e.patrol=null
@@ -509,7 +517,7 @@ export class Game {
       if (rank > value) { best = { action: d.ground ? 'Take' : 'Catch', obj:d }; value = rank }
     }
     for (const e of this.enemies) {
-      if (e.dead || e.armored || e.kind === 'fists') continue
+      if (e.dead || e.armored || e.leap || e.kind === 'fists') continue
       const p = up(e.pos,1.36), ray = p.clone().sub(eye), dist = ray.length()
       if (dist > 2.85 || !this.space.clear(eye,p) || this.scenery.obstructs(eye,p)) continue
       const dot = ray.normalize().dot(dir), rank = 2 * dot - dist * .45 + 1
@@ -546,6 +554,7 @@ export class Game {
       this.drop(this.item, origin, v).swapped = true
     }
     this.item = this.equip(obj.kind,obj.ammo)
+    if(obj.gold) this.item.gold=obj.gold
     this.cool = .1
     if (!obj.ground && !obj.playerThrown) { this.catches++; this.score += 75; this.focus = .18 }
     this.emit('catch', obj)
@@ -834,6 +843,7 @@ export class Game {
     if (e.knockdown || e.reel || e.stun > .15) { e.speed = 0; return }
     if (this.map.tutorial) return
     if ((e.kind==='fists' || e.pickup) && recoverItem(this,e,dt)) return
+    if(e.boss==='vault' && stepVault(this,e,dt)) return
     // Commit to the point signalled by the glint. A burst shares one
     // world-space target, even when the player crosses the room mid-volley.
     const ray = (e.lock?.clone() || this.eye).sub(up(e.pos,1.35))
@@ -850,6 +860,7 @@ export class Game {
     let speed = e.type === 'warden' ? 2.34 : melee ? 3.5 : 1.65
     speed *= (1 - .85 * e.charge) * (1 - .62 * e.attack) * ease * (this.rules.hurry ? 1.25 : 1)
     const stride = steerEnemy(this,e,delta,distance,ray.y,chase,melee,speed,dt)
+    if (e.boss) barrageStride(this,e,stride,distance)
     e.speed = clamp(stride.length() * speed / 3.1)
     e.phase += e.speed * dt * 10.2
     const floor = this.space.move(e.pos,stride.clampLength(0,1).multiplyScalar(speed*dt),.365)
@@ -858,6 +869,7 @@ export class Game {
     e.pos.y = e.pos.y-floor < .2 ? floor : Math.max(floor,e.pos.y + e.vy*dt)
     if (e.pos.y===floor) e.vy=0
     e.wait = dec(e.wait,dt)
+    if (barrage(this,e,dt,valid,distance)) return
     if (!valid) { e.charge = dec(e.charge, dt * 2); e.burst = 0; return }
     if (e.wait) return
     // Difficulty changes the warning. The flight time saved by starting at
@@ -888,6 +900,7 @@ export class Game {
       return
     }
     const {source:start,axis:aim} = enemyShot(e,e.lock)
+    if(e.boss==='breaker') return fireInk(this,e,start,aim)
     this.volley(start,aim,e.kind,true,e.id)
     if (e.kind === 'stream') {
       e.burst = (e.burst + 1) % 3
@@ -911,6 +924,7 @@ export class Game {
   }
 
   stepBolt(b, dt) {
+    if(b.ink && b.hostile) return stepInk(this,b,dt)
     const dx = b.dir.clone().multiplyScalar(dt * b.speed)
     const wall = this.space.trace(b.pos,dx,.028)
     const hit = this.scenery.first(b.pos,dx,.04,Math.min(1,wall))
@@ -1209,7 +1223,7 @@ export class Game {
       const actorTime=e.boss==='ghost' ? world*(2-clamp((this.scale-.18)/.36)) : world
       this.stepEnemy(e,actorTime,dt)
       const facing=e.patrol?.goal || e.pickup?.drop.pos || (e.seek && e.goal) || e.flyby || e.lock || this.pos
-      if(!e.knockdown) e.gait.update(e,facing,actorTime,this.space)
+      if(!e.knockdown && !e.leap) e.gait.update(e,facing,actorTime,this.space)
       // Sample before any impact changes the pose. The next step can
       // then blend a stagger or fall from the actual interrupted motion.
       if(e.armored && !e.dead) suitPose(this,e)
