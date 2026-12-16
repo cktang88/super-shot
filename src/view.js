@@ -1,3 +1,4 @@
+import { introCamera } from './intro.js'
 import { Slash } from './slash.js'
 import { GuardPose } from './guard.js'
 export { prepareGuard } from './guard.js'
@@ -159,12 +160,12 @@ export function makeDrop(d,release) {
 }
 
 function actor(e,releases) {
-  const shield=e.deflector && !e.approaching ? new GuardPose() : null
+  const visualShield=e.deflector && (!e.approaching || e.boss) ? new GuardPose() : null
   const sentinel = createSentinel(e.type)
   const group = sentinel.root
   let item = makeRelic(e.kind)
   sentinel.socket.add(item)
-  const sketch=e.approaching ? entryInk(group.children[0],item) : null
+  const sketch=e.approaching && !e.boss ? entryInk(group.children[0],item) : null
   const shade = contactShadow(sentinel), light = boltSprite(true)
   const prints = sentinel.feet.map(shadow)
   group.add(shade.mesh,...prints)
@@ -184,8 +185,9 @@ function actor(e,releases) {
     item.visible = armed
     const melee = !!gear[e.kind].range
     const firingPose = melee ? null : enemyPose(e.kind, ((e.flyby || e.lock)?.clone() || up(g.eye,-.39)).sub(e.pos))
-    if(shield) group.rotation.y=shield.update(e,g,time)
-    sentinel.animate({ ...e, time, armed, melee, firingPose, guard:e.guard/guardCooldown,
+    const shield=e.shield ?? visualShield
+    if(shield && !e.approaching) group.rotation.y=e.shieldYaw ?? shield.update(e,g,time)
+    sentinel.animate({ ...e, time, armed, melee, firingPose, guard:e.guard/(e.guardTime ?? guardCooldown),
       guardPoint:shield?.point,guardPrep:shield?.weight,
       clothTime:fabricClock(time,g.real), windStrength:exposure[g.index] })
     // Preserve the actual orientation of the ground model at contact.
@@ -361,6 +363,13 @@ export class View {
         this.impulse = data.kind === 'stream' ? .013 : data.kind === 'scatter' ? .059 : .031
         this.shake = this.impulse * .25
         break
+      case 'bossIntro':
+        fx.clear()
+        this.flash=this.shake=this.kick=this.impulse=0
+        this.slash.left=0
+        this.launch=null
+        this.hands.equip(game.item.kind)
+        break
       case 'break': this.props.break(data.index,data.pos,data.dir); break
       case 'dash': fx.dash(data.pos,data.dir); this.lean += .052; break
       case 'kick': this.lean-=.045; break
@@ -434,6 +443,7 @@ export class View {
     for(const cue of game.entryCues) {
       if(cue.cancelled && cue.age<5.36) sync(cue.actor,o=>actor(o,this.releases))
     }
+    if(game.intro) for(const e of game.intro.actors) sync(e,o=>actor(o,this.releases))
     for (const e of game.enemies) sync(e,o=>actor(o,this.releases))
     for (const d of game.drops) if (!d.remove) sync(d,makeDrop)
     for (const b of game.bolts) sync(b,makeBolt)
@@ -468,6 +478,8 @@ export class View {
       hands.root.visible=this.resetTime>resetDuration*.48
       hands.root.position.y=-.62*(1-T.MathUtils.smoothstep(this.resetTime,resetDuration*.48,resetDuration))
     } else hands.root.position.y=0
+    this.front.visible=!game.intro
+    if (game.intro) introCamera(game.intro,camera)
     this.slash.update(dt,camera,hands.item)
     this.arrivals.update(game.warnings,dt,camera)
     this.brass.update(world,camera,game.space)

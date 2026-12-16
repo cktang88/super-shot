@@ -388,7 +388,7 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
   if(!poseOnly) {
     drape = new Drape(kind)
     impact = uniform(new THREE.Vector4())
-    guardState = uniform(new THREE.Vector3())
+    guardState = uniform(new THREE.Vector4())
     mesh = new THREE.Mesh(costume(false),tailoring(joints,drape,impact,guardState))
     root.add(mesh)
   }
@@ -409,7 +409,7 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
     id = 0, time = 0, clothTime=time, windStrength=1, phase = 0, speed = 0, charge = 0, attack = 0,
     stun = 0, armed = true, armored = false, aim = 0, death = 0, strafe = 0, melee = fast || heavy, pose, collapse,
     kind: item = 'pulse', gait, reel, pickup, pos, dead = death>0, firingPose,
-    boss, twin = 0, deflector = false, guard = 0, guardPrep = 0, guardPoint, knockdown, entryPose,
+    boss, twin = 0, approaching = false, deflector = false, guard = 0, guardPrep = 0, guardPoint, knockdown, entryPose,
   } = {}) {
     if(dead && down && knockdown) {
       // Break the ink silhouette apart exactly where it was struck.
@@ -846,7 +846,7 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
       dressedAs=boss
       partner=twin
     }
-    guardState.value.set(Number(deflector),1-ramp(guard/.12),landmarks.opening)
+    guardState.value.set(Number(deflector),1-ramp(guard/.12),landmarks.opening,Number(!!boss && approaching))
     drape.update(clothTime,id,windStrength,root.rotation.y+torso.rotation.y,pos,move,strafe,turn,stun)
     const openHand = pickup && !pickup.held ? .6*scoop : blend*(dead ? 1 : ramp(stun*1.86))
     // The longer recovery must not extend the white contact flash.

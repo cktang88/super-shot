@@ -1,3 +1,5 @@
+import { bosses, bossFor } from './bosses.js'
+import { drawIntro } from './intro.js'
 const $ = selector => document.querySelector(selector)
 const $$ = selector => [...document.querySelectorAll(selector)]
 const symbols = {
@@ -72,7 +74,7 @@ const resetInput = () => {
 const rankKey = (id,loop,diff) => [id,shuffle ? 2 : +loop,diff].join('.') +
   (!loop && stage ? '.'+stage : '')
 const roundName = g => g.map.checkpoints && !g.endless && !g.shuffle ? 'Section' : 'Wave'
-const roundLabel = g => roundName(g)+' '+g.wave
+const roundLabel = g => g.boss ? bosses[g.boss.id].name : roundName(g)+' '+g.wave
 const stageLabel = () => level===tutorial ? 'Tutorial' : endless ? 'Endless' : 'Level '+(stage+1)
 const next = () => nextStop(level,stage,campaign[0].length)
 const locationName=()=>level===tutorial?'Rehearsal':arenas[level]
@@ -96,6 +98,7 @@ function show(name) {
   focus = -1
   $('#overlay').hidden = !name
   body.dataset.mode = mode
+  $('#intro').hidden=true
   $('#hud').hidden = mode !== 'play'
   if (!name) { panel.replaceChildren(); delete body.dataset.panel; return }
   body.dataset.panel = name
@@ -115,12 +118,12 @@ function show(name) {
       const levels = endless ? '' : '<div class="row levels" aria-label="Level">'+campaign[0].map((_,i)=>
         `<button data-act="stage" data-stage="${i}" aria-pressed="${stage===i}">Level ${i+1}</button>`).join('')+'</div>'
       html = heading('Locations')+'<button class="practice" data-act="tutorial">↻ Tutorial</button>'+`<div class="options">${modes}${levels}</div><div id="stages">${itinerary.map((i,n)=>{
-        const a=arenas[i]
+        const a=arenas[i], boss=!endless && bossFor(i,stage)
         const key = rankKey(i,endless,settings.difficulty)
         const best = settings.scores[key]
         const count = campaign[i][endless?0:stage].waves.reduce((n,w)=>n+waveSize(w.length,settings.difficulty),0)
         const caption = endless ? gear[loadouts[i]].name : count+(settings.events?' base enemies':' enemies')
-        return `<button data-act="level" data-level="${i}"><img src="${posters[i]}" alt=""><span><small>0${n+1}</small>${a}${settings.clears[key]?'<b aria-label="Cleared">✓</b>':''}</span><small>${caption}${best?'  /  Best '+fmt(best):endless?'  /  Start':'  /  '+gear[loadouts[i]].name}</small></button>`
+        return `<button data-act="level" data-level="${i}"><img src="${posters[i]}" alt="">${boss?`<em class="finale">${bosses[boss].name}</em>`:""}<span><small>0${n+1}</small>${a}${settings.clears[key]?'<b aria-label="Cleared">✓</b>':''}</span><small>${caption}${best?'  /  Best '+fmt(best):endless?'  /  Start':'  /  '+gear[loadouts[i]].name}</small></button>`
       }).join('')}</div><p>${settings.events?eventOdds(endless?0:stage,settings.difficulty)[0]+'% chance of a global event. ':''}${endless?'Survive escalating waves. Recover one life every three waves.':(shuffle?'Random entrances, roles and timing. ':'Three waves per level. ')+(stage?'Black suits have permanent armor. Only the head and exposed white shirt are vulnerable.':'Visit every location before the next level begins.')}</p>`
       break
     }
@@ -312,6 +315,13 @@ function event(name,data) {
   const pan = pos ? clamp(((pos.x-game.pos.x)*Math.cos(game.yaw)-(pos.z-game.pos.z)*Math.sin(game.yaw))/8,-1,1) : 0
   audio.play(name==='cancel'?'parry':name==='enemySwing'?'swing':name,data?.kind,pan)
   switch(name) {
+    case 'bossIntro':
+      resetInput()
+      touches.clear()
+      damage=hit=noticeEnd=messageEnd=0
+      break
+    case 'bossFight': resetInput(); break
+    case 'bossClear': notice(bosses[data.kind].name+' defeated'); break
     case 'hurt': damage = 1; break
     case 'armor': toast('Blocked  ·  Black suit',.6); break
     case 'hit': hit = .18; toast('Staggered'); break
@@ -327,7 +337,7 @@ function event(name,data) {
     case 'parry': toast(data.returned ? 'Reflected' : 'Deflected'); break
     case 'cancel': toast('Intercepted'); break
     case 'wave': notice(roundLabel(game)); break
-    case 'clear': notice(game.map.tutorial?'Well done':roundName(game)+' clear'); break
+    case 'clear': if(game.finale && game.wave===3) break; notice(game.map.tutorial?'Well done':roundName(game)+' clear'); break
     case 'dry': toast('Empty  ·  Throw item'); break
   }
 }
@@ -463,7 +473,15 @@ function updateHud(dt,target) {
   $('#notice').style.opacity=clamp((noticeEnd-g.real)*4)
   $('#toast').style.opacity=clamp((messageEnd-g.real)*5)
   updateRoute(g)
-  change($('#wave'),g.map.tutorial?'Practice  /  No damage':g.destination?'Move to the marker':roundLabel(g)+(endless?'  ∞':' / 3')+'   ·   '+(g.remaining+g.pending.length)+' left')
+  const duel=$('#duel')
+  duel.hidden=!g.boss || !!g.next
+  if(g.boss) {
+    const {id,actors}=g.boss
+    duel.dataset.id=id
+    change(duel.firstElementChild,bosses[id].name)
+    bars(duel.lastElementChild,actors.reduce((n,e)=>n+Math.max(0,e.life),0),bosses[id].life ?? actors.length)
+  }
+  change($('#wave'),g.boss?'Miniboss  /  '+g.remaining+' left':g.map.tutorial?'Practice  /  No damage':g.destination?'Move to the marker':roundLabel(g)+(endless?'  ∞':' / 3')+'   ·   '+(g.remaining+g.pending.length)+' left')
   change($('#score'),String(g.score).padStart(6,'0'))
   change($('#combo'),g.combo>1?'×'+g.combo+' Chain':'')
   bars($('#health'), g.life,g.maxLife)
@@ -517,7 +535,7 @@ function updateHud(dt,target) {
     change(button,target?.action || 'Grab')
     button.classList.toggle('available',!!target)
   }
-  if (!blueHintEnd && (g.warnings.some(w=>w.deflector) || g.enemies.some(e=>e.deflector && !e.dead))) {
+  if (!g.boss && !blueHintEnd && (g.warnings.some(w=>w.deflector) || g.enemies.some(e=>e.deflector && !e.dead))) {
     blueHintEnd = g.real+5
   }
   let tip = ''
@@ -540,7 +558,7 @@ function updateHud(dt,target) {
   else if (g.real < 5 && !g.kills && !touch && !g.rules.handsOff) tip = 'WASD Move  ·  Click Attack  ·  E Grab  ·  V Kick'
   else if (g.real < 14 && g.kills===1 && !touch && !g.rules.handsOff) tip = 'Stand still to slow time  ·  F Parry'
   else if (kind==='fists' && !target) tip=touch?'Strike to disarm':'Click Punch  ·  V Kick  ·  E Disarm'
-  change($('#tip'),target?.action==='Catch' ? '' : tip)
+  change($('#tip'),g.boss || target?.action==='Catch' ? '' : tip)
   // Tie recovery to each visible suit in world time, including during slow motion.
   const guards = $('#guards')
   let active=0
@@ -555,7 +573,7 @@ function updateHud(dt,target) {
     const bar=guards.children[active++] || guards.appendChild(document.createElement('i'))
     bar.style.left=(head.x+1)*50+'%'
     bar.style.top=(1-head.y)*50+'%'
-    bar.style.setProperty('--recovery',clamp(1-e.guard/guardCooldown))
+    bar.style.setProperty('--recovery',clamp(1-e.guard/(e.guardTime ?? guardCooldown)))
   }
   while (guards.children.length>active) guards.lastChild.remove()
   // Directional cues mark off-screen attacks and hidden entrances.
@@ -592,11 +610,16 @@ function updateHud(dt,target) {
   while (danger.children.length>count) danger.lastChild.remove()
 }
 function aim(dx,dy) {
+  if(game.intro) return
   const k = (.22+settings.sensitivity/64) * (touch?.0058:.00245)
   tape.apply(game,'look',dx*k,dy*k)
 }
 function command(id) {
   if(mode!=='play') return
+  if(game.intro && id!=='pause') {
+    if(id==='jump' || id==='fire') tape.apply(game,'skipIntro')
+    return
+  }
   if(id==='fire') { input.fire=true;tape.apply(game,'attack') }
   if(id==='kick') tape.apply(game,'kick')
   if(id==='throw') tape.apply(game,'toss')
@@ -674,6 +697,9 @@ window.addEventListener('mouseup',e=>{ if(!e.button) input.fire=false })
 document.addEventListener('mousemove',e=>{
   if (mode==='play' && !touch && (locked || e.target===canvas) && Math.abs(e.movementX)<600)
     aim(e.movementX,e.movementY)
+})
+$('#intro button').addEventListener('click',()=>{
+  if(mode==='play' && game.intro) tape.apply(game,'skipIntro')
 })
 const touches = new Map()
 const controls = $('#touch')
@@ -758,8 +784,13 @@ function frame(now) {
     const world=tape.record(game,dt,input)
     const target=game.target()
     view.render(game,dt,world,input,settings,target)
-    updateHud(dt,target)
+    $('#hud').hidden=!!game.intro
+    if(!game.intro) updateHud(dt,target)
     if(game.finished) finish()
+  }
+  if(mode==='play' || mode==='replay') {
+    const g=mode==='play'?game:playback.game
+    drawIntro($('#intro'),g,locationName(),mode==='replay',touch)
   }
   requestAnimationFrame(frame)
 }

@@ -46,7 +46,10 @@ export function suitColor(worldNormal,impact,reach,guardState) {
     const sight = cameraPosition.sub(positionWorld)
     const eye = sight.normalize()
     const sun = vec3(-.56,.73,.405).normalize()
-    const key = n.dot(sun)
+    // A high, camera-side bounce reveals the features in backlit doorways.
+    // Keep the same two ink thresholds on the face and suit during a cut.
+    const bounce = n.dot(eye.add(vec3(.28,.67,0)).normalize()).sub(.52)
+    const key = mix(n.dot(sun),n.dot(sun).max(bounce),guardState.w)
     const costume = attribute('costume','vec4')
     // Ink and joint IDs are discrete per triangle. Perspective interpolation can
     // drift a fraction off the integer on long cloth strips.

@@ -329,3 +329,30 @@ body[data-mode=resetting] #art{animation-duration:.62s}
   #hud:has(#modifiers span) #tip{top:108px}
   #arenaInfo{font-size:1.02em}
 }
+
+/* Ink borders and lettering sit over a moving entrance camera. */
+#intro{position:absolute;inset:0;overflow:hidden;pointer-events:none;text-transform:uppercase;
+  background:linear-gradient(var(--ink) 9%,transparent 9%,transparent 91%,var(--ink) 91%)}
+#intro:after{content:"";position:absolute;inset:0;background:var(--ink);opacity:var(--cut)}
+#intro .credit,#intro button{position:absolute;display:flex;height:9%;top:0;align-items:center;letter-spacing:.105em;font-size:clamp(11px,2.6vmin,25px)}
+body[data-mode=replay] #intro .credit{display:none}
+#intro .credit{left:3%;color:#ff5a43;font-weight:800}
+#intro small{margin-left:1.1em;color:var(--paper);font:500 .78em var(--mono)}
+#intro button{pointer-events:auto;right:3%;color:var(--paper)}
+#intro .bill{position:absolute;left:0;bottom:20%;transform:translateX(calc((var(--print) - 1)*101%)) rotate(-4deg);
+  font-size:min(8.5vw,15vh);line-height:.95;font-weight:800;opacity:var(--print)}
+#intro strong,#intro em{display:block;width:max-content}
+#intro strong{padding:.09em .65em .13em .35em;letter-spacing:-.04em;background:var(--vermillion);mask:var(--brush);text-shadow:3px 3px var(--ink)}
+#intro em{font:500 clamp(11px,1.3vw,26px) var(--mono);padding:.5em 1.5em .5em 3vw;letter-spacing:.06em;background:var(--ink);mask:var(--brush)}
+@media(max-aspect-ratio: 23/20){
+  #intro .bill{bottom:12%;font-size:min(14vw,10vh)}
+}
+#duel{bottom:var(--edge);left:50%;transform:translateX(-50%);text-align:center;background:var(--ink);padding:.3em 1.4em .45em;mask:var(--brush);letter-spacing:.08em}
+#duel div{display:flex;gap:.18em;margin-top:.22em}
+#duel b{height:.32em;flex:1;background:var(--fire)}
+#duel b.empty{background:#776e65}
+#duel[data-id=counter] b,#duel[data-id=king] b{background:#4aa2ff}
+@media(pointer:coarse),(max-width:600px){#duel{font-size:12px;padding:.5em 1em}}
+#stages .finale{position:absolute;top:.48em;right:0;font:800 .92em/1.36 'Barlow Condensed',sans-serif;
+  background:var(--vermillion);color:var(--ivory);letter-spacing:.06em;padding:0 .44em 0 .7em;transform:rotate(-3deg)}
+@media(max-width:660px){#stages .finale{top:auto;bottom:.25em;right:72%;font-size:.8em}}
