@@ -1,3 +1,5 @@
+import { tiePattern } from './drape.js'
+
 // Seam coordinates share the chest sculpt's local millimetre space. The
 // fourth coordinate weights the hem deformation in the vertex shader.
 export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
@@ -146,10 +148,14 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
     cut([[631,neck+9,76,14],[636,neck+9,77,15]],18,11,.08)
     cut([[514,9,8,138*bulk],[549,18,18,135*bulk],[586,24,17,121*bulk],
       [601,16,15,111*bulk],[607,13,14,106*bulk]],12,11,.11)
-    const edge = seams.filter(y=>y<=519).map(y=>[y,Math.min(spread(y)-2,13+(519-y)*.046)])
-    const center=edge.map(([y])=>point(0,y,17))
-    for (const s of [-1,1]) ribbon(center,edge.map(([y,x])=>point(s*x,y,12)),s<0?black:silk,false)
-    strip([point(-19,414,22),point(16,417,22)],0,5,gold)
+    // The broad front blade floats above the shirt below its knot.
+    const silkPoint=(x,y,h)=>[...point(x,y,h),20+(519-y)/300]
+    const edge = [belt-14,belt+3,belt+36,347,386,414,432,480,519]
+      .map((y,i)=>[y,i===0 ? 0 : 13+(519-y)*.045])
+    const center=edge.map(([y])=>silkPoint(0,y,22))
+    for (const s of [-1,1]) ribbon(center,edge.map(([y,x])=>silkPoint(s*x,y,18)),s<0?black:silk,false)
+    ribbon([silkPoint(-19,414,27),silkPoint(16,417,27)],
+      [silkPoint(-19,419,27),silkPoint(16,422,27)],gold,false)
   }
   // Black waistband and a polished rectangular clasp visible in the vent.
   cut([[71,waist+10,127*bulk],[83,waist+10,127*bulk],[101,waist+10,127*bulk]],20,11,.03)
@@ -157,15 +163,14 @@ export function suiting({kind,cut,tri,ribbon,waist,width,bulk,neck}) {
   const clasp=[[-24,73,z],[24,73,z],[24,102,z],[-24,102,z]]
   ribbon(clasp,clasp.map(([x,y])=>[x*.7,88+(y-88)*.6,z+1]),gold)
   if(!player) {
-    // The loose end of the tie escapes behind the collar. The flutter
-    // weights stay at zero at the knot and grow toward the narrow tail.
-    const path=[[36,593,-62,23],[93,606,-82,15],[142,620,-95,9],
-      [190,647,-113,6],[242,639,-138,12],[286,639,-161,19],
-      [326,653,-172,29],[373,682,-193,34],[415,703,-213,27],
-      [456,718,-230,14],[507,725,-241,0]]
-    const row=sign=>path.map(([x,y,z,w],i)=>[
-      (short?-1:1)*x*(coat ? .88 : 1),y+sign*w,z+sign*w*.5,(i/(path.length-1))**1.5])
-    ribbon(row(-1),row(1),11,false)
+    // Each vertex carries the index of its moving cross-section.
+    const path=tiePattern(kind)
+    const row=sign=>path.map(([x,y,z,w],i)=>[x,y+sign*w,z+sign*w*.5,2+i])
+    const low=row(-1), high=row(1)
+    ribbon(low,high,11,false)
+    // A narrow silk reflection rolls along one folded edge.
+    const fold=high.map(([x,y,z,k],i)=>[x,y-path[i][3]*.23,z+1,k])
+    ribbon(high,fold,5,false)
   }
   for(const x of coat?[-61,61]:[0]) {
     for(const y of [belt-15,belt-98]) {

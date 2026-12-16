@@ -1,3 +1,4 @@
+import { exposure, fabricClock } from './drape.js'
 import * as T from 'three/webgpu'
 import { attribute, mix, positionWorld, uniform, smoothstep, texture, uv, vec2, vec3 } from 'three/tsl'
 import { warningTime } from './game.js'
@@ -192,7 +193,7 @@ export function preview(w,tex) {
     const look=w.facing || g.pos
     const yaw=Math.atan2(look.x-w.pos.x,look.z-w.pos.z)
     root.rotation.y=gait.yaw=yaw
-    animate({...w,gait,time})
+    animate({...w,gait,time,clothTime:fabricClock(time,g.real), windStrength:exposure[g.index]})
   }}
 }
 

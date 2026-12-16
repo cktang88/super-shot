@@ -1,3 +1,4 @@
+import { exposure, fabricClock } from './drape.js'
 import * as T from 'three/webgpu'
 import { uv, length, smoothstep } from 'three/tsl'
 import { buildArena } from './levels.js'
@@ -139,7 +140,8 @@ function actor(e,releases) {
     item.visible = armed
     const melee = !!gear[e.kind].range
     const firingPose = melee ? null : enemyPose(e.kind, ((e.flyby || e.lock)?.clone() || up(g.eye,-.39)).sub(e.pos))
-    sentinel.animate({ ...e, time, armed, melee, firingPose })
+    sentinel.animate({ ...e, time, armed, melee, firingPose,
+      clothTime:fabricClock(time,g.real), windStrength:exposure[g.index] })
     // Preserve the actual orientation of the ground model at contact.
     // Re-evaluate it relative to the moving socket as the actor rises.
     const ground=e.pickup?.held && releases.get(e.pickup)

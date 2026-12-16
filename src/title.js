@@ -288,7 +288,7 @@ export class Title {
     camera.position.set(x,1.43+this.y*.047+.02*sin(t*.49),1.59+.027*cos(t*.3))
     camera.lookAt(0,1.402,0)
     camera.rotateZ(-.135+.027*sin(t*.41))
-    this.lead.animate({ time:t*.136,charge:.74,pose:({torso,hip,head,hand,i})=>{
+    this.lead.animate({ time:t*.136,clothTime:t*.67,charge:.74,pose:({torso,hip,head,hand,i})=>{
       if(torso) {
         hip.position.set(.041,.912,0)
         torso.position.copy(hip.position)

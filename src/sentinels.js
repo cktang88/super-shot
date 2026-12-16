@@ -1,3 +1,4 @@
+import { Drape } from './drape.js'
 import { graspTime, standTime } from './rearm.js'
 import { creases } from './creases.js'
 import { portrait } from './portrait.js'
@@ -240,19 +241,26 @@ function sculpt(kind) {
 
 // Paint is specified in display space for art direction. The key tracks the
 // arena sun, with stepped shadows and a thin warm reflection on grazing edges.
-function tailoring(joints, motion, impact) {
+function tailoring(joints, drape, impact) {
   const material = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })
   const bones = uniformArray(joints.map(j => j.matrix), 'mat4')
+  const air=uniform(drape.air), drive=uniform(drape.drive)
+  const tail=uniformArray(drape.tail,'vec4')
   const bone = bones.element(uint(attribute('costume','vec4').x))
-  const localNormal = bone.mul(vec4(normalGeometry, 0))
+  const weight=attribute('costume','vec4').y
+  const t=weight.greaterThan(1).select(0,weight.max(0))
+  // Travel from belt to lower edge. Opposite panels catch the gust at
+  // different times. Use the same wave for the rotating highlight.
+  const x=positionGeometry.x, z=positionGeometry.z
+  const wave=air.x.mul(1.61).sub(t.mul(4.8)).add(x.mul(5.6)).add(z.mul(6))
+  const crease=wave.mul(1.76).add(x.mul(11)).sin()
+  const billow=wave.sin().mul(.74).add(crease.mul(.26))
+  const twist=vec3(wave.cos(),billow,crease).mul(t.mul(air.y).mul(.38))
+  const localNormal = bone.mul(vec4(normalGeometry.add(twist).normalize(), 0))
   const worldNormal = varying(modelWorldMatrix.mul(localNormal).xyz)
   const viewNormal = varying(modelViewMatrix.mul(localNormal).xyz)
   material.normalNode = negateOnBackSide(viewNormal.normalize())
   material.positionNode = Fn(() => {
-    // Flutter is evaluated in the upper-body frame, so the hem responds
-    // immediately even when a moving character leans or twists.
-    const weight = attribute('costume','vec4').y
-    const t = weight.max(0)
     // The same vertex channel weights coat hems and the curled fingers.
     // On release the knuckles stay fixed while the tips peel away in a fan.
     const digit = weight.negate().max(0)
@@ -261,18 +269,27 @@ function tailoring(joints, motion, impact) {
     const curl = digit.greaterThan(0).select(impact.z,0)
     const reach = curl.mul(positionGeometry.x.mul(palm).mul(-12).add(.52).clamp(0,1))
     const fingers = vec3(palm.mul(.044),index.sub(1.5).mul(.011),index.mul(.003).add(.054)).mul(reach)
-    const wind = motion.x.mul(5).sub(t.mul(8))
-    const flap = vec3(
-      wind.sin().mul(.035).sub(motion.z.mul(.093))
-        .add(positionGeometry.x.mul(.14).mul(motion.y)),
-      wind.cos().mul(.032).add(motion.y.mul(.062)),
-      wind.mul(1.45).sin().mul(-.036).sub(motion.y.mul(.098)),
-    )
+    const pulse=air.y.mul(billow)
+    const lag=drive.y.mul(-.092).add(air.z.mul(.032))
+    const hem=vec3(
+      drive.z.mul(.049).add(lag).add(pulse.mul(.041)).add(x.mul(drive.x).mul(.11)),
+      pulse.mul(.084).add(wave.cos().mul(air.y).mul(.024)).add(drive.x.mul(.039)),
+      drive.w.mul(.058).sub(drive.x.mul(.087)).sub(air.w.mul(.053))
+        .add(wave.cos().mul(air.y).mul(.067)).sub(x.mul(lag).mul(1.6)),
+    ).mul(t)
+    const silk=tail.element(uint(weight.sub(2).clamp(0,10)))
+    const loose=silk.xyz.add(vec3(0,silk.w.mul(-.014),silk.w.mul(.032)))
+    const drop=weight.sub(20).clamp(0,1)
+    const sway=air.x.mul(2.1).sub(drop.mul(4)).sin().mul(air.y)
+    const blade=vec3(sway.mul(.041).add(drive.z.mul(.032)).add(lag.mul(.58)),
+      sway.mul(.014),sway.add(1.5).mul(.023).add(drive.x.mul(.016))).mul(drop.pow2())
+    const flap=weight.greaterThanEqual(20).select(blade,
+      weight.greaterThanEqual(2).select(loose,hem))
     // Every triangle retains a center and seed. During the final fraction
     // of a fall the shapes fly apart, then contract into the debris burst.
     const chip = attribute('chip', 'vec4')
     const split = smoothstep(chip.w.mul(.34).add(.22), .995, impact.y)
-    const p = mix(positionGeometry.add(flap.mul(t)).add(fingers), chip.xyz, split.mul(split))
+    const p = mix(positionGeometry.add(flap).add(fingers), chip.xyz, split.mul(split))
     const local = bone.mul(vec4(p, 1)).xyz
     const drift = localNormal.xyz.mul(chip.w.mul(.29)).add(vec3(0, .12, -.16))
     return local.add(drift.mul(split))
@@ -321,9 +338,9 @@ export function createSentinel(kind = 'ranger') {
   socket.rotation.y = PI
   joints[HAND].add(socket)
   if (!cache.has(kind)) cache.set(kind, sculpt(kind))
-  const motion = uniform(new THREE.Vector4())
+  const drape = new Drape(kind)
   const impact = uniform(new THREE.Vector4())
-  const finish = tailoring(joints, motion, impact)
+  const finish = tailoring(joints, drape, impact)
   const mesh = new THREE.Mesh(cache.get(kind), finish)
   root.name = kind
   const feet = [new THREE.Object3D(),new THREE.Object3D()]
@@ -336,10 +353,10 @@ export function createSentinel(kind = 'ranger') {
   // Disarming changes the animation set immediately. Capture the previous
   // body and end effectors, then blend those targets before solving the limbs.
   // A fatal hit also has its own clock during slow motion and hit-stop.
-  let reaction, wasDead=false, previousStun=0
+  let reaction, wasDead=false, previousStun=0, previousFocus=0, previousStrafe=0
   const controls = [HIP,CHEST,FACE,HAND,HAND+SIDE,BOOT,BOOT+SIDE]
   function animate({
-    id = 0, time = 0, phase = 0, speed = 0, charge = 0, attack = 0,
+    id = 0, time = 0, clothTime=time, windStrength=1, phase = 0, speed = 0, charge = 0, attack = 0,
     stun = 0, armed = true, armored = false, aim = 0, death = 0, strafe = 0, melee = fast || heavy, pose, collapse,
     kind: item = 'pulse', gait, reel, pickup, pos, dead = death>0, firingPose,
   } = {}) {
@@ -352,7 +369,7 @@ export function createSentinel(kind = 'ranger') {
     const stride = gait?.forward ?? sqrt(max(0,1-strafe*strafe))
     const turn = gait?.turn ?? 0, look = gait?.look ?? 0
     if ((dead && !wasDead) || stun>previousStun) {
-      reaction={ motion:motion.value.clone() }
+      reaction={focus:previousFocus,strafe:previousStrafe}
       for(const key of controls) {
         const j=joints[key]
         reaction[key]={ p:j.position.clone(), q:j.quaternion.clone() }
@@ -414,8 +431,10 @@ export function createSentinel(kind = 'ranger') {
     const fall = ease(death)
     const roll = -.37*swayHit + .21*twist + shoulderDip - .056*strafe - .24*stagger - .44*fall +
       (close ? 0 : .021) + .012*balance - .071*turn - .052*kick
-    const bendFocus = reaction ? reaction.motion.w*(1-blend)+focus*blend : focus
-    const bendStrafe = reaction ? reaction.motion.z*(1-blend)+strafe*blend : strafe
+    const bendFocus = reaction ? reaction.focus*(1-blend)+focus*blend : focus
+    const bendStrafe = reaction ? reaction.strafe*(1-blend)+strafe*blend : strafe
+    previousFocus=bendFocus
+    previousStrafe=bendStrafe
     const crouch = .144*plant + .046*brace + (close ? .09 : .026) * focus + .046 * lunge + .16 * stagger + .12 * fall
     const base = gait?.hip
     const rest = .915 - .023*move - (fast ? .061 : 0) - move*.025*cos(phase*2)
@@ -620,8 +639,7 @@ export function createSentinel(kind = 'ranger') {
     }
     if (collapse) for(let i=0;i<2;i++) joints[CAP+i].quaternion.copy(torso.quaternion)
     for (const j of joints) j.updateMatrix()
-    motion.value.set(time + id * .36, move, strafe, focus)
-    if(reaction) motion.value.lerp(reaction.motion,1-blend)
+    drape.update(clothTime,id,windStrength,root.rotation.y+torso.rotation.y,pos,move,strafe,turn,stun)
     const openHand = pickup && !pickup.held ? .6*scoop : blend*(dead ? 1 : ramp(stun*1.86))
     impact.value.set(max(stun ** 12 * .62, death ? .31 + .52 * death : 0),
       death, collapse?.open ?? openHand, armored ? 1 : 0)
