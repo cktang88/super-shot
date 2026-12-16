@@ -87,9 +87,9 @@ export function advanceEntrances(game,dt) {
     const next=Math.abs(age+dt-warningTime)<1e-9 ? warningTime : age+dt
     if(age<warningTime) sample(cue,Math.min(next,warningTime),game.space)
     const at=(entry.walkStart ?? 2)-.96
-    if(age<at && next>=at) game.emit('entry',{kind:entry.key,pos:cue.actor.pos.clone()})
+    if(age<at && next>=at) game.emit('entry',{cueId:cue.id,kind:entry.key,pos:cue.actor.pos.clone()})
     if(entry.key==='heli' && Math.floor(age*4)!==Math.floor(next*4))
-      game.emit('rotor',{pos:cue.actor.pos.clone(),kind:Math.min(1,next/2,(exitTime-next)/2)})
+      game.emit('rotor',{cueId:cue.id,pos:cue.actor.pos.clone(),kind:Math.min(1,next/2,(exitTime-next)/2)})
     cue.actor.age=cue.age=next
     if(next>=exitTime) game.entryCues.splice(i,1)
   }

@@ -1,3 +1,4 @@
+import { EntranceFilm } from './entrance-film.js'
 import { compendium, discoveryCards } from './compendium.js'
 import { encounter, restoreDiscoveries } from './discoveries.js'
 import { restoreCampaign, recordWin, collect, rewards, newRun, nextMission } from './campaign.js'
@@ -135,7 +136,9 @@ function show(name) {
   // together, even before the next animation frame can be drawn.
   const revealing=mode==='play' && game?.intro
   $('#intro').hidden=!revealing
-  $('#hud').hidden=mode!=='play' || !!revealing
+  const filming=mode==='play' && view.film?.playing
+  $('#cutin').hidden=!filming
+  $('#hud').hidden=mode!=='play' || !!revealing || !!filming
   if (!name) { panel.replaceChildren(); delete body.dataset.panel; return }
   body.dataset.panel = name
   let html
@@ -366,7 +369,9 @@ const cards=discoveryCards($('#discovery'))
 function discover(actor,held=false) {
   if (encounter(settings.discoveries,level,actor,held,cards.add)) save()
 }
+const entranceSound=(name,data)=>audio.event(name,data,game,1)
 function event(name,data) {
+  if(data?.cueId && view.film?.copies.has(data.cueId)) return
   view.event(name,data,game)
   audio.event(name,data,game)
   switch(name) {
@@ -449,6 +454,7 @@ function start(retry=false,repeat=false) {
       }
       game = tape.create(event)
       view.start(game,settings)
+      view.film=new EntranceFilm(reduced.matches)
       if(game.prize) toast(rewardName(game.prize)+' in this location',3.5)
       if (reset) view.resetTime=0
       tape.apply(game,'viewport',view.camera.aspect)
@@ -711,12 +717,16 @@ function updateHud(dt,target) {
   while (danger.children.length>count) danger.lastChild.remove()
 }
 function aim(dx,dy) {
-  if(game.intro) return
+  if(game.intro || view.film?.playing) return
   const k = (.22+settings.sensitivity/64) * (touch?.0058:.00245)
   tape.apply(game,'look',dx*k,dy*k)
 }
 function command(id) {
   if(mode!=='play') return
+  if(view.film?.playing && id!=='pause') {
+    if(id==='jump' || id==='fire') view.film.skip()
+    return
+  }
   if(game.intro && id!=='pause') {
     if(id==='jump' || id==='fire') tape.apply(game,'skipIntro')
     return
@@ -801,6 +811,9 @@ document.addEventListener('mousemove',e=>{
   if (mode==='play' && !touch && (locked || e.target===canvas) && Math.abs(e.movementX)<600)
     aim(e.movementX,e.movementY)
 })
+$('#cutin button').addEventListener('click',()=>{
+  if(mode==='play') view.film?.skip()
+})
 $('#intro button').addEventListener('click',()=>{
   if(mode==='play' && game.intro) tape.apply(game,'skipIntro')
 })
@@ -878,20 +891,31 @@ function frame(now) {
     view.render(game,dt,0,input,settings)
     if (view.resetTime>=resetDuration) enterPlay()
   } else if (mode==='play') {
-    input.x=axis('KeyD','KeyA')+dragX
-    input.z=axis('KeyW','KeyS')+dragZ
-    input.crouch=keys.has('KeyC')
-    const turnX=axis('ArrowRight','ArrowLeft'),turnY=axis('ArrowDown','ArrowUp')
-    if(turnX || turnY) tape.apply(game,'look',turnX*dt*1.9,turnY*dt*1.34)
-    // Record the unclamped clock for entrance cues on slower displays.
-    input.activeSeconds=elapsed
-    const world=tape.record(game,dt,input)
-    const target=game.target()
-    if (target) discover(target.obj)
-    view.render(game,dt,world,input,settings,target)
-    $('#hud').hidden=!!game.intro
-    if(!game.intro) updateHud(dt,target)
-    if(game.finished) finish()
+    const film=view.film ??= new EntranceFilm(reduced.matches)
+    if(film.playing) {
+      // No input frame, world tick, hit stop or cooldown is charged to
+      // the player until the last viewpoint has returned.
+      film.step(game,Math.min(elapsed,.15),entranceSound)
+      view.render(game,0,0,input,settings)
+      $('#hud').hidden=film.playing
+    } else {
+      input.x=axis('KeyD','KeyA')+dragX
+      input.z=axis('KeyW','KeyS')+dragZ
+      input.crouch=keys.has('KeyC')
+      const turnX=axis('ArrowRight','ArrowLeft'),turnY=axis('ArrowDown','ArrowUp')
+      if(turnX || turnY) tape.apply(game,'look',turnX*dt*1.9,turnY*dt*1.34)
+      // Record the unclamped clock for entrance cues on slower displays.
+      input.activeSeconds=elapsed
+      const world=tape.record(game,dt,input)
+      film.scan(game,entranceSound)
+      const target=game.target()
+      if (target) discover(target.obj)
+      view.render(game,dt,world,input,settings,target)
+      $('#hud').hidden=!!game.intro || film.playing
+      if(!game.intro && !film.playing) updateHud(dt,target)
+      if(game.finished) finish()
+    }
+    film.draw($('#cutin'),touch)
   }
   if(mode==='play' || mode==='replay') {
     const g=mode==='play'?game:playback.game

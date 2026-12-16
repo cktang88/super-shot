@@ -414,3 +414,11 @@ body[data-mode=replay] #intro .credit{display:none}
 #highlight{position:absolute;bottom:5vmin;left:5vmin;padding:.12em .57em .16em .43em;transform:skew(-9deg);font-size:clamp(24px,5.2vmin,56px);line-height:1;letter-spacing:.025em;background:var(--ink);color:var(--ivory);border-left:.17em solid var(--fire);box-shadow:-.11em .1em 0 var(--vermillion)}
 #highlight b{font-weight:800}
 #highlight small:not(:empty){font:500 .41em var(--mono);margin-left:.85em;vertical-align:.27em;letter-spacing:.04em}
+
+#cutin{position:absolute;inset:0;pointer-events:none;text-transform:uppercase;
+  background:linear-gradient(var(--ink) 8%,transparent 8%,transparent 92%,var(--ink) 92%)}
+#cutin:before{content:"";position:absolute;inset:0;background:var(--ink);opacity:var(--wipe)}
+#cutin div,#cutin button{position:absolute;display:flex;align-items:center;height:8%;font-size:clamp(12px,2.7vmin,24px);letter-spacing:.12em}
+#cutin div{left:3%;color:#ff5845;font-weight:800}
+#cutin b{color:var(--ivory);margin-left:.94em;font:500 .8em var(--mono);letter-spacing:.05em}
+#cutin button{pointer-events:auto;bottom:0;right:3%;color:var(--paper)}

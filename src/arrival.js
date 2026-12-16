@@ -228,7 +228,9 @@ export function entryInk(body,item) {
   }
   return {
     update(e) {
-      const {age}=e
+      // During a cut-in the real colors identify the incoming role.
+      // Back in play the wash follows the actual warning countdown.
+      const age=e.inkAge ?? e.age
       const tint=T.MathUtils.smoothstep(age,3.54,warningTime)
       phase.value.set(tint*2.3-.18,e.pos.y,1-T.MathUtils.smoothstep(age,5,5.36))
     },

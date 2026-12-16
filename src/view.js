@@ -305,6 +305,8 @@ export class View {
 
   start(game,settings,playback) {
     this.endReplay()
+    this.film=null
+    this.camera.fov=verticalFov
     if(playback) {
       this.director=new ReplayCamera(playback.reduced)
       this.replayActor=new ReplayActor(this.scene)
@@ -463,7 +465,9 @@ export class View {
   render(game,dt,world,input,settings,target,clip) {
     const {camera,hands} = this
     this.elapsed += dt
-    this.arena.update(game.time,game.entryCues)
+    const film=this.film
+    const filming=film?.playing
+    this.arena.update(game.time,film?.copies.size ? game.entryCues.map(c=>film.display(c)) : game.entryCues)
     this.pipeline.weather.set(fabricClock(game.time,game.real),Number(!!game.raining),Number(game.index>=3))
     tickBolts(game.time)
     const seen = new Set()
@@ -478,7 +482,7 @@ export class View {
       f.update(game.time,target?.obj,game,flight)
     }
     for (const w of game.warnings) {
-      if(w.cue) sync(w.cue.actor,o=>actor(o,this.releases))
+      if(w.cue) sync((film?.display(w.cue) ?? w.cue).actor,o=>actor(o,this.releases))
       else sync(w,o=>preview(o,this.arrivals.tex))
     }
     for(const cue of game.entryCues) {
@@ -497,8 +501,9 @@ export class View {
       this.figures.delete(o)
       f.dispose?.()
     }
-    this.front.visible=!game.intro && !clip
-    if(clip) {
+    this.front.visible=!game.intro && !clip && !filming
+    if(filming) film.camera(game,camera)
+    else if(clip) {
       this.replayActor.root.visible=!game.intro
       if(game.intro) {
         camera.fov=verticalFov
@@ -508,6 +513,10 @@ export class View {
       } else this.director.update(game,camera,clip,dt)
       dt=clip.recorded
     } else {
+      if(camera.fov!==verticalFov) {
+        camera.fov=verticalFov
+        camera.updateProjectionMatrix()
+      }
       const speed = clamp(Math.hypot(input.x,input.z)), shake = settings.shake ? 1 : 0
       const stride = this.stride.step(speed,dt)
       this.bob += dt * stride * 12
@@ -542,7 +551,7 @@ export class View {
     if (this.launch && this.hands.item.name===this.launch.kind) this.brass.release(this.hands.item,camera)
     this.launch = null
     this.burst.visible = this.flash > 0
-    if(!clip) this.foreground.update(game,camera,hands.item,dt,this.flash)
+    if(!clip && !filming) this.foreground.update(game,camera,hands.item,dt,this.flash)
     this.burst.scale.setScalar(.128 * this.flash / .045)
     // Let the camera follow the hand over the next few frames.
     const settle=Math.exp(-dt*15), strike=Math.exp(-dt*42)

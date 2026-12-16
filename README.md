@@ -26,13 +26,13 @@ After you finish or skip Rehearsal, **Play** starts on Rooftop. Open **Locations
 | Crouch | C | — |
 | Pause | Esc or P | Pause |
 | Retry | R | Pause → Restart |
-| Skip a miniboss entrance | Space, Enter or left click | Skip |
+| Skip the current entrance sequence or miniboss intro | Space, Enter or left click | Skip |
 
 ### Your first campaign wave
 
 These are the base rules. Check the pause menu for any [global events](#global-events) in your run.
 
-1. **Watch the entrances.** Doors open, lifts arrive and suits step out of trains or descend from the helicopter. Heat and sparks still mark other arrivals. Each entrance gives five seconds of active play before combat, even in slow motion. White arrows point to entrances out of sight. Blocking a spot moves the entrance and restarts the warning.
+1. **Watch the entrances.** The camera zooms in when a suit comes through a door, arrives by lift or train, or descends from the helicopter. Combat and countdowns pause while you see each simultaneous arrival in turn. The camera then returns to your original aim. Skip the sequence with **Space**, **Enter**, left click or **Skip**. Reduced motion uses static cuts. Heat and sparks still mark other arrivals. Each entrance gives five seconds of active play before combat, even in slow motion. White arrows point to entrances out of sight. Blocking a spot moves the entrance and restarts the warning.
 2. **Read the trails.** Moving brings the world up to 74% speed. Turning and attacking also speed it up. Your shots travel at the same speed as incoming shots. A bright flash marks the spot an opponent has targeted.
 3. **Look for ivory diamonds.** They mark items you can take. There are no reloads. Swap an empty item for a fresh one or throw it. Mugs, cans, books, staplers, handsets and bricks work too.
 4. **Catch the drop.** Punches, kicks and blunt throws stagger and disarm regular suits. A punch or kick during the stagger knocks them down. Aim at their body and land another melee hit before they stand up. Only the Blade and Disc are lethal when thrown. When **Catch** appears, press **E** or tap **Grab**. You need a clear path and must be within 1.5 game units. A disarmed opponent will eventually seek another item.
@@ -189,7 +189,7 @@ Choose **Settings → Difficulty** from the main or pause menu. A change during 
 
 ![Three suit types in a staged rooftop gameplay view. A black suit with a white shirt stands between a red suit and a cobalt defender.](docs/defender.webp)
 
-In regular waves, **black suits** appear from Level 2 or during Black Tie. Their armor is permanent. Only the head and the exposed white shirt take damage. The shirt moves as the jacket opens and disappears from view when the wearer turns away. A blocked hit throws white sparks and makes a metallic ping. Every pellet in a spread resolves separately. Blunt throws, punches and kicks can still stagger or knock down a black suit. Finishers also need an exposed area.
+In regular waves, **black suits** appear from Level 2 or during Black Tie. Their graphite jackets catch silver highlights, with a scarlet lining and white shirt. Their armor is permanent. Only the head and the exposed white shirt take damage. The shirt moves as the jacket opens and disappears from view when the wearer turns away. A blocked hit throws white sparks and makes a metallic ping. Every pellet in a spread resolves separately. Blunt throws, punches and kicks can still stagger or knock down a black suit. Finishers also need an exposed area.
 
 **Blue suits** raise their ivory cuff just before impact. After blocking a shot they guard that spot for **one world second**. A burst can bounce off the same spot, but a hit elsewhere can get through. Each blue spark marks a block. Extra impacts never extend the window. The blue bar refills **1.65 world seconds** after the first block, leaving a short opening even after a full burst.
 
