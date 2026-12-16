@@ -8,7 +8,7 @@ const fade=T.MathUtils.smoothstep
 
 // Weather also stops at structures above head height that the navigation
 // mesh leaves out. Short wind-driven trajectories can still enter from a side.
-const roofs=[
+export const roofs=[
   [],
   [[0,7.84,12.95,3.64,.12,4.46],[-9.84,9.12,1.68,7.66,.13,3.265],
     [-3.32,5.11,3.78,2.32,.067,3.165],[3.32,5.11,3.78,2.32,.067,3.165]],

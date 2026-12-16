@@ -1,3 +1,4 @@
+import { ForegroundLight } from './exposure.js'
 import { Rain } from './rain.js'
 import { Shafts } from './shafts.js'
 import { exposure, fabricClock } from './drape.js'
@@ -184,6 +185,7 @@ export class View {
     this.lens = new T.PerspectiveCamera(verticalFov,1,.01,6)
     this.front.add(this.lens)
     this.hands = createHands()
+    this.foreground = new ForegroundLight(this.hands)
     this.lens.add(this.hands.root)
     this.burst = boltSprite(false)
     this.scene.add(this.burst)
@@ -393,6 +395,7 @@ export class View {
     if (this.launch && this.hands.item.name===this.launch.kind) this.brass.release(this.hands.item,camera)
     this.launch = null
     this.burst.visible = this.flash > 0
+    this.foreground.update(game,camera,hands.item,dt,this.flash)
     this.burst.scale.setScalar(.128 * this.flash / .045)
     // Let the camera follow the hand over the next few frames.
     const settle=Math.exp(-dt*15), strike=Math.exp(-dt*42)
