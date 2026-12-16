@@ -1,3 +1,4 @@
+import { flightPose } from './flight.js'
 import { ForegroundLight } from './exposure.js'
 import { Rain } from './rain.js'
 import { Shafts } from './shafts.js'
@@ -70,6 +71,7 @@ export function makeDrop(d,release) {
   // support, with one persistent angle in world space, even on camera turns.
   const yaw=d.yaw ?? (d.id*2.39996 % Math.PI)
   const disc=d.kind==='disc', upright=d.kind==='shard' && d.ground
+  const flight=d.thrown && (disc || d.kind==='saber') ? flightPose(d,release) : null
   const [rx,ry,rz]=profile?.ground ?? (disc || upright ? [Math.PI/2,0,0] : [0,0,Math.PI/2])
   const rest=new T.Quaternion().setFromEuler(new T.Euler(rx,yaw+ry,rz,'YXZ'))
   let settle, landed=d.ground ? -1 : undefined
@@ -101,13 +103,11 @@ export function makeDrop(d,release) {
         const t=T.MathUtils.smoothstep(d.age,0,.084)
         if (t<1) group.visible=true
         group.position.addScaledVector(release.offset,1-t)
-        pivot.quaternion.setFromAxisAngle(tumble,d.spin)
-        pivot.quaternion.premultiply(release.rotation)
         pivot.scale.copy(release.scale).lerp(unitDrop,t)
-      } else {
-        pivot.rotation.set(d.spin,d.id + d.spin*.49,.38 + d.spin*.62)
-        pivot.scale.setScalar(1.2)
-      }
+      } else pivot.scale.copy(unitDrop)
+      if (flight) flight(pivot.quaternion)
+      else if (release) pivot.quaternion.setFromAxisAngle(tumble,d.spin).premultiply(release.rotation)
+      else pivot.rotation.set(d.spin,d.id + d.spin*.49,.38 + d.spin*.62)
     }
     badge.visible = !d.swapped && !d.thrown && !chosen && (!d.ground || dist<7.5)
     badge.position.y = pivot.position.y + (d.ground ? bed+.16 : .4)
