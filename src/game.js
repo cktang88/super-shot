@@ -342,7 +342,7 @@ export class Game {
   }
 
   drop(item, pos, vel, thrown = false, id = ++this.id) {
-    const d = { ...item, pos, vel, thrown, playerThrown: thrown, age: 0, ground: false, grace: thrown ? .23 : 0,
+    const d = { ...item, restricted: !this.canTake(item.kind), pos, vel, thrown, playerThrown: thrown, age: 0, ground: false, grace: thrown ? .23 : 0,
       id, hit: new Set(), spin: 0 }
     this.drops.push(d)
     return d
@@ -483,7 +483,7 @@ export class Game {
     const eye = this.eye, dir = this.dir
     let best, value = -Infinity
     for (const d of this.drops) {
-      if (!this.canTake(d.kind) || d.grace || d.remove || (d.swapped && !d.ground)) continue
+      if (d.restricted || d.grace || d.remove || (d.swapped && !d.ground)) continue
       // A throw cannot be caught on its way out. Once the other item is
       // caught, wait for the rebound to land before offering another swap.
       if (d.playerThrown && (d.thrown || (!d.ground && this.item.kind!=='fists'))) continue

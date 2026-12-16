@@ -45,3 +45,14 @@ test('a tumbling prop settles once on landing and keeps its world pose',()=>{
     assert.ok(rest.equals(checkSupport(view,d)))
   }
 })
+
+test('restricted items stay in the scene without advertising a pickup',()=>{
+  const game=new Game(maps[0],0,1,false,undefined,false,undefined,['blades'])
+  for(const [kind,visible] of [['pulse',false],['saber',true]]) {
+    const d=game.drop({kind,ammo:1},vec(0,1,0),vec())
+    const view=makeDrop(d)
+    view.update(0,null,game)
+    assert.ok(view.root.visible)
+    assert.equal(view.root.children.find(c=>c.isSprite).visible,visible)
+  }
+})

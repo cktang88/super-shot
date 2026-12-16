@@ -132,7 +132,7 @@ export function makeDrop(d,release) {
       else if (release) pivot.quaternion.setFromAxisAngle(tumble,d.spin).premultiply(release.rotation)
       else pivot.rotation.set(d.spin,d.id + d.spin*.49,.38 + d.spin*.62)
     }
-    badge.visible = !d.swapped && !d.thrown && !chosen && (!d.ground || dist<7.5)
+    badge.visible = !d.restricted && !d.swapped && !d.thrown && !chosen && (!d.ground || dist<7.5)
     badge.position.y = pivot.position.y + (d.ground ? bed+.16 : .4)
     badge.scale.setScalar(clamp(.021*dist,.087,.23))
     shade.visible = d.ground
