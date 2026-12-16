@@ -247,9 +247,9 @@ function luggage(b,x,y,z,yaw) {
     b.box(0,.27,0,.43,.019,.286,'#493f39',.042)
     for(const side of sides){
       b.box(side*.135,.276,0,.046,.49,.291,'#473d38',.016)
-      b.box(side*.135,.29,.151,.057,.075,.012,caution)
+      b.metal.box(side*.135,.29,.151,.057,.075,.012,caution)
       b.box(side*.135,.29,.159,.035,.051,.008,dark)
-      b.box(side*.057,.521,0,.016,.069,.034,dark)
+      b.metal.box(side*.057,.521,0,.016,.069,.034,dark)
     }
     b.box(0,.558,0,.13,.028,.035,dark)
     b.box(-.068,.406,.15,.07,.111,.009,'#eee0bc')
@@ -279,23 +279,23 @@ function hardware(b) {
     b.at(x,y,z,0,()=>{
       const edge=Math.sign(x)*(w/2-.13)
       for(const s of sides){
-        for(const a of sides)b.box(edge+a*.048,h/2,s*d/2,.063,h-.14,.073,steel,.022)
-        for(let j=0;j<4;j++)b.box(edge,.38+j*.7,s*d/2,.194,.051,.097,iron,.008)
-        b.box(edge,1.315,s*d/2,.235,.419,.127,'#496562',.025)
-        b.box(edge,1.322,s*(d/2+.068),.144,.25,.02,iron)
+        for(const a of sides)b.metal.box(edge+a*.048,h/2,s*d/2,.063,h-.14,.073,steel,.022)
+        for(let j=0;j<4;j++)b.metal.box(edge,.38+j*.7,s*d/2,.194,.051,.097,iron,.008)
+        b.metal.box(edge,1.315,s*d/2,.235,.419,.127,'#496562',.025)
+        b.metal.box(edge,1.322,s*(d/2+.068),.144,.25,.02,iron)
         b.box(edge,1.352,s*(d/2+.08),.113,.061,.016,caution)
         for(const t of sides)for(let k=0;k<7;k++)
-          b.box(t*(w/2-.031),.3+k*.34,s*d/2,.025,.028,.02,silver)
+          b.metal.box(t*(w/2-.031),.3+k*.34,s*d/2,.025,.028,.02,silver)
       }
     })
   }
   for(const s of sides) {
     // Steel service trusses and amber porcelain cable supports under the bridge.
-    b.box(0,3.166,s*2.4-1,18,.071,.124,dark)
-    b.box(0,3.53,s*2.4-1,18,.082,.124,steel)
+    b.metal.box(0,3.166,s*2.4-1,18,.071,.124,dark)
+    b.metal.box(0,3.53,s*2.4-1,18,.082,.124,steel)
     for(let i=-21;i<=21;i++){
       const x=i*.415
-      b.box(x,3.32,s*2.4-1,.047,.326,.081,iron)
+      b.metal.box(x,3.32,s*2.4-1,.047,.326,.081,iron)
       b.box(x,3.31,s*2.44-1,.062,.085,.044,'#ac9665')
     }
   }
@@ -411,22 +411,22 @@ function concourse(b,panels,ctx) {
     const short=h<1.6
     b.at(x,y,z,yaw,()=>{
       b.box(0,h*.5,0,width-.042,h,depth-.042,service?'#839696':concrete,.023)
-      b.box(0,.098,0,width,.196,depth,trim,.016)
-      b.box(0,h-.066,0,width,.132,depth,short?steel:trim,.018)
+      b.metal.box(0,.098,0,width,.196,depth,trim,.016)
+      b.metal.box(0,h-.066,0,width,.132,depth,short?steel:trim,.018)
       for(const s of sides){
-        b.box(s*(width*.5-.046),h/2,0,.092,h,depth,iron,.01)
+        b.metal.box(s*(width*.5-.046),h/2,0,.092,h,depth,iron,.01)
       }
       const n=Math.ceil(width/.84)
-      for(let j=1;j<n;j++)b.box(width*(j/n-.5),h*.5,0,.025,h-.19,depth-.025,steel)
+      for(let j=1;j<n;j++)b.metal.box(width*(j/n-.5),h*.5,0,.025,h-.19,depth-.025,steel)
       if(short){
-        b.box(0,.87,0,width-.1,.056,depth-.009,iron)
-        for(const j of sides) b.box(0,.756+.038*j,0,width-.1,.022,depth-.011,trim)
+        b.metal.box(0,.87,0,width-.1,.056,depth-.009,iron)
+        for(const j of sides) b.metal.box(0,.756+.038*j,0,width-.1,.022,depth-.011,trim)
         return
       }
       const span=Math.min(2.12,width-.31)
-      b.box(0,h-.28,0,width-.1,.195,depth-.026,trim)
+      b.metal.box(0,h-.28,0,width-.1,.195,depth-.026,trim)
       b.box(0,h-.411,0,width-.1,.038,depth-.018,caution)
-      b.box(0,1.424,0,span+.064,1.303,depth-.004,iron)
+      b.metal.box(0,1.424,0,span+.064,1.303,depth-.004,iron)
       for(const s of sides)b.at(0,0,0,s<0?PI:0,()=>{
         const sign=(u,v,l,k,tile)=>{
           const [px,py,pz]=b.world([u,v,depth*.5+.005])
@@ -436,7 +436,7 @@ function concourse(b,panels,ctx) {
           sign(0,2.51,3.29,.484,8)
           if(s>0){
             sign(0,1.43,3.26,1.35,7)
-            for(let j=0;j<6;j++)b.box(0,2.18-.055*j,depth*.5+.007,3.31,.043,.041,steel)
+            for(let j=0;j<6;j++)b.metal.box(0,2.18-.055*j,depth*.5+.007,3.31,.043,.041,steel)
             b.box(0,.721,0,3.41,.113,depth,'#966b43')
             return
           }
@@ -454,7 +454,7 @@ function concourse(b,panels,ctx) {
     })
   }
   // Directional fascia over the new breakable window.
-  b.box(-.125,3.115,1.43,4.14,.407,.194,iron)
+  b.metal.box(-.125,3.115,1.43,4.14,.407,.194,iron)
   panels.quad(-.125,3.115,1.536,2.53,.387,0,10)
 }
 
@@ -493,12 +493,12 @@ function boards(group,b) {
   for(const s of sides){
     for (const end of sides) {
       const x=4.6*s,z=-1+2.43*end
-      b.box(x,3.15,z,4.33,.608,.137,iron,.023)
+      b.metal.box(x,3.15,z,4.33,.608,.137,iron,.023)
       panels.quad(x,3.15,z+.078*end,4.21,.526,end>0?0:PI,s>0?1:0)
     }
     for(const [x,y,z,yaw] of [[12.5*s,6.9,5.16,0],[12.5*s,7.16,-11,0],[5.5*s,7.11,-18,0]]){
-      b.box(x,y,z,3.55,.542,.127,iron,.02)
-      for(const a of sides)b.box(x+a*1.52,(y+9.12)/2,z,.044,9.12-y,.044,dark)
+      b.metal.box(x,y,z,3.55,.542,.127,iron,.02)
+      for(const a of sides)b.metal.box(x+a*1.52,(y+9.12)/2,z,.044,9.12-y,.044,dark)
       panels.quad(x,y,z+.07,3.46,.468,yaw,2)
       panels.quad(x,y,z-.07,3.46,.468,yaw+PI,3)
     }
@@ -539,7 +539,7 @@ function boards(group,b) {
   for (const s of sides) for (let i=0;i<4;i++) {
     const z=(i-1.5)*8.15
     for(const y of [1.49,5.8]) {
-      b.box(s*21.05,y,z,.1,2.19,4.31,dark)
+      b.metal.box(s*21.05,y,z,.1,2.19,4.31,dark)
       panels.quad(s*20.99,y,z,4.15,2.05,-s*PI/2,4+(i+(s<0?1:0)+(y>4?1:0))%3)
     }
   }
@@ -624,16 +624,16 @@ function ground(parent,rand) {
 }
 
 function slab(b,w,d) {
-  b.box(0,3.3,0,w,.3,d,steel)
+  b.metal.box(0,3.3,0,w,.3,d,steel)
   b.box(0,3.504,0,w,.11,d,concrete)
-  b.box(0,3.575,0,w,.04,d,iron)
+  b.metal.box(0,3.575,0,w,.04,d,iron)
   for (const s of sides) {
     const x=s*(w/2-.81)
-    b.box(x,3.102,0,.366,.096,d,dark)
+    b.metal.box(x,3.102,0,.366,.096,d,dark)
     b.box(x,3.049,0,.152,.044,d-.32,lit)
-    for(let i=-1;i<=1;i++) b.box(x+s*(.39+.062*i),3.09,0,.044,.091,d,iron)
+    for(let i=-1;i<=1;i++) b.metal.box(x+s*(.39+.062*i),3.09,0,.044,.091,d,iron)
     for(let i=0;i<Math.round(d/2);i++) {
-      b.box(x,3.038,d*((i+.5)/Math.round(d/2)-.5),.217,.068,.055,dark)
+      b.metal.box(x,3.038,d*((i+.5)/Math.round(d/2)-.5),.217,.068,.055,dark)
     }
   }
 }
@@ -963,45 +963,45 @@ function atlas(rand) {
 // Broad tiled columns and worn steel kick plates. Keep the signs at eye
 // height when descending the two flights into the lower bay.
 function pillar(b,panels,x,z,w,d,h,y) {
-  b.box(0,.076,0,w,.152,d,'#345951',.026)
-  b.box(0,h-.085,0,w,.17,d,steel,.017)
+  b.metal.box(0,.076,0,w,.152,d,'#345951',.026)
+  b.metal.box(0,h-.085,0,w,.17,d,steel,.017)
   for (const s of sides) {
     panels.quad(x,y+h/2,z+s*(d/2-.015),w-.034,h-.26,s>0?0:PI,s>0?(x<0?0:1):(x<0?1:2))
     panels.quad(x+s*(w/2-.015),y+h/2,z,d-.034,h-.26,s*PI/2,s>0?(z>5?2:3):(z>5?3:2))
-    for(const k of sides) b.box(s*(w/2-.029),h/2,k*(d/2-.029),.058,h-.2,.058,'#335347')
+    for(const k of sides) b.metal.box(s*(w/2-.029),h/2,k*(d/2-.029),.058,h-.2,.058,'#335347')
   }
 }
 
 function bench(b,w,d,h) {
   const front=d*.48, back=front-.57
-  b.box(0,.22,0,w-.19,.42,d*.83,'#3d5654',.07)
+  b.metal.box(0,.22,0,w-.19,.42,d*.83,'#3d5654',.07)
   for(let i=0; i<5; i++) b.box(0,.434,front-(i+.5)*.114,w,.072,.103,'#9d805f',.014)
   for(let i=0; i<4; i++) b.box(0,h-.062-i*.13,back-.112+i*.009,w,.117,.15,'#987d60',.03)
-  b.box(0,.493,(back-d*.5)/2,w,.145,back+d*.5,iron,.04)
+  b.metal.box(0,.493,(back-d*.5)/2,w,.145,back+d*.5,iron,.04)
   for (const s of [-1,0,1]) {
     const x=s*(w/2-.071)
-    b.box(x,.568,front-.3,.068,.261,.58,iron,.024)
+    b.metal.box(x,.568,front-.3,.068,.261,.58,iron,.024)
     b.box(x,.687,front-.3,.104,.052,.595,concrete,.024)
-    b.box(x,h/2,back-.22,.074,h-.08,.084,iron)
+    b.metal.box(x,h/2,back-.22,.074,h-.08,.084,iron)
   }
 }
 
 // Wheeled newspaper cart. Leave the near end clear for the first pickup.
 function newsCart(b,w,d,h) {
   b.box(0,h-.039,0,w,.078,d,'#a97e51',.03)
-  b.box(0,h-.1,0,w-.041,.048,d-.042,iron)
-  b.box(0,.179,0,w-.115,.094,d-.114,dark,.017)
-  b.box(0,.427,0,w-.27,.411,d-.236,'#55756f',.04)
+  b.metal.box(0,h-.1,0,w-.041,.048,d-.042,iron)
+  b.metal.box(0,.179,0,w-.115,.094,d-.114,dark,.017)
+  b.metal.box(0,.427,0,w-.27,.411,d-.236,'#55756f',.04)
   for(const s of sides){
     for(const t of sides){
-      b.box(s*(w/2-.087),h*.5,t*(d/2-.087),.054,h-.2,.054,steel)
+      b.metal.box(s*(w/2-.087),h*.5,t*(d/2-.087),.054,h-.2,.054,steel)
       b.box(s*(w/2-.12),.068,t*(d/2-.12),.157,.136,.09,dark,.04)
-      b.box(s*(w/2-.12),.068,t*(d/2-.12),.055,.068,.1,steel,.022)
+      b.metal.box(s*(w/2-.12),.068,t*(d/2-.12),.055,.068,.1,steel,.022)
     }
     for(let i=0;i<3;i++){
       const x=(i-1)*.786
-      b.box(x,.42,s*(d/2-.109),.758,.341,.032,'#35565a',.018)
-      b.box(x,.438,s*(d/2-.086),.127,.036,.026,caution)
+      b.metal.box(x,.42,s*(d/2-.109),.758,.341,.032,'#35565a',.018)
+      b.metal.box(x,.438,s*(d/2-.086),.127,.036,.026,caution)
       b.box(x,.327,s*(d/2-.086),.209,.073,.018,'#dbceaf')
     }
   }
@@ -1012,16 +1012,16 @@ function newsCart(b,w,d,h) {
 
 // Luggage lockers have steel returns, vent slits and recessed pull tags.
 function lockers(b,w,d,h) {
-  b.box(0,(h-.082)*.5,0,w-.082,h-.082,d-.07,dark,.03)
-  b.box(0,h-.041,0,w,.082,d,silver,.026)
-  b.box(0,.056,0,w,.112,d,iron,.023)
+  b.metal.box(0,(h-.082)*.5,0,w-.082,h-.082,d-.07,dark,.03)
+  b.metal.box(0,h-.041,0,w,.082,d,silver,.026)
+  b.metal.box(0,.056,0,w,.112,d,iron,.023)
   const n=Math.round(w/.46), span=(w-.128)/n
   for(let i=0;i<n;i++){
     const x=span*(i-(n-1)*.5)
-    b.box(x,h*.5,.029,span-.017,h-.245,d-.06,i%2?'#6a8788':'#688080',.02)
+    b.metal.box(x,h*.5,.029,span-.017,h-.245,d-.06,i%2?'#6a8788':'#688080',.02)
     b.box(x,h-.239,d/2,.114,.063,.012,'#deca98')
     b.box(x,h-.239,d/2+.007,.069,.017,.006,dark)
-    b.box(x+.107,h*.49,d/2,.043,.127,.048,iron,.012)
+    b.metal.box(x+.107,h*.49,d/2,.043,.127,.048,iron,.012)
     for(let j=0;j<4;j++) b.box(x,.206+j*.027,d/2,.174,.013,.009,'#405861')
   }
 }
@@ -1045,17 +1045,17 @@ function structure(b,panels) {
     for(let i=0;i<count;i++) {
       const y=h*(i+1)/count
       const front=z+d/2-tread*i
-      b.box(x,y/2,front-tread/2,w,y,tread,steel)
-      b.box(x,y-.025,front-tread/2,w,.05,tread+.007,iron)
+      b.metal.box(x,y/2,front-tread/2,w,y,tread,steel)
+      b.metal.box(x,y-.025,front-tread/2,w,.05,tread+.007,iron)
       const accent=i===0||i===count-1?caution:silver
       b.box(x,y-.015,front-.018,w,.037,.056,accent)
       for (const s of sides) {
-        b.box(x+s*(w/2-.056),y+.032,front-tread/2,.11,.09,tread,dark)
-        if(i%5===1) b.box(x+s*(w/2-.056),y+.409,front-tread/2,.041,1,.041,iron)
+        b.metal.box(x+s*(w/2-.056),y+.032,front-tread/2,.11,.09,tread,dark)
+        if(i%5===1) b.metal.box(x+s*(w/2-.056),y+.409,front-tread/2,.041,1,.041,iron)
       }
     }
     for(const s of sides) b.at(x+s*(w/2-.056),0,z,PI/2,()=>{
-      b.bar(-d/2-.18,.717,d/2+.18,h+.892,.031,.063,.061,concrete)
+      b.metal.bar(-d/2-.18,.717,d/2+.18,h+.892,.031,.063,.061,concrete)
     })
   }
 }
@@ -1063,12 +1063,12 @@ function structure(b,panels) {
 function tracks(b,panels) {
   for(const s of sides) {
     // Express and local tracks cross at separate heights.
-    b.box(0,3.178,-22.68*s,84,.49,6.4,iron)
-    b.box(0,2.99,-19.45*s,84,.11,.092,steel)
+    b.metal.box(0,3.178,-22.68*s,84,.49,6.4,iron)
+    b.metal.box(0,2.99,-19.45*s,84,.11,.092,steel)
     b.box(18.54*s,-1.12,0,5.08,.47,90,dark)
     for(const k of sides) {
-      b.box((18.54+.78*k)*s,-.82,0,.116,.185,90,steel)
-      b.box(0,3.517,(22.68+.78*k)*s,84,.174,.132,steel)
+      b.metal.box((18.54+.78*k)*s,-.82,0,.116,.185,90,steel)
+      b.metal.box(0,3.517,(22.68+.78*k)*s,84,.174,.132,steel)
     }
     for(let i=-17;i<=17;i++) {
       b.box(18.54*s,-.921,i*1.37,3.01,.18,.28,iron)
@@ -1078,8 +1078,8 @@ function tracks(b,panels) {
       panels.quad(i*9.8,4.51,25.91*s,9.8,11.9,s>0?PI:0,4+(i+2)%4)
       const end=Math.abs(i)===2
       panels.quad(21.28*s,4.51,end?i*8.45:i*9.8,end?4.4:9.8,11.9,-s*PI/2,4+(i+3)%4)
-      b.box(i*9.8,1.19,-20.1*s,.49,3.09,.65,steel)
-      b.box(20.84*s,4.17,i*9.8,.52,10,.53,steel)
+      b.metal.box(i*9.8,1.19,-20.1*s,.49,3.09,.65,steel)
+      b.metal.box(20.84*s,4.17,i*9.8,.52,10,.53,steel)
     }
     // Railings only at world boundaries, leaving the galleries open to jumps.
     b.at(16.068*s,0,0,PI/2,()=>{
@@ -1090,10 +1090,10 @@ function tracks(b,panels) {
 }
 
 function railing(b,x,y,w) {
-  b.box(x,y+.115,0,w,.23,.132,iron)
-  b.box(x,y+.518,0,w,.063,.061,steel)
-  b.box(x,y+1,0,w,.098,.152,concrete)
-  for(let i=0;i<=w;i+=2) b.box(x+i-w/2,y+.511,0,.084,.97,.088,iron)
+  b.metal.box(x,y+.115,0,w,.23,.132,iron)
+  b.metal.box(x,y+.518,0,w,.063,.061,steel)
+  b.metal.box(x,y+1,0,w,.098,.152,concrete)
+  for(let i=0;i<=w;i+=2) b.metal.box(x+i-w/2,y+.511,0,.084,.97,.088,iron)
 }
 
 function roof(b) {
@@ -1101,29 +1101,29 @@ function roof(b) {
   b.box(0,10.32,0,55,.49,55,concrete)
   for(let i=-5;i<=5;i++) {
     const z=i*4.76
-    b.box(0,9.631,z,46,.94,.547,steel)
-    b.box(0,9.147,z,46,.094,.76,iron)
+    b.metal.box(0,9.631,z,46,.94,.547,steel)
+    b.metal.box(0,9.147,z,46,.094,.76,iron)
     b.box(0,9.078,z,46,.037,.594,concrete)
     for(const s of sides) {
-      b.box(s*16.36,4.6,z,.48,9.2,.47,steel)
-      b.box(s*16.36,4.6,z+s*.211,.551,9.2,.065,iron)
-      b.box(s*16.36,8.62,z,.667,.79,.752,iron)
-      b.bar(s*16.36,7.15,s*14.55,9.15,z+.206,.31,.362,steel)
+      b.metal.box(s*16.36,4.6,z,.48,9.2,.47,steel)
+      b.metal.box(s*16.36,4.6,z+s*.211,.551,9.2,.065,iron)
+      b.metal.box(s*16.36,8.62,z,.667,.79,.752,iron)
+      b.metal.bar(s*16.36,7.15,s*14.55,9.15,z+.206,.31,.362,steel)
     }
   }
   for(const side of sides) {
     for (const x of [1.5,7.57,14.9]) {
-      b.box(x*side,8.745,0,.31,.42,49,iron)
-      for(const s of sides) b.box(x*side,8.74+s*.193,0,.636,.096,49,steel)
-      for(let i=0;i<4;i++) b.box((x+.55+i*.147)*side,8.924,0,.086,.09,49,iron)
-      for(let i=-5;i<=5;i++) b.box(side*(x+.751),8.811,i*4.76,.956,.08,.102,steel)
+      b.metal.box(x*side,8.745,0,.31,.42,49,iron)
+      for(const s of sides) b.metal.box(x*side,8.74+s*.193,0,.636,.096,49,steel)
+      for(let i=0;i<4;i++) b.metal.box((x+.55+i*.147)*side,8.924,0,.086,.09,49,iron)
+      for(let i=-5;i<=5;i++) b.metal.box(side*(x+.751),8.811,i*4.76,.956,.08,.102,steel)
     }
     for(const x of [3.35,11.85,18.44]) {
       for(let i=-5;i<=5;i++){
         const z=i*4.76+1.05
-        for(const a of sides) b.box(x*side,9.234,z+1.82*a,.059,1.82,.063,iron)
-        b.box(x*side,8.342,z,.584,.195,4.45,iron)
-        b.box(x*side,8.238,z,.467,.086,4.27,silver)
+        for(const a of sides) b.metal.box(x*side,9.234,z+1.82*a,.059,1.82,.063,iron)
+        b.metal.box(x*side,8.342,z,.584,.195,4.45,iron)
+        b.metal.box(x*side,8.238,z,.467,.086,4.27,silver)
         for(const a of sides) b.box(x*side+.113*a,8.178,z,.149,.085,4.2,lit)
       }
     }
@@ -1153,8 +1153,8 @@ function routeSign(group,b,{x,y,z,width,label,lines,reverse=false}) {
     ctx.fill()
     text(ctx,letter,77,px,104,'#17252f')
   }
-  b.box(x,y,z,width+.095,h+.12,.213,iron)
-  for(const s of sides)b.box(x+width*.392*s,(9.28+y)/2,z,.056,9.28-y,.058,dark)
+  b.metal.box(x,y,z,width+.095,h+.12,.213,iron)
+  for(const s of sides)b.metal.box(x+width*.392*s,(9.28+y)/2,z,.056,9.28-y,.058,dark)
   const sign=new T.Mesh(new T.PlaneGeometry(width,h),new T.MeshBasicMaterial({map:paint(ctx)}))
   sign.position.set(x,y,z+(reverse?-.135:.135))
   sign.rotation.y=reverse?PI:0

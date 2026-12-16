@@ -248,8 +248,8 @@ function galleryTiles(group) {
 // Screens, files and folded paper are drawn into the same batch as the desks.
 function monitor(b, x, y, z, yaw, size=1) {
   b.at(x,y,z,yaw,()=>{
-    b.box(0,.013,0,.28,.026,.19,slate)
-    b.box(0,.12,-.026,.049,.22,.054,ink)
+    b.metal.box(0,.013,0,.28,.026,.19,slate)
+    b.metal.box(0,.12,-.026,.049,.22,.054,ink)
     const w=.59*size, h=.34*size
     b.box(0,.285,0,w,h,.041,ink,.008)
     b.panel(0,.29,.021,w-.028,h-.031,'#284461')
@@ -263,9 +263,9 @@ function monitor(b, x, y, z, yaw, size=1) {
 
 function taskChair(b,x,y,z,yaw) {
   b.at(x,y,z,yaw,()=>{
-    b.box(0,.26,0,.066,.44,.066,slate)
+    b.metal.box(0,.26,0,.066,.44,.066,slate)
     for(let j=0;j<5;j++) b.at(0,0,0,j*2*PI/5,()=>{
-      b.box(0,.102,.137,.035,.032,.27,ink)
+      b.metal.box(0,.102,.137,.035,.032,.27,ink)
       b.box(0,.052,.257,.06,.1,.075,ink,.02)
     })
     b.box(0,.472,0,.494,.112,.446,ink,.067)
@@ -273,7 +273,7 @@ function taskChair(b,x,y,z,yaw) {
     b.box(0,.78,-.195,.436,.616,.072,ink,.031,.95)
     b.panel(0,.847,-.157,.37,.39,slate,.57)
     for(const side of [-1,1]){
-      b.box(.251*side,.58,0,.022,.228,.034,steel)
+      b.metal.box(.251*side,.58,0,.022,.228,.034,steel)
       b.box(.251*side,.696,0,.063,.041,.244,ink,.011)
     }
   })
@@ -290,17 +290,17 @@ function folder(b,x,y,z,angle,color) {
 
 // Keep the laptop lids and desk dividers inside the collision volume.
 function counter(b,w,d,h) {
-  b.box(0,.085,0,w-.07,.17,d-.09,ink,.015)
+  b.metal.box(0,.085,0,w-.07,.17,d-.09,ink,.015)
   b.box(0,.4,0,w-.1,.6,d-.13,trim)
-  b.box(0,.71,0,w-.045,.036,d-.05,slate)
+  b.metal.box(0,.71,0,w-.045,.036,d-.05,slate)
   b.box(0,.749,0,w,.048,d,'#97a9b9',.018)
   const divider=d*.5-.046
   b.box(0,.52,-divider,w,1.01,.09,slate,.018)
-  b.box(0,h-.019,-divider,w,.038,.104,steel)
-  b.panel(0,.518,-divider+.048,w-.043,.937,steel)
+  b.metal.box(0,h-.019,-divider,w,.038,.104,steel)
+  b.metal.panel(0,.518,-divider+.048,w-.043,.937,steel)
   b.panel(0,.51,divider-.016,w-.13,.038,ink)
-  b.box(-w*.29,.89,-.02,.43,.228,.035,ink)
-  b.box(-w*.29,.781,.086,.434,.018,.226,slate)
+  b.metal.box(-w*.29,.89,-.02,.43,.228,.035,ink)
+  b.metal.box(-w*.29,.781,.086,.434,.018,.226,slate)
   b.panel(-w*.29,.89,.001,.393,.195,'#163252')
   b.panel(-w*.29-.129,.89,.002,.118,.177,'#385880')
   for(let j=0;j<8;j++) {
@@ -312,25 +312,25 @@ function counter(b,w,d,h) {
   for(let j=0;j<5;j++) {
     b.box(-w*.29,.794,.031+j*.028,j===4?.146:.362,.006,.022,ink)
   }
-  b.box(-w*.29,.792,.179,.131,.003,.056,steel)
+  b.metal.box(-w*.29,.792,.179,.131,.003,.056,steel)
   for (let j=0;j<3;j++) {
-    b.panel(w*.31,.209+j*.18,divider-.014,.204,.032,slate)
-    b.panel(w*.31,.151+j*.18,divider-.014,.501,.01,steel)
+    b.metal.panel(w*.31,.209+j*.18,divider-.014,.204,.032,slate)
+    b.metal.panel(w*.31,.151+j*.18,divider-.014,.501,.01,steel)
   }
   for (let i=0;i<4;i++) folder(b,w*.27,.773+i*.03,-.19,i*.06-.1,i%2?steel:blue)
   folder(b,w*.073,.773,.31,.47,trim)
 }
 
 function files(b,w,d,h) {
-  b.box(0,h/2,0,w,h,d,slate,.03)
+  b.metal.box(0,h/2,0,w,h,d,slate,.03)
   for (let i=0;i<4;i++) b.at(0,0,0,i*PI*.5,()=>{
     const width=(i%2?d:w), z=(i%2?w:d)*.5
-    b.panel(0,h/2,z+.002,width-.051,h-.21,trim)
+    b.metal.panel(0,h/2,z+.002,width-.051,h-.21,trim)
     if(i%2) {
       b.panel(0,h*.53,z+.005,width-.11,h*.47,ink)
       for (let j=0;j<3;j++) {
         const shelf=h*.312+j*.46
-        b.panel(0,shelf,z+.008,width-.11,.038,white)
+        b.metal.panel(0,shelf,z+.008,width-.11,.038,white)
         for (let k=0;k<11;k++) {
           const x=(k-5)*.109
           const col=[steel,white,blue,slate][(k*7+j)%4]
@@ -340,9 +340,9 @@ function files(b,w,d,h) {
         }
       }
     } else {
-      b.panel(0,h/2,z+.004,.022,h-.21,slate)
-      for(const side of [-1,1]) b.box(side*.064,h*.44,z+.023,.028,.31,.04,ink)
-      for (let j=0;j<5;j++) b.panel(-width*.253,h-.25-.035*j,z+.007,.315,.017,slate)
+      b.metal.panel(0,h/2,z+.004,.022,h-.21,slate)
+      for(const side of [-1,1]) b.metal.box(side*.064,h*.44,z+.023,.028,.31,.04,ink)
+      for (let j=0;j<5;j++) b.metal.panel(-width*.253,h-.25-.035*j,z+.007,.315,.017,slate)
     }
   })
 }
@@ -353,19 +353,19 @@ function floorStructure(b) {
     const [x,z,w,d,h,y=0]=box
     b.at(x,y,z,0,()=>{
       if (y===3.1) {
-        b.box(0,.045,0,w,.09,d,ink)
+        b.metal.box(0,.045,0,w,.09,d,ink)
         b.box(0,.245,0,w,.31,d,trim)
-        b.box(0,.405,0,w,.024,d,slate)
-        b.box(0,.456,0,w,.078,d,steel)
+        b.metal.box(0,.405,0,w,.024,d,slate)
+        b.metal.box(0,.456,0,w,.078,d,steel)
         for (let j=0;j<w-1;j+=2.7) {
           for(let k=0;k<d-1;k+=3) b.box(-w*.5+j+1,-.02,-d*.5+k+1.42,.082,.04,1.37,light)
         }
       } else if (h===3.1) {
         b.box(0,h*.5,0,w,h,d,white,.018)
-        b.box(0,.093,0,w+.006,.186,d+.006,slate)
+        b.metal.box(0,.093,0,w+.006,.186,d+.006,slate)
         for(let i=0;i<4;i++) b.at(0,0,0,i*PI*.5,()=>{
-          b.panel(-w*.355,1.63,d*.5+.008,.022,2.89,steel)
-          b.panel(-w*.415,1.63,d*.5+.008,.036,2.89,slate)
+          b.metal.panel(-w*.355,1.63,d*.5+.008,.022,2.89,steel)
+          b.metal.panel(-w*.415,1.63,d*.5+.008,.036,2.89,slate)
           b.panel(.239,1.48,d*.5+.008,.204,.275,blue)
           b.panel(.239,1.507,d*.5+.01,.113,.041,light)
           b.panel(.239,1.463,d*.5+.01,.084,.016,white)
@@ -385,11 +385,11 @@ function floorStructure(b) {
         const v=d*.5-(i+.5)*stride
         b.box(0,(y-.042)/2,v,w,y-.042,stride,slate)
         b.box(0,y-.021,v,w+.004,.042,stride+.005,trim)
-        b.box(0,y-.023,v+stride/2,w,.029,.023,white)
+        b.metal.box(0,y-.023,v+stride/2,w,.029,.023,white)
         for (const s of [-1,1]) b.box(s*(w*.5-.072),y+.005,v,.141,.01,stride,blue)
       }
       for(const s of [-1,1]) b.at(s*(w*.5+.016),0,0,s*PI/2,()=>{
-        b.bar(-s*(d/2-.46),.077,s*d*.5,h-.126,.001,.17,.032,steel)
+        b.metal.bar(-s*(d/2-.46),.077,s*d*.5,h-.126,.001,.17,.032,steel)
         b.bar(-s*(d/2-.5),.063,s*d*.5,h-.281,.002,.039,0,light)
       })
     })
@@ -463,27 +463,27 @@ function elevators(group,b,side) {
   b.at(center,0,z,yaw,()=>{
     b.box(0,4.51,-.33,9.68,9.17,.63,front?white:slate)
     for(let j=-6;j<=6;j++) {
-      b.panel(j*.68,4.5,.002,.016,9,front?steel:ink)
-      b.panel(j*.68-.025,4.5,.003,.016,9,front?light:steel)
+      b.metal.panel(j*.68,4.5,.002,.016,9,front?steel:ink)
+      b.metal.panel(j*.68-.025,4.5,.003,.016,9,front?light:steel)
     }
     for (const s of [-1,1]) {
       b.at(s*2.4,0,0,0,()=>{
-        b.box(0,1.59,.012,2.56,3.18,.061,ink)
-        b.panel(0,1.47,.051,2.28,2.94,slate)
+        b.metal.box(0,1.59,.012,2.56,3.18,.061,ink)
+        b.metal.panel(0,1.47,.051,2.28,2.94,slate)
         for (const j of [-1,1]) {
-          b.panel(j*.54,1.399,.055,1.06,2.79,trim,.44)
-          b.panel(j*.914,1.399,.057,.053,2.79,white,.46)
-          b.panel(j*.17,1.399,.059,.031,2.79,white,.46)
+          b.metal.panel(j*.54,1.399,.055,1.06,2.79,trim,.44)
+          b.metal.panel(j*.914,1.399,.057,.053,2.79,white,.46)
+          b.metal.panel(j*.17,1.399,.059,.031,2.79,white,.46)
         }
         b.panel(0,2.986,.055,.35,.044,cyan)
-        b.box(-s*1.526,1.28,.016,.15,.37,.069,slate)
+        b.metal.box(-s*1.526,1.28,.016,.15,.37,.069,slate)
         b.panel(-s*1.526,1.346,.053,.055,.037,white)
         b.panel(-s*1.526,1.231,.053,.055,.037,blue)
       })
-      b.box(s*4.726,4.5,.014,.194,9,.17,ink)
+      b.metal.box(s*4.726,4.5,.014,.194,9,.17,ink)
       b.panel(s*4.726,5.9,.104,.068,5.84,cyan)
     }
-    b.box(0,3.47,.049,9.34,.086,.13,slate)
+    b.metal.box(0,3.47,.049,9.34,.086,.13,slate)
   })
   sign(group,center,7.06,z-side*.063,yaw,8.86,2.28,front?'VENTRA':'EXECUTIVE',front?'#203754':'#29435e','#e0f7ff',true)
   sign(group,center,1.73,z-side*.059,yaw,1.42,1.42,'27','#233c5a','#e2f5ff')
@@ -499,7 +499,7 @@ function officeFloor(b,y,conference) {
   if(conference) {
     b.box(0,y+.775,-2.34,6.6,.062,1.48,white,.14)
     for(const s of [-1,1]) {
-      b.box(s*2.38,y+.357,-2.34,.225,.714,1.14,ink)
+      b.metal.box(s*2.38,y+.357,-2.34,.225,.714,1.14,ink)
       for(let j=-2;j<=2;j++) {
         taskChair(b,j*1.174,y,-2.34+s*1.09,s>0?PI:0)
         folder(b,j*1.174,y+.81,-2.34+s*.47,.1-.15*j,steel)
@@ -516,8 +516,8 @@ function officeFloor(b,y,conference) {
   } else {
     for(let j=-2;j<=2;j++) b.at(j*1.89,y,-2,0,()=>{
       b.box(0,.75,0,1.87,.075,1.12,white)
-      b.box(-.93,.675,0,.049,1.35,1.13,slate)
-      b.box(0,.646,-.54,1.854,1.28,.06,steel)
+      b.metal.box(-.93,.675,0,.049,1.35,1.13,slate)
+      b.metal.box(0,.646,-.54,1.854,1.28,.06,steel)
       monitor(b,-.24,.81,-.17,.24)
       monitor(b,.387,.81,-.24,-.173)
       taskChair(b,.118,0,.919,PI+j*.28)
@@ -533,16 +533,16 @@ function facade(group,b) {
     const size=k%2?34:32, z=k%2?-16.066:-17.1
     const angle=k*PI/2, x=z*sin(angle), depth=z*cos(angle)
     b.at(x,0,depth,angle,()=>{
-      b.box(0,.097,0,size,.194,.189,ink)
+      b.metal.box(0,.097,0,size,.194,.189,ink)
       b.box(0,8.73,0,size,.29,.39,white)
       for(let i=0;i<=14;i++) {
         const offset=size*(i/14-.5)
-        b.box(offset,4.5,0,.083,9,.142,slate)
-        b.panel(offset-.027,4.5,.073,.019,9,white)
+        b.metal.box(offset,4.5,0,.083,9,.142,slate)
+        b.metal.panel(offset-.027,4.5,.073,.019,9,white)
       }
       for(const y of [3.47,6.981]) {
-        b.box(0,y,0,size,.143,.189,slate)
-        b.panel(0,y+.046,.099,size,.027,white)
+        b.metal.box(0,y,0,size,.143,.189,slate)
+        b.metal.panel(0,y+.046,.099,size,.027,white)
       }
       if(k%2) {
         const shift=k===1 ? .46 : 6.23
@@ -580,11 +580,11 @@ function ceiling(b) {
   for(const side of [-1,1]) {
     b.box(side*12.094,9.14,0,8.21,.37,34,white)
     b.box(0,9.14,side*13.1,16,.37,8,trim)
-    b.box(side*8,9.18,0,.304,.72,34,slate)
-    b.box(0,9.18,side*9,16,.72,.43,slate)
+    b.metal.box(side*8,9.18,0,.304,.72,34,slate)
+    b.metal.box(0,9.18,side*9,16,.72,.43,slate)
     for(let j=0;j<12;j++) {
       const width=side*(8.321+j*.654)
-      b.box(width,8.875,0,.203,.203,34,trim)
+      b.metal.box(width,8.875,0,.203,.203,34,trim)
     }
     for(let j=-2;j<=2;j++) {
       b.box(side*11,8.72,j*6.47,.17,.098,4.94,light)
@@ -594,13 +594,13 @@ function ceiling(b) {
   }
   // Raised glass roof with overlaid acoustic baffles and strip lighting.
   for(let j=-5;j<=5;j++) {
-    b.box(j*1.54,9.59,0,.103,.22,18.32,steel)
-    b.box(0,9.59,j*1.77,16,.21,.066,steel)
+    b.metal.box(j*1.54,9.59,0,.103,.22,18.32,steel)
+    b.metal.box(0,9.59,j*1.77,16,.21,.066,steel)
     if (j%2) continue
     const y=7.52+.89*Math.cos(j*1.05)
     b.box(j*1.25,y,.89,.222,.206,9.69,slate)
     b.box(j*1.25,y-.115,.89,.171,.031,9.62,light)
-    for(const s of [-1,1]) b.box(j*1.25,(y+9.6)*.5,.89+s*3.484,.015,9.6-y,.016,ink)
+    for(const s of [-1,1]) b.metal.box(j*1.25,(y+9.6)*.5,.89+s*3.484,.015,9.6-y,.016,ink)
   }
 }
 
@@ -651,8 +651,8 @@ function designWeek(group,b) {
       const drop=.48+1.37*(.5+.5*cos(i*.383-.73))
       const y=8.61-drop
       b.box(x,y+.19,-.56,.101,.38,20.52,oak[i%4])
-      b.box(x,8.64-drop/2,-10.41,.032,drop,.035,slate)
-      b.box(x,8.64-drop/2,9.2,.032,drop,.035,slate)
+      b.metal.box(x,8.64-drop/2,-10.41,.032,drop,.035,slate)
+      b.metal.box(x,8.64-drop/2,9.2,.032,drop,.035,slate)
       if(i%5===2) b.box(x,y-.011,-.56,.067,.023,20.24,'#fff3d7')
     }
     // The planting is attached to the outer fascia, clear of travel paths.
@@ -676,12 +676,12 @@ function designWeek(group,b) {
         const n=Math.floor(width/.097)
         for(let j=0;j<n;j++) b.panel((j-(n-1)/2)*.097,.418,s*depth*.5+s*.003,
           .082,.52,oak[(j+2)%4],.46)
-        b.panel(0,.118,s*(depth*.5+.004),width-.034,.043,'#e4b87a')
+        b.metal.panel(0,.118,s*(depth*.5+.004),width-.034,.043,'#e4b87a')
       }
       supplyTray(b,-width*.391,.773,-.421,-.09)
-      b.box(.02,.781,-.52,.23,.016,.15,slate,.04)
+      b.metal.box(.02,.781,-.52,.23,.016,.15,slate,.04)
       b.bar(.02,.782,.213,1.055,-.52,.022,.024,ink)
-      b.bar(.197,1.052,.49,1.052,-.52,.062,.062,'#c19045')
+      b.metal.bar(.197,1.052,.49,1.052,-.52,.062,.062,'#c19045')
       b.box(.36,1.021,-.546,.25,.014,.047,'#fff7c9')
       // A few loose material samples with colour chips pinned to the divider.
       for(let j=0;j<5;j++) {
@@ -718,10 +718,10 @@ export function build(scene) {
   floorStructure(b)
   partitions(b,walls,false)
   glazing(b,windows,ink,'#bd9066')
-  b.box(-.095,2.91,-1.025,6.83,.38,.235,ink,.017)
-  b.box(-.095,2.76,-.903,6.82,.03,.02,'#cda475')
-  b.box(-9.15,3.015,1.415,.23,.17,2.41,slate)
-  b.box(11.185,3.015,-10.1,3.93,.17,.23,slate)
+  b.metal.box(-.095,2.91,-1.025,6.83,.38,.235,ink,.017)
+  b.metal.box(-.095,2.76,-.903,6.82,.03,.02,'#cda475')
+  b.metal.box(-9.15,3.015,1.415,.23,.17,2.41,slate)
+  b.metal.box(11.185,3.015,-10.1,3.93,.17,.23,slate)
   sideboard(b,writingDesks[0],false,true)
   sideboard(b,writingDesks[1],false,false,'fern')
   satchel(b,-2.04,0,9.48,.48,true)
@@ -733,7 +733,7 @@ export function build(scene) {
   // Five upholstered seats between the check-in counter and the windows.
   const [x,z,w,d,h]=bench
   b.at(x,0,z,0,()=>{
-    b.box(0,.17,0,w-.1,.34,d-.08,ink,.08)
+    b.metal.box(0,.17,0,w-.1,.34,d-.08,ink,.08)
     for(let i=-2;i<=2;i++) {
       b.box(i*.9,.407,-.06,.884,.185,d-.12,'#506f76',.061)
       b.box(i*.9,h-.21,.328,.884,.42,.254,'#63818a',.05)

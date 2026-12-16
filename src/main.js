@@ -127,7 +127,7 @@ function show(name) {
         range('sensitivity', 'Look sensitivity',5)+range('master','Master volume')+range('music','Music')+
         `<label>Camera shake<input type="checkbox" name="shake" ${settings.shake?'checked':''}></label>
         <label>Print effects<input type="checkbox" name="optics" ${settings.optics?'checked':''}></label>
-        <p>Print effects add grain, halftone and subtle edge distortion. Medium and High improve reflections and add indirect lighting. High adds ambient occlusion.</p>`
+        <p>Print effects add grain, halftone and subtle lens distortion. Medium and High add glare, sunbeams, indirect light and metal reflections. High adds ambient occlusion.</p>`
       break
     case 'pause':
       html = `<small>${arenaName} · ${stageLabel()} &nbsp; / &nbsp; Wave 0${game.wave}</small><h2>Paused</h2>`+

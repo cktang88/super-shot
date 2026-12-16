@@ -1,3 +1,4 @@
+import { daylight } from './sunlight.js'
 import { glare } from './highlights.js'
 import { atmosphere } from './atmosphere.js'
 import {
@@ -17,10 +18,10 @@ import { getDepthNormal } from 'three-gtvbao/src/GTVBAODepthNormal.js'
 // A single TSL graph builds GLSL for WebGL2 or WGSL for WebGPU. Work in linear
 // HDR until the final output transform, including the foreground hand pass.
 
-function floorReflection(p, scene, depth, camera, high) {
-  const { up, projection, pixel, planes } = camera
+function screenReflection(p, normal, polish, scene, depth, camera, high) {
+  const { projection, pixel, planes } = camera
   const incident = normalize(p).toVar()
-  const ray = reflect(incident, up).toVar()
+  const ray = reflect(incident, normal).toVar()
   const previous = float(.02).toVar()
   const result = vec4(0).toVar()
   const steps = high ? 22 : 11
@@ -57,11 +58,11 @@ function floorReflection(p, scene, depth, camera, high) {
       const confidence = smoothstep(.07, .33, mismatch).oneMinus()
         .mul(smoothstep(0, .055, min(border.x, border.y)))
         .mul(smoothstep(13, 29, b).oneMinus())
-      const grazing = dot(incident, up).add(1)
-      const fresnel = grazing.mul(grazing).mul(grazing).mul(.32).add(.095)
+      const grazing = dot(incident, normal).add(1).saturate()
+      const fresnel = grazing.pow(3).mul(.32).add(.095).add(polish.mul(.32))
 
       // A widening four-tap cone softens distant reflections on brushed metal.
-      const radius = pixel.mul(b.mul(.14).add(.55))
+      const radius = pixel.mul(b.mul(.14).add(.55)).mul(polish.mul(-.64).add(1.24))
       const sample = sign => scene.sample(at.add(radius.mul(sign))).level(0).rgb
       const light = sample(vec2(1)).add(sample(vec2(-1)))
         .add(sample(vec2(1, -1))).add(sample(vec2(-1, 1))).mul(.25)
@@ -108,14 +109,19 @@ function indirectLight(scene, depth, normals, camera, high) {
         bounce.addAssign(min(scene.sample(coord).level(0).rgb, 4).mul(weight).mul(facing))
         dir.assign(dir.mul(-.73737).add(dir.yx.mul(vec2(-.67549, .67549))))
       })
-      const pigment = scene.sample(center).level(0).rgb
+      const sample = scene.sample(center).level(0).toVar()
+      const pigment = sample.rgb
       const falloff = smoothstep(16, 32, p.z.negate()).oneMinus().div(count)
       result.rgb.assign(bounce.mul(pigment.mul(.91).add(.13)).mul(falloff).mul(2.32))
       // Medium uses the diffuse sample weights for a cheaper contact shadow.
       if (!high) result.a.assign(min(shade.mul(2.1).mul(falloff), .53))
       const deck = abs(dot(p, up).add(height).sub(3.6)).lessThan(.025).and(dot(n, up).greaterThan(.94))
-      If(deck, () => {
-        const spec = floorReflection(p, scene, depth, camera, high)
+      // Architectural metal stores its polish above the opaque alpha
+      // range in the HDR pass. Reject edge pixels whose normal faces away.
+      const polish=sample.a.sub(1).saturate()
+      const metal=polish.greaterThan(.12).and(dot(n,p).lessThan(-.05))
+      If(deck.or(metal), () => {
+        const spec = screenReflection(p, deck.select(up,n), polish, scene, depth, camera, high)
         const weight = spec.a.mul(smoothstep(.015, .095, max(pigment.r, pigment.g)))
         result.rgb.addAssign(spec.rgb.mul(weight))
         result.a.addAssign(weight)
@@ -226,7 +232,11 @@ export class Pipeline {
     // behind the player cannot bleed over the foreground silhouette.
     if (effects) {
       const halo=glare(color,data.pixel,target,high)
-      surface=surface.add(halo.mul(data.optics))
+      // Retain a little halation on dark strokes without washing silver
+      // over a red suit as it crosses a bright strip in the floor.
+      const paper=mix(.23,1,smoothstep(.015,.18,max(color.g,color.b)))
+      surface=surface.add(halo.mul(data.optics).mul(paper))
+      if (handsScene) surface=surface.add(daylight(color,depth,data,target,high))
     }
     let distance=logDistance(depth.r,camera.near,camera.far)
     if (handsScene && handsCamera) {
@@ -245,7 +255,7 @@ export class Pipeline {
     const output=renderOutput(vec4(surface,1),renderer.toneMapping,renderer.outputColorSpace)
     pipeline.outputColorTransform=false
     const display=target(vec4(output.rgb,distance),1,'Plates',UnsignedByteType)
-    pipeline.outputNode=print(display,high,data)
+    pipeline.outputNode=print(display,high,data,effects)
   }
 
   render(scene, camera, quality = 'high', handsScene, handsCamera, optics=true) {

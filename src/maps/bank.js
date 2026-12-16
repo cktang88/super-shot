@@ -158,8 +158,8 @@ function sign(parent,x,y,z,yaw,w,h,text,bg='#465872',fg='#f7faff') {
 
 function fixtures(b) {
   for (const [x,z,w,d,h,y] of gallery) {
-    b.box(x,y+h/2,z,w,h,d,steel)
-    b.box(x,y+.09,z,w+.04,.18,d+.04,ink)
+    b.metal.box(x,y+h/2,z,w,h,d,steel)
+    b.metal.box(x,y+.09,z,w+.04,.18,d+.04,ink)
     b.box(x,y+.196,z,w+.05,.048,d+.05,led)
     b.box(x,y+h-.05,z,w+.01,.1,d+.01,marble)
     for (let t=-2;t<=2;t++) {
@@ -169,17 +169,17 @@ function fixtures(b) {
   for (const [x,z,w,d,h] of pillars) {
     b.box(x,h/2,z,w-.06,h,d-.06,marble,.025)
     b.box(x,.12,z,w,.24,d,slate)
-    for (const s of sides) b.box(x+s*w*.4, h/2,z,.015,h,d-.045,steel)
-    b.box(x,2.41,z,w,.08,d,ink)
+    for (const s of sides) b.metal.box(x+s*w*.4, h/2,z,.015,h,d-.045,steel)
+    b.metal.box(x,2.41,z,w,.08,d,ink)
   }
   for (const [x,z,w,d,rise] of map.stairs) {
     const n=21
     for (let j=1;j<=n;j++) {
       const h=j*rise/n, at=z+d*.5-(j-.5)*d/n
-      b.box(x,h/2,at,w,h,d/n,steel)
+      b.metal.box(x,h/2,at,w,h,d/n,steel)
       b.box(x,h-.018,at,w,.04,d/n+.022,marble)
       for (const s of sides) {
-        b.box(x+s*(w*.5-.12),h+.003,at,.17,.017,d/n+.026,ink)
+        b.metal.box(x+s*(w*.5-.12),h+.003,at,.17,.017,d/n+.026,ink)
         b.box(x+s*(w*.5-.2),h-.03,at,.07,.054,d/n+.035,led)
       }
     }
@@ -188,15 +188,15 @@ function fixtures(b) {
   for (const [x,z,w,d,h,y=0] of [...desks,counter,booth]) {
     b.at(x,y,z,w<d ? -PI*.5*Math.sign(x):0,()=>{
       const a=Math.max(w,d), f=Math.min(w,d)
-      b.box(0,h*.45,0,a-.15,h*.89,f-.1,steel,.045)
-      b.box(0,.078,0,a-.1,.16,f,ink,.03)
+      b.metal.box(0,h*.45,0,a-.15,h*.89,f-.1,steel,.045)
+      b.metal.box(0,.078,0,a-.1,.16,f,ink,.03)
       b.box(0,h*.56,.035,a-.22,h*.41,f-.07,slate)
       b.box(0,h*.87,0,a,.11,f,light,.024)
       for(let j=-1;j<=1;j+=2) {
         const u=j*a*.25
         b.box(u,h*.97,.1,.65,.07,.48,ice)
-        b.box(u+.06,h*.97,.18,.48,.074,.2,silver)
-        b.box(u,h*.44,0,.81,.38,f-.01,steel)
+        b.metal.box(u+.06,h*.97,.18,.48,.074,.2,silver)
+        b.metal.box(u,h*.44,0,.81,.38,f-.01,steel)
         for(let k=0;k<3;k++) b.box(u,.37+.12*k,0,.25,.025,f+.01,marble)
       }
       b.box(0,h*.958,-.34,a*.91,.084,.105,slate)
@@ -223,44 +223,44 @@ function lobby(b,parent,rand) {
       }
       b.box(0,.45,0,30,.9,.48,slate)
       for (let j=-7;j<=7;j++) {
-        b.box(j*2.1,5.6,0,.074,11.2,.37,steel)
+        b.metal.box(j*2.1,5.6,0,.074,11.2,.37,steel)
         if(j%3===0) {
           b.box(j*2.1,5.6,0,.48,11.2,.49,light)
-          b.box(j*2.1,5.6,.24,.21,11.2,.045,steel)
+          b.metal.box(j*2.1,5.6,.24,.21,11.2,.045,steel)
         }
       }
-      for (const y of [1,3.6,6.65,9.6]) b.box(0,y,0,30,.096,.29,slate)
+      for (const y of [1,3.6,6.65,9.6]) b.metal.box(0,y,0,30,.096,.29,slate)
       for (const x of [-11.3,-5,1.3,7.6,13.9]) {
-        b.box(x,1.84,.03,1.67,3.68,.42,steel)
+        b.metal.box(x,1.84,.03,1.67,3.68,.42,steel)
         b.box(x,1.48,.16,1.55,1.63,.32,marble)
         b.panel(x,1.37,.33,.89,.51,ink)
         b.panel(x,1.38,.34,.78,.41,ice)
         b.panel(x,1.03,.34,.34,.056,ink)
         b.panel(x,1.035,.35,.24,.009,ice)
-        b.box(x,.938,.421,.76,.061,.245,steel)
+        b.metal.box(x,.938,.421,.76,.061,.245,steel)
         for(let j=0;j<3;j++) b.panel(x-.205,1.43-.048*j,.35,.23-.044*j,.015,slate)
-        b.panel(x+.22,1.385,.35,.207,.15,steel)
+        b.metal.panel(x+.22,1.385,.35,.207,.15,steel)
       }
     })
   }
   for(const s of sides) b.at(0,0,s*15.22,s<0?0:PI,()=>{
     b.box(0,6.2,-.12,28,12.4,.4,light)
     for(let i=-7;i<=7;i++) {
-      b.box(i*2,5.9,.1,.028,11.8,.11,steel)
+      b.metal.box(i*2,5.9,.1,.028,11.8,.11,steel)
       b.panel(i*2,10.69,.19,1.88,2.34,led)
     }
     for (const j of [-1,0,1]) {
       const y=s<0?3.6:0
-      b.box(j*3.6,y+1.58,.18,2.97,3.16,.22,slate)
-      for (const k of sides) b.box(j*3.6+k*.654,y+1.42,.25,1.286,2.84,.14,silver)
+      b.metal.box(j*3.6,y+1.58,.18,2.97,3.16,.22,slate)
+      for (const k of sides) b.metal.box(j*3.6+k*.654,y+1.42,.25,1.286,2.84,.14,silver)
       b.panel(j*3.6,y+3,.3,.46,.1,led)
-      b.box(j*3.6+1.58,y+1.24,.19,.118,.37,.12,steel)
+      b.metal.box(j*3.6+1.58,y+1.24,.19,.118,.37,.12,steel)
     }
     if(s<0) {
-      b.box(0,1.44,.08,17,2.88,.13,steel)
+      b.metal.box(0,1.44,.08,17,2.88,.13,steel)
       for(let j=-6;j<=6;j++) for(let k=0;k<6;k++) {
-        b.panel(j*1.23,k*.45+.24,.2,1.18,.414,silver)
-        b.panel(j*1.23,k*.45+.24,.21,.19,.05,ink)
+        b.metal.panel(j*1.23,k*.45+.24,.2,1.18,.414,silver)
+        b.metal.panel(j*1.23,k*.45+.24,.21,.19,.05,ink)
       }
     }
     for(const s of sides) {
@@ -277,7 +277,7 @@ function lobby(b,parent,rand) {
   }
   b.box(0,11.7,0,29,.34,31,silver)
   for(let j=-4;j<=4;j++) {
-    b.box(j*3,11.42,0,.24,.45,30,steel)
+    b.metal.box(j*3,11.42,0,.24,.45,30,steel)
     b.box(0,11.38,j*3.6,28,.46,.23,marble)
     for(let i=-4;i<=4;i++) b.box(j*3+1,11.16,i*3.6,.12,.065,2.33,led)
   }
@@ -325,7 +325,7 @@ function bankingHours(parent,b) {
       for(const s of sides) {
         const front=s*(f*.5+.011)
         b.panel(0,.494,front,a-.072,.623,blue,.58)
-        for(const height of [.199,.779]) b.panel(0,height,front+s*.002,a-.083,.027,brass)
+        for(const height of [.199,.779]) b.metal.panel(0,height,front+s*.002,a-.083,.027,brass)
         for(let j=-3;j<=3;j++) {
           const step=a/7
           b.panel(j*step,.487,front+s*.002,step-.044,.512,'#59706f',.73)
@@ -337,14 +337,14 @@ function bankingHours(parent,b) {
       for(const s of sides) {
         if(i>=8 && s===1) continue
         const x=s*a*.412
-        b.box(x,y0+.029,.11,.196,.058,.171,bronze,.04)
-        b.box(x,y0+.195,.11,.026,.33,.026,brass)
+        b.metal.box(x,y0+.029,.11,.196,.058,.171,bronze,.04)
+        b.metal.box(x,y0+.195,.11,.026,.33,.026,brass)
         b.box(x,y0+.355,.11,.355,.115,.147,'#38645a',.047,.82)
         b.box(x,y0+.302,.11,.319,.018,.113,led)
-        b.box(x-.064*s,y0+.257,.11,.008,.097,.008,brass)
+        b.metal.box(x-.064*s,y0+.257,.11,.008,.097,.008,brass)
         if(i<8) {
           const ux=s*a*.25
-          b.box(ux,y0+.13,-.174,.065,.21,.059,slate)
+          b.metal.box(ux,y0+.13,-.174,.065,.21,.059,slate)
           b.box(ux,y0+.251,-.174,.435,.265,.043,ink,.009)
           b.panel(ux,y0+.25,-.151,.401,.236,'#365564')
           b.panel(ux,y0+.304,-.149,.371,.043,light)
@@ -368,11 +368,11 @@ function bankingHours(parent,b) {
     for(let j=0;j<4;j++) {
       const y=6.79+j*.29, z=6.63-4.7*j
       b.at(side*4.17,y,z,0,()=>{
-        b.box(0,(11.6-y)/2,0,.027,11.6-y,.027,ink)
-        b.box(0,.51,0,.246,.34,.246,bronze,.088)
-        b.box(0,.32,0,.61,.076,.61,brass,.185)
+        b.metal.box(0,(11.6-y)/2,0,.027,11.6-y,.027,ink)
+        b.metal.box(0,.51,0,.246,.34,.246,bronze,.088)
+        b.metal.box(0,.32,0,.61,.076,.61,brass,.185)
         b.box(0,.06,0,.453,.48,.453,led,.141,.98)
-        b.box(0,-.197,0,.504,.058,.504,bronze,.163)
+        b.metal.box(0,-.197,0,.504,.058,.504,bronze,.163)
         for(let i=0;i<6;i++) b.at(0,0,0,i*PI/3,()=>b.panel(0,.06,.245,.024,.49,bronze))
       })
     }
@@ -383,7 +383,7 @@ function bankingHours(parent,b) {
     const y=(j+1)*3.6/21,z=-3-(j+.5)/3
     b.box(0,y+.005,z,3.84,.012,.34,'#526c79')
     b.box(0,y-.064,z+.173,3.84,.153,.017,'#425867')
-    for(const dx of [-1.77,-1.66,1.66,1.77]) b.box(dx,y+.015,z,.031,.008,.34,brass)
+    for(const dx of [-1.77,-1.66,1.66,1.77]) b.metal.box(dx,y+.015,z,.031,.008,.34,brass)
   }
   return sides.map(s=>print(parent,b,s*6.72,7.55,2.14,2.03,3.62,-s*.14,11.36,true))
 }
@@ -403,7 +403,7 @@ export function build(scene) {
   glazing(b,tellers,'#35505d','#ceab76',.195)
   glazing(b,balustrades,ink,'#ceab76')
   for (const [i,[x,z,w]] of tellers.entries()) {
-    b.box(x,2.58,z,w,.249,.154,'#35505d',.015)
+    b.metal.box(x,2.58,z,w,.249,.154,'#35505d',.015)
     for (const s of sides) {
       const u=x+s*w*.279
       sign(parent,u,2.583,z+.079,0,.61,.2,'0'+(2*i+(s<0?1:2)),'#35505d',led)

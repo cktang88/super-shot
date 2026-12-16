@@ -2,7 +2,7 @@ import { varnish } from './highlights.js'
 import { deckWear, exterior, furniture } from './exteriors.js'
 import { printSky, spire } from './skyline.js'
 import * as THREE from 'three/webgpu'
-import { cameraPosition, materialColor, normalView, positionViewDirection, positionWorld, texture, uv } from 'three/tsl'
+import { attribute, cameraPosition, float, materialColor, mix, output, positionWorld, texture, uv, vec3, vec4 } from 'three/tsl'
 
 // Screens meet existing cover. Each footprint also drives the deck
 // shadows, the movement graph, and the visible trim on both faces.
@@ -305,8 +305,7 @@ for (const [path,url] of Object.entries(finishUrls)) {
   scans.set(path,source)
 }
 
-function surfaceMap(id) {
-  const [key,,size] = surfaces[id]
+function surfaceMap(key,size) {
   const source = scans.get('./textures/'+key+'.webp')
   let map
   if (source.complete && source.naturalWidth) {
@@ -319,7 +318,7 @@ function surfaceMap(id) {
     ctx.fillRect(0,0,size,size)
     map = new THREE.CanvasTexture(ctx.canvas)
     source.addEventListener('load', () => {
-      ctx.drawImage(source,0,0)
+      ctx.drawImage(source,0,0,size,size)
       map.needsUpdate = true
     }, {once:true})
   }
@@ -328,23 +327,36 @@ function surfaceMap(id) {
   return map
 }
 
-// The broad lighting is already baked into the vertex colours and floor
-// painting. A single extra sample adds measured grain, a roughness response
-// at grazing angles and relief from the normal map projected onto the key.
-function finish(base, id, floor = false) {
+// Retain painted details and contact shadows beneath the scanned finish.
+// The shared batch tags metal per polygon, keeping draw calls independent
+// of the number of fixtures. Read scalar maps without an sRGB conversion.
+function finish(base, id, indoor, floor = false) {
   const material = new THREE.MeshBasicNodeMaterial({
     map:base.map, side:base.side, vertexColors:base.vertexColors,
   })
   material.color.copy(base.color)
-  const detail = surfaceMap(id)
-  const metres = floor ? positionWorld.xz : uv().div(brushScale)
-  const data = texture(detail, metres.div(surfaces[id][1])).rgb.sub(.502)
-  const rim = normalView.dot(positionViewDirection).abs().oneMinus().pow2()
-  const diffuse = data.r.mul(floor ? .4125 : .71).add(1)
-  const light = data.b.mul(floor ? .27 : .46)
-  const sheen = rim.mul(data.g.mul(floor ? -.315 : -.42).add(.045))
-  material.colorNode = materialColor.mul(diffuse.add(light).add(sheen)).add(varnish(data,floor))
-  material.addEventListener('dispose', () => detail.dispose())
+  const [key,width,size] = surfaces[id]
+  const detail=surfaceMap(key,size), relief=surfaceMap(key+'_height',512)
+  const metres=floor ? positionWorld.xz : uv().div(brushScale)
+  const coord=metres.div(width)
+  const scan=texture(detail,coord).rgb.sub(.502)
+  const depth=texture(relief,coord).r.sub(.5).mul(floor ? .004 : .009)
+  const alloy=floor ? float(0) : attribute('alloy','float')
+  const steel=floor ? null : surfaceMap('metal',512)
+  const brush=steel ? texture(steel,metres.div(2.5)).rgb.sub(.502) : vec3(0)
+  const height=mix(depth,brush.b.mul(.002),alloy)
+  const rough=mix(scan.g.mul(.61).add(floor ? .33 : .49),brush.g.mul(.72).add(.31),alloy).clamp(.19,.83)
+  const data=mix(scan,vec3(brush.r,brush.g,0),alloy)
+  const light=varnish(data,height,rough,alloy,floor,indoor)
+  material.colorNode=materialColor.mul(light.x).add(light.y)
+  // Opaque HDR alpha is spare. Above one denotes metal reflectivity for
+  // the screen-space ray pass. Glass and ordinary geometry stay at <= 1.
+  if (steel) material.outputNode=vec4(output.rgb,alloy.mul(rough.oneMinus()).add(1))
+  material.addEventListener('dispose', () => {
+    detail.dispose()
+    relief.dispose()
+    steel?.dispose()
+  })
   base.dispose()
   return material
 }
@@ -355,18 +367,24 @@ function finish(base, id, floor = false) {
 function architecturalFinish(parent, geom, base) {
   const stone = parent.name === 'Northbank' || parent.name === 'Headquarters'
   const industrial = parent.name === 'The Works'
+  const indoor = stone || parent.name === 'Subway'
   const ground = parent.children.find(m => m.geometry?.type === 'PlaneGeometry' &&
     m.rotation.x === -PI/2 && m.position.y === 0 && m.material?.map)
   if (ground && !ground.material.isNodeMaterial) {
-    ground.material = finish(ground.material,stone ? 'stone' : 'slab',true)
+    ground.material = finish(ground.material,stone ? 'stone' : 'slab',indoor,true)
   }
   geom.computeVertexNormals()
-  return finish(base, industrial || parent.name === 'Subway' ? 'block' : 'enamel')
+  return finish(base, industrial || parent.name === 'Subway' ? 'block' : 'enamel',indoor)
 }
 
 // Static shapes are combined as they're drawn. Corner bevels, soft occlusion,
 // the warm sky light and the cold bounce are painted directly into vertices.
 class Masonry {
+  // The metal view inherits this batch's current transform and writes to
+  // the same buffers. Only the per-face finish differs, never the pigment.
+  metalness = 0
+  metal = Object.create(this, {metalness:{value:1}})
+  alloy = []
   p = []
   uv = []
   c = []
@@ -398,14 +416,21 @@ class Masonry {
     const [a,b,c] = points
     const ux = b[0]-a[0], uy = b[1]-a[1], uz = b[2]-a[2]
     const vx = c[0]-a[0], vy = c[1]-a[1], vz = c[2]-a[2]
-    const nx = Math.abs(uy*vz-uz*vy), ny = Math.abs(uz*vx-ux*vz), nz = Math.abs(ux*vy-uy*vx)
-    const horizontal = nx > Math.max(ny,nz) ? 2 : 0
-    const vertical = ny > Math.max(nx,nz) ? 2 : 1
+    const nx = uy*vz-uz*vy, ny = uz*vx-ux*vz, nz = ux*vy-uy*vx
+    // Project onto an orthonormal pair in the face, keeping the grain
+    // upright on walls. A horizontal cap instead uses the XZ plane.
+    const run = Math.hypot(nx,nz)
+    const length = Math.hypot(run,ny) || 1
+    const tx = run ? nz/run : 1, tz = run ? -nx/run : 0
+    const bx = tz*ny/length, by = run/length, bz = run ? -tx*ny/length : 1
     const start = this.p.length / 3
     for (let i = 0; i < points.length; i++) {
       const f = lum * (i < 2 ? shade : 1)
       this.p.push(...this.world(points[i]))
-      this.uv.push(points[i][horizontal]*brushScale+this.frame[0]*.47,points[i][vertical]*brushScale+this.frame[2]*.33)
+      const [x,y,z] = points[i]
+      this.uv.push((x*tx+z*tz)*brushScale+this.frame[0]*.47,
+        (x*bx+y*by+z*bz)*brushScale+this.frame[2]*.33)
+      this.alloy.push(this.metalness)
       this.c.push(rgb.r*f*(.81+.19*f), rgb.g*f, rgb.b*f*(1.17-.17*f))
       if (i >= 2) this.indices.push(start, start + i - 1, start + i)
     }
@@ -456,7 +481,9 @@ class Masonry {
     const pos = (a, radius) => [x+cos(a)*radius, y+sin(a)*radius, z]
     for (let i = 0; i < count; i++) {
       const a = start + (end-start)*i/count, b = start + (end-start)*(i+1)/count
-      this.face([pos(a,r),pos(b,r),pos(b,r-width),pos(a,r-width)], color, 1+.25*sin(3*a+1), .7)
+      const wedge = [pos(a,r),pos(b,r),pos(b,r-width)]
+      if (width !== r) wedge.push(pos(a,r-width))
+      this.face(wedge, color, 1+.25*sin(3*a+1), .7)
     }
   }
 
@@ -498,6 +525,7 @@ class Masonry {
     const geom = new THREE.BufferGeometry()
     geom.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3))
     geom.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv,2))
+    if (texture) geom.setAttribute('alloy', new THREE.Float32BufferAttribute(this.alloy,1))
     geom.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3))
     geom.setIndex(this.indices)
     const material = new THREE.MeshBasicMaterial({vertexColors:true, map:texture, side:THREE.DoubleSide})
@@ -670,17 +698,17 @@ function louvres(b,x,y,z,w,h,count) {
   const spacing=h/count
   for (let i=0;i<count;i++) {
     const v=y+h*.5-(i+.5)*spacing
-    b.panel(x,v,z+.005,w-.025,.63*spacing,steel,.44)
-    b.panel(x,v+.27*spacing,z+.012,w-.025,.12*spacing,silver)
+    b.metal.panel(x,v,z+.005,w-.025,.63*spacing,steel,.44)
+    b.metal.panel(x,v+.27*spacing,z+.012,w-.025,.12*spacing,silver)
   }
-  for (const s of [-1,1]) b.box(x+s*w*.5,y,z,.032,h+.057,.056,steel)
+  for (const s of [-1,1]) b.metal.box(x+s*w*.5,y,z,.032,h+.057,.056,steel)
 }
 
 function cooler(b,w,d,h,tall,serviceDoor=false) {
-  b.box(0,.078,0,w,.156,d,steel,.024)
-  b.box(0,.14+(h-.23)*.5,0,w-.026,h-.23,d-.026,silver,.037,1,.68)
-  b.box(0,h-.091,0,w,.065,d,steel,.025)
-  b.box(0,h-.035,0,w,.07,d,ice,.018)
+  b.metal.box(0,.078,0,w,.156,d,steel,.024)
+  b.metal.box(0,.14+(h-.23)*.5,0,w-.026,h-.23,d-.026,silver,.037,1,.68)
+  b.metal.box(0,h-.091,0,w,.065,d,steel,.025)
+  b.metal.box(0,h-.035,0,w,.07,d,ice,.018)
   const lip=d*.5
   for (let i=0;i<4;i++) b.at(0,0,0,i*PI*.5,()=>{
     const width=i%2 ? d : w, edge=(i%2 ? w : d)*.5
@@ -689,32 +717,32 @@ function cooler(b,w,d,h,tall,serviceDoor=false) {
       // A quiet sheet-metal access door frames the first arrival against
       // the nursery. The intake vents continue around the three other faces.
       if (serviceDoor && i===0) {
-        b.panel(0,h-ht/2-.194,edge-.007,width-.22,ht,ice)
+        b.metal.panel(0,h-ht/2-.194,edge-.007,width-.22,ht,ice)
         for(const side of [-1,1]) {
-          b.panel(side*(width/2-.18),h-.57,edge,.04,.18,ink)
+          b.metal.panel(side*(width/2-.18),h-.57,edge,.04,.18,ink)
         }
       } else louvres(b,0,h-ht/2-.194,edge-.007,width-.22,ht,11)
-      b.box(0,h-ht-.293,edge-.01,width-.053,.105,.044,steel)
-      b.panel(0,.3,edge-.005,width-.11,.032,steel)
-      b.panel(-width*.12,(h-ht)*.5,edge-.007,.019,h-ht-.36,steel)
-      b.panel(-width*.203,1.23,edge-.005,.061,.204,ink)
+      b.metal.box(0,h-ht-.293,edge-.01,width-.053,.105,.044,steel)
+      b.metal.panel(0,.3,edge-.005,width-.11,.032,steel)
+      b.metal.panel(-width*.12,(h-ht)*.5,edge-.007,.019,h-ht-.36,steel)
+      b.metal.panel(-width*.203,1.23,edge-.005,.061,.204,ink)
       b.panel(width*.291,.784,edge-.004,.209,.114,ice)
       b.panel(width*.291,.813,edge,.209,.055,orange)
     } else {
       louvres(b,-width*.092,.556,edge-.006,width*.666,.563,6)
-      b.panel(width*.311,.555,edge-.007,.016,.68,steel)
+      b.metal.panel(width*.311,.555,edge-.007,.016,.68,steel)
       b.panel(width*.376,.697,edge-.006,.099,.087,ink)
       b.panel(width*.376,.604,edge-.002,.099,.025,orange)
     }
   })
   if (tall) {
     for (const x of [-w*.417,-w*.354]) {
-      b.box(x,.94,lip,.058,1.74,.07,steel,.02)
-      for (let i=0;i<3;i++) b.box(x,.3+i*.62,lip,.069,.046,.096,ice)
+      b.metal.box(x,.94,lip,.058,1.74,.07,steel,.02)
+      for (let i=0;i<3;i++) b.metal.box(x,.3+i*.62,lip,.069,.046,.096,ice)
     }
   } else {
-    b.box(0,h+.003,0,w*.83,.007,d*.61,steel)
-    for (let k=0;k<12;k++) b.box((k-5.5)*w*.067,h+.008,0,.045,.009,d*.62,silver)
+    b.metal.box(0,h+.003,0,w*.83,.007,d*.61,steel)
+    for (let k=0;k<12;k++) b.metal.box((k-5.5)*w*.067,h+.008,0,.045,.009,d*.62,silver)
   }
 }
 
@@ -727,10 +755,10 @@ function screen(b,[x,z,w,d,h],index,parent) {
   const kiosk=index===1 && depth>1
   b.at(x,0,z,yaw,()=>{
     b.box(0,h/2,0,long-.022,h-.04,depth-.066,[ink,'#85969f','#c6b497'][index],.016)
-    b.box(0,.076,0,long,.152,depth,frame,.014)
-    b.box(0,h-.044,0,long,.088,depth,frame,.012)
-    b.box(0,h-.012,0,long,.024,depth,ice,.009)
-    for(const s of [-1,1]) b.box(s*(long*.5-.045),h*.5,0,.09,h-.091,depth,frame)
+    b.metal.box(0,.076,0,long,.152,depth,frame,.014)
+    b.metal.box(0,h-.044,0,long,.088,depth,frame,.012)
+    b.metal.box(0,h-.012,0,long,.024,depth,ice,.009)
+    for(const s of [-1,1]) b.metal.box(s*(long*.5-.045),h*.5,0,.09,h-.091,depth,frame)
     for(const side of [0,PI]) b.at(0,0,0,side,()=>{
       const face=depth*.5, width=long-.18
       if(index===0) {
@@ -750,34 +778,34 @@ function screen(b,[x,z,w,d,h],index,parent) {
               [t+taper,a+length,face]],j%4 ? '#171511' : '#eee6cf')
           }
         }
-        for(const v of [.38,h-.25]) b.panel(0,v,face+.002,width,.057,ink)
+        for(const v of [.38,h-.25]) b.metal.panel(0,v,face+.002,width,.057,ink)
       } else if(kiosk) {
-        b.panel(0,h-.325,face-.02,width,.474,ink)
+        b.metal.panel(0,h-.325,face-.02,width,.474,ink)
         b.panel(0,h-.56,face-.017,width,.051,orange)
         if(z<0) {
           louvres(b,0,1.452,face-.016,width-.23,1.27,17)
-          b.box(0,.779,face-.015,width-.08,.103,.058,green)
-          for(let j=-7;j<=7;j++) b.panel(j*.235,.46,face-.021,.015,.57,steel)
+          b.metal.box(0,.779,face-.015,width-.08,.103,.058,green)
+          for(let j=-7;j<=7;j++) b.metal.panel(j*.235,.46,face-.021,.015,.57,steel)
         } else {
           // Three ticket dispensers, staggered blue screens and receipt slots.
           for(let j=-1;j<=1;j++){
             const u=j*1.16
-            b.box(u,1.032,face-.024,1.088,1.821,.035,'#587a8c',.015)
-            b.panel(u,1.386,face-.005,.959,.936,ink)
+            b.metal.box(u,1.032,face-.024,1.088,1.821,.035,'#587a8c',.015)
+            b.metal.panel(u,1.386,face-.005,.959,.936,ink)
             b.panel(u-.119,1.46,face,.551,.481,j ? '#87adbc' : '#7a92a6')
             b.panel(u-.119,1.601,face+.003,.455,.096,ice)
             for(let k=0;k<3;k++) b.panel(u-.113,1.28+k*.066,face+.003,.42,.031,steel)
             b.panel(u+.302,1.45,face,.179,.068,orange)
             b.panel(u,.641,face,.741,.175,ink)
-            b.panel(u,.575,face+.004,.741,.041,silver)
+            b.metal.panel(u,.575,face+.004,.741,.041,silver)
           }
         }
         if(parent) label(parent,b,z<0?'NEWS':'Tickets',0,h-.327,face,1.27,.329,yaw+side,true)
       } else if(index===1) {
-        b.panel(0,1.64,face-.019,width,.32,green)
-        b.panel(0,1.44,face-.016,width,.034,ice)
-        for(let u=-width*.5+.23;u<width*.5;u+=.23) b.panel(u,h/2,face-.012,.015,h-.22,steel)
-        b.box(0,.27,face-.019,width,.116,.046,green)
+        b.metal.panel(0,1.64,face-.019,width,.32,green)
+        b.metal.panel(0,1.44,face-.016,width,.034,ice)
+        for(let u=-width*.5+.23;u<width*.5;u+=.23) b.metal.panel(u,h/2,face-.012,.015,h-.22,steel)
+        b.metal.box(0,.27,face-.019,width,.116,.046,green)
       } else {
         const count=Math.ceil(width/1.27)
         for(let j=0;j<count;j++) {
@@ -787,7 +815,7 @@ function screen(b,[x,z,w,d,h],index,parent) {
           b.panel(u-width/count*.5,h*.5,face-.017,.028,h-.19,frame)
         }
         for(const v of [.24,1.15,h-.21]) {
-          b.box(0,v,face-.013,width,.105,.037,steel)
+          b.metal.box(0,v,face-.013,width,.105,.037,steel)
           for(let j=0;j<count;j++) b.panel((j+.5)*width/count-width*.5,v,face+.01,.102,.134,orange)
         }
       }
@@ -802,28 +830,28 @@ function cover(b,map,pal,index,parent) {
     const span=Math.max(w,d)
     b.at(x,0,z,d>w?PI/2:0,()=>{
       // Cushion strip and brushed threshold sit below the open path.
-      b.box(0,.019,0,span,.038,.126,trim,.008)
-      b.box(0,.045,0,span,.016,.083,silver)
+      b.metal.box(0,.019,0,span,.038,.126,trim,.008)
+      b.metal.box(0,.045,0,span,.016,.083,silver)
       if (detail==='wind') {
-        b.box(0,h,0,span+.02,.018,.058,steel)
+        b.metal.box(0,h,0,span+.02,.018,.058,steel)
         return
       }
-      b.box(0,h+.015,0,span+.08,.164,.158,trim,.012)
-      b.box(0,h-.063,0,span,.025,.174,steel)
+      b.metal.box(0,h+.015,0,span+.08,.164,.158,trim,.012)
+      b.metal.box(0,h-.063,0,span,.025,.174,steel)
       for (const s of [-1,1]) {
-        b.box((span*.5-.123)*s,.083,0,.118,.067,.089,steel)
-        b.box((span*.5-.123)*s,h-.102,0,.118,.092,.089,silver)
+        b.metal.box((span*.5-.123)*s,.083,0,.118,.067,.089,steel)
+        b.metal.box((span*.5-.123)*s,h-.102,0,.118,.092,.089,silver)
       }
     })
   }
   for (const box of map.boxes) {
     if (jambs.has(box)) {
       const [x,z,w,d,h]=box
-      b.box(x,h/2,z,w,h,d,trim,.009)
+      b.metal.box(x,h/2,z,w,h,d,trim,.009)
       if (w<.04) continue
-      b.box(x,.13,z,.144,.26,.144,steel,.017)
-      b.box(x,.265,z,.154,.029,.154,silver)
-      b.box(x,h-.113,z,.141,.188,.141,trim,.01)
+      b.metal.box(x,.13,z,.144,.26,.144,steel,.017)
+      b.metal.box(x,.265,z,.154,.029,.154,silver)
+      b.metal.box(x,h-.113,z,.141,.188,.141,trim,.01)
       continue
     }
     if (worktops.has(box)) {
@@ -842,14 +870,14 @@ function cover(b,map,pal,index,parent) {
         if (tall && parent && w<3) label(parent,b,'0'+(++id),w*.21,1.68,d*.5+.001,.67,.347)
       } else if (index===1) {
         // Box-section steel support with bolted flange plates.
-        b.box(0,.285,0,w,.57,d,steel,.035)
-        b.box(0,h*.5,0,w-.27,h,d-.25,steel,.014)
+        b.metal.box(0,.285,0,w,.57,d,steel,.035)
+        b.metal.box(0,h*.5,0,w-.27,h,d-.25,steel,.014)
         for(const s of [-1,1]) {
-          b.box(0,h*.5,s*(d*.5-.063),w-.046,h,.096,silver)
-          for (const t of [-1,1]) b.box(t*(w*.5-.086),h*.5,s*(d*.5-.08),.112,h,.13,steel)
+          b.metal.box(0,h*.5,s*(d*.5-.063),w-.046,h,.096,silver)
+          for (const t of [-1,1]) b.metal.box(t*(w*.5-.086),h*.5,s*(d*.5-.08),.112,h,.13,steel)
         }
-        b.box(0,h-.183,0,w,.366,d,silver)
-        b.box(0,2.008,0,w+.012,.91,d+.012,ink)
+        b.metal.box(0,h-.183,0,w,.366,d,silver)
+        b.metal.box(0,2.008,0,w+.012,.91,d+.012,ink)
         b.box(0,2.485,0,w+.016,.069,d+.016,orange)
         if (parent) {
           const ctx=paper(512,256)
@@ -897,14 +925,14 @@ function balustrade(b,map,glows,index=0) {
     const count=Math.ceil(.72*half)
     b.at(0,0,0,i*PI/2,()=>b.at(0,0,-outer-.15,0,()=>{
       b.box(0,-.27,0,half*2+.4,1.09,.37,steel)
-      b.box(0,.271,0,half*2+.5,.098,.42,silver)
-      b.box(0,.687,0,half*2+.42,.061,.063,steel)
-      b.box(0,1.107,0,half*2+.42,.086,.091,index===2 ? orange : steel)
+      b.metal.box(0,.271,0,half*2+.5,.098,.42,silver)
+      b.metal.box(0,.687,0,half*2+.42,.061,.063,steel)
+      b.metal.box(0,1.107,0,half*2+.42,.086,.091,index===2 ? orange : steel)
       for(let j=0;j<count;j++) {
         const x=-half+j*half*2/count
-        b.box(x,.734,0,.08,.846,.081,index===2 ? orange : steel)
+        b.metal.box(x,.734,0,.08,.846,.081,index===2 ? orange : steel)
         if (j%4===2) {
-          b.box(x,.349,0,.283,.274,.228,steel)
+          b.metal.box(x,.349,0,.283,.274,.228,steel)
           b.panel(x,.36,.119,.18,.078,ice)
         }
       }

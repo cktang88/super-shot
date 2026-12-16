@@ -1,22 +1,43 @@
-// The diffuse plate contains the painted key and occlusion. A dielectric
-// GGX lobe above it responds to the real view vector, local slope, and
-// measured roughness. Allow radiance above paper white into the HDR pass.
-import { cameraPosition, dot, float, max, min, mix, normalWorldGeometry,
-  normalize, positionWorld, smoothstep, uv, vec2, vec3, vec4 } from 'three/tsl'
+// Reconstruct the surface gradient of the height field in world units.
+// Screen derivatives follow the UV projection around corners without a
+// per-vertex tangent basis. Limit the slope of nearly edge-on faces.
+import { Fn, dot, float, max, min, mix, normalWorldGeometry, normalize,
+  positionWorld, cameraPosition, smoothstep, uv, vec2, vec3, vec4 } from 'three/tsl'
 
-export function varnish(scan, floor) {
-  const key=normalize(vec3(-.47,.76,-.57))
-  const v=normalize(cameraPosition.sub(positionWorld))
-  const n=normalize(normalWorldGeometry.add(key.mul(scan.b.mul(.36))))
-  const h=normalize(v.add(key))
-  const nh=dot(n,h).saturate(), nv=dot(n,v).saturate(), nl=dot(n,key).saturate()
-  const rough=scan.g.mul(.57).add(floor ? .33 : .46).clamp(.22,.76)
-  const a2=rough.pow2().pow2()
-  const distribution=a2.div(nh.pow2().mul(a2.sub(1)).add(1).pow2().mul(Math.PI))
-  const fresnel=dot(v,h).saturate().oneMinus().pow(5).mul(.96).add(.04)
-  const smith=x=>x.pow2().mul(a2.oneMinus()).add(a2).sqrt()
-  const visibility=float(.5).div(nl.mul(smith(nv)).add(nv.mul(smith(nl))).max(.001))
-  return min(2.8,distribution.mul(visibility).mul(fresnel).mul(nl).mul(3.2))
+export function varnish(scan, height, rough, metal, floor, indoor) {
+  return Fn(()=>{
+    const v=normalize(cameraPosition.sub(positionWorld)).toVar()
+    const normal=normalWorldGeometry.mul(dot(normalWorldGeometry,v).sign()).toVar()
+    const dx=positionWorld.dFdx(), dy=positionWorld.dFdy()
+    const a=dy.cross(normal), b=normal.cross(dx)
+    const det=dot(dx,a)
+    const slope=a.mul(height.dFdx()).add(b.mul(height.dFdy()))
+      .mul(det.sign()).div(det.abs().max(.0000001)).clamp(-.38,.38)
+    const n=normalize(normal.sub(slope)).toVar()
+    const key=normalize(vec3(-.47,.76,-.57))
+    const h=normalize(v.add(key))
+    const nh=dot(n,h).saturate(), nv=dot(n,v).saturate(), nl=dot(n,key).saturate()
+    // Smith visibility, GGX distribution and Schlick Fresnel. Preserve the
+    // artist's broad ink shadows while returning HDR energy to the glare pass.
+    const a2=rough.pow2().pow2()
+    const distribution=a2.div(nh.pow2().mul(a2.sub(1)).add(1).pow2().mul(Math.PI))
+    const f0=mix(.04,.61,metal)
+    const fresnel=mix(f0,1,dot(v,h).saturate().oneMinus().pow(5))
+    const smith=x=>x.pow2().mul(a2.oneMinus()).add(a2).sqrt()
+    const visibility=float(.5).div(nl.mul(smith(nv)).add(nv.mul(smith(nl))).max(.001))
+    const specular=min(3.6,distribution.mul(visibility).mul(fresnel).mul(nl).mul(mix(3.2,1.26,metal)))
+    const relief=dot(n.sub(normal),key).mul(.83)
+    const sheen=nv.oneMinus().pow2().mul(scan.g.mul(floor ? -.315 : -.42).add(.045))
+    const diffuse=scan.r.mul(floor ? .4125 : .71).add(1)
+    const value=diffuse.add(relief).add(sheen).add(scan.b.mul(floor ? .23 : .41))
+    // A broad skyline or ceiling strip is visible in polished edges even
+    // when the reflected part of the room lies outside the screen.
+    const ray=n.mul(nv.mul(2)).sub(v)
+    const band=ray.y.sub(indoor ? .78 : .26).abs()
+    const strip=smoothstep(.018,rough.mul(.43).add(.065),band).oneMinus()
+    const fill=strip.mul(.23).add(smoothstep(-.4,.55,ray.y).mul(.064)).mul(rough.oneMinus())
+    return vec2(value.mul(metal.mul(-.22).add(1)),specular.add(fill.mul(metal)))
+  })()
 }
 
 // Extract over-white light *before* display conversion. The narrow tap

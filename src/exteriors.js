@@ -116,19 +116,19 @@ export function furniture(b,[x,z,w,d,h],index) {
       // casters on all four corners and a small packet of seedlings.
       const green='#263133'
       b.box(0,h-.037,0,length,.074,depth,'#b69476',.027)
-      b.box(0,h-.094,0,length-.017,.04,depth-.016,steel,.015)
-      b.box(0,h*.5+.017,0,length-.065,h-.258,depth-.074,'#192021',.032)
+      b.metal.box(0,h-.094,0,length-.017,.04,depth-.016,steel,.015)
+      b.metal.box(0,h*.5+.017,0,length-.065,h-.258,depth-.074,'#192021',.032)
       for(const s of [-1,1]) {
         for(const t of [-1,1]) b.at(s*(end-.132),0,t*(front-.107),0,()=>{
-          b.box(0,.13,0,.088,.091,.097,steel,.015)
+          b.metal.box(0,.13,0,.088,.091,.097,steel,.015)
           b.ring(0,.075,t*.034,.075,.043,ink,15)
-          b.ring(0,.075,t*.036,.039,.039,zinc,13)
+          b.metal.ring(0,.075,t*.036,.039,.039,zinc,13)
         })
         b.at(0,0,0,s>0?0:PI,()=>{
           for(let j=0;j<3;j++) {
             const step=(h-.294)/3, y=.166+(j+.5)*step
-            b.box(0,y,front-.036,length-.143,step-.018,.031,green,.013)
-            b.box(.054,y+.016,front-.015,length*.46,.029,.03,zinc,.007)
+            b.metal.box(0,y,front-.036,length-.143,step-.018,.031,green,.013)
+            b.metal.box(.054,y+.016,front-.015,length*.46,.029,.03,zinc,.007)
             b.panel(-end+.17,y+.013,front-.015,.107,.061,j===1?amber:chalk)
           }
         })
@@ -150,13 +150,13 @@ export function furniture(b,[x,z,w,d,h],index) {
       // Two extruded steel shoes support a ribbed, backless seat.
       for(const s of [-1,1]) {
         const u=s*(end-.28)
-        b.box(u,.036,0,.193,.071,depth-.116,steel,.028)
-        b.box(u,.238,0,.107,.41,depth-.246,'#416565',.018)
-        b.box(u,h-.121,0,.155,.074,depth-.061,steel,.01)
-        b.box(0,h-.11,s*.214,length-.172,.1,.084,steel)
+        b.metal.box(u,.036,0,.193,.071,depth-.116,steel,.028)
+        b.metal.box(u,.238,0,.107,.41,depth-.246,'#416565',.018)
+        b.metal.box(u,h-.121,0,.155,.074,depth-.061,steel,.01)
+        b.metal.box(0,h-.11,s*.214,length-.172,.1,.084,steel)
       }
-      b.box(0,h-.051,0,length,.094,depth,'#426c6c',.027)
-      for(let j=-3;j<=3;j++) b.box(0,h-.012,j*.095,length-.023,.024,.086,'#7eaaa6',.009)
+      b.metal.box(0,h-.051,0,length,.094,depth,'#426c6c',.027)
+      for(let j=-3;j<=3;j++) b.metal.box(0,h-.012,j*.095,length-.023,.024,.086,'#7eaaa6',.009)
       newspaper(b,-.846,h,.036,.146,.394)
       b.box(-.63,h+.011,.136,.079,.012,.114,amber)
     } else {
@@ -172,8 +172,8 @@ export function furniture(b,[x,z,w,d,h],index) {
       }
       for(const s of [-1,1]) {
         const u=s*(end-.287)
-        b.box(u,.39,0,.051,.533,depth+.01,steel)
-        b.box(u,.499,front+.015,.092,.054,.036,zinc)
+        b.metal.box(u,.39,0,.051,.533,depth+.01,steel)
+        b.metal.box(u,.499,front+.015,.092,.054,.036,zinc)
       }
       b.panel(-.155,.41,front+.006,.294,.181,chalk)
       for(let j=0;j<5;j++) b.panel(-.168,.465-j*.027,front+.011,.213-j*.014,.014,ink)

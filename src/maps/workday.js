@@ -11,7 +11,7 @@ export function planter(b,x,y,z,yaw,count,seed) {
   b.at(x,y,z,yaw,()=>{
     const width=count*.49
     b.box(0,.08,0,width,.16,.34,ink,.028)
-    b.box(0,.153,0,width+.01,.028,.36,gold,.019)
+    b.metal.box(0,.153,0,width+.01,.028,.36,gold,.019)
     for(let i=0;i<count;i++) {
       const u=(i-(count-1)/2)*.49
       // Folded leaves have a dark underside and a strip of reflected sky.
@@ -136,8 +136,8 @@ export function print(parent,b,x,top,z,w,h,yaw,ceiling,bank) {
   reverse.rotation.y=PI
   mount.add(art,reverse)
   b.at(x,top,z,yaw,()=>{
-    b.box(0,.013,0,w+.12,.061,.056,ink)
-    for(const s of [-1,1]) b.box(s*w*.4,(ceiling-top)/2,0,.016,ceiling-top,.016,ink)
+    b.metal.box(0,.013,0,w+.12,.061,.056,ink)
+    for(const s of [-1,1]) b.metal.box(s*w*.4,(ceiling-top)/2,0,.016,ceiling-top,.016,ink)
   })
   return time=>{ art.rotation.x=reverse.rotation.x=.036*sin(time*1.37+x)+.011*sin(time*2.33) }
 }
@@ -145,10 +145,10 @@ export function print(parent,b,x,top,z,w,h,yaw,ceiling,bank) {
 export function supplyTray(b,x,y,z,yaw) {
   b.at(x,y,z,yaw,()=>{
     for(let i=0;i<3;i++) {
-      b.box(0,i*.068+.008,0,.32,.016,.38,ink)
+      b.metal.box(0,i*.068+.008,0,.32,.016,.38,ink)
       b.box(.013,i*.068+.029,0,.251,.024,.34,i===1?gold:white)
     }
-    for(const s of [-1,1]) b.box(s*.155,.093,0,.011,.186,.36,ink)
+    for(const s of [-1,1]) b.metal.box(s*.155,.093,0,.011,.186,.36,ink)
   })
 }
 
@@ -177,7 +177,7 @@ export function partitions(b, walls, bank) {
           for(let i=0;i<n;i++) b.panel(-span*.5+.116+i*.092,h/2,f+.011,.079,h-.28,
             ['#b78562','#c68e56','#9b7453'][i%3],.67)
         }
-        for(const v of [.142,bank?1.1:h-.31]) b.panel(0,v,f+.013,span-.065,.039,trim)
+        for(const v of [.142,bank?1.1:h-.31]) b.metal.panel(0,v,f+.013,span-.065,.039,trim)
         b.panel(0,h-.108,f+.014,span-.15,.025,'#fff2d4')
       })
     })
@@ -190,9 +190,9 @@ export function sideboard(b,box,bank,reverse=false,dressing='forms') {
   const [x,z,w,d,h,y=0]=box
   const finish=bank?'#486468':'#b48864', trim=bank?gold:'#455871'
   b.at(x,y,z,reverse?PI:0,()=>{
-    b.box(0,.094,0,w-.13,.188,d-.102,ink,.021)
+    b.metal.box(0,.094,0,w-.13,.188,d-.102,ink,.021)
     b.box(0,h*.5,0,w-.058,h-.15,d-.062,finish,.018)
-    b.box(0,h-.074,0,w-.01,.033,d-.015,trim,.012)
+    b.metal.box(0,h-.074,0,w-.01,.033,d-.015,trim,.012)
     b.box(0,h-.03,0,w,.06,d,bank?'#e2ddcf':'#bfd0d8',.021)
     for(const i of [-1,0,1]) {
       const u=i*(w-.11)/3, a=(w-.11)/3-.018
@@ -200,14 +200,14 @@ export function sideboard(b,box,bank,reverse=false,dressing='forms') {
       for(const j of [-1,1]) {
         const v=h*.54+j*(h-.26)*.245
         b.panel(u,v,d*.5-.021,a-.012,(h-.29)/2,finish,.52)
-        b.box(u,v+.031,d*.5-.009,.174,.023,.024,trim,.01)
+        b.metal.box(u,v+.031,d*.5-.009,.174,.023,.024,trim,.01)
       }
     }
     const lamp=dressing==='lamp'
     if(lamp) {
       const u=w*.5-.286
-      b.box(u,h+.028,-.149,.21,.056,.167,gold,.059)
-      b.box(u,h+.194,-.149,.031,.33,.031,gold)
+      b.metal.box(u,h+.028,-.149,.21,.056,.167,gold,.059)
+      b.metal.box(u,h+.194,-.149,.031,.33,.031,gold)
       b.box(u,h+.36,-.149,.375,.14,.18,'#356058',.053,.85)
       b.box(u,h+.29,-.149,.324,.019,.141,'#fff8d9')
     }
@@ -234,11 +234,11 @@ export function satchel(b,x,y,z,yaw,warm=false) {
     b.box(0,.084,0,.654,.156,.323,cloth,.053,.93)
     b.box(0,.165,0,.601,.018,.222,cloth,.059,.87)
     b.box(0,.176,0,.501,.007,.028,web)
-    b.box(.126,.18,.009,.057,.008,.019,gold)
+    b.metal.box(.126,.18,.009,.057,.008,.019,gold)
     for(const s of [-1,1]) {
       b.box(s*.174,.087,0,.04,.17,.331,web)
       b.box(s*.174,.175,0,.04,.008,.217,web)
-      b.box(s*.174,.118,.171,.05,.04,.012,gold)
+      b.metal.box(s*.174,.118,.171,.05,.04,.012,gold)
     }
     b.box(-.018,.098,.167,.129,.054,.011,'#b0ad94')
     b.box(-.023,.103,.174,.074,.013,.004,web)

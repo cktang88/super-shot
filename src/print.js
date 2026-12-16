@@ -13,7 +13,7 @@ const stock=vec3(1,.921,.807)
 const luma=c=>dot(c,vec3(.25,.63,.12))
 const grain=interleavedGradientNoise(screenCoordinate).sub(.5)
 
-export function print(display,high,data) {
+export function print(display,high,data,effects=high) {
   const p=uv().mul(2).sub(1)
   const field=smoothstep(.53,2,dot(p,p)).mul(data.optics)
   const coord=uv().sub(p.mul(field).mul(.009))
@@ -62,6 +62,14 @@ export function print(display,high,data) {
     const pulp=grain.mul(.039).add(speckle.mul(.018))
     const stipple=screen.mul(.085).sub(.012).mul(middle.pow2()).mul(plate.oneMinus())
     const texture=pulp.mul(wash.mul(.67).add(.33)).sub(stipple)
+    if(effects) {
+      // A fraction of a pixel of red/blue misregistration near the edge.
+      // Reuse the nib samples. Protect ink, red suits and the hand pass.
+      const slope=vec2(luma(right.rgb).sub(luma(left.rgb)),luma(below.rgb).sub(luma(above.rgb)))
+      const distant=smoothstep(.38,.47,center.a).mul(smoothstep(.84,.94,center.a).oneMinus())
+      const weight=field.mul(distant).mul(middle).mul(plate.oneMinus())
+      print.addAssign(vec3(.081,.005,-.055).mul(dot(p,slope)).mul(weight))
+    }
     return vec4(print.add(texture.mul(data.optics)),1)
   })()
 }
