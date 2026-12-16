@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Game, bladeReach, boltSpeed, gear } from '../src/game.js'
-import { bladeContact, bladeDuration } from '../src/motion.js'
+import { bladeCutStart, bladeContact, bladeLift, bladeDuration } from '../src/motion.js'
 import { vec } from '../src/space.js'
 import { skipOpening } from '../tools/fixture.js'
 
@@ -19,16 +19,16 @@ function lane(props=[]) {
   return {g,e,incoming,events}
 }
 
-test('blade contact samples the live camera and approaching bolts at extension',()=>{
+test('the downswing samples the live camera and only approaching bolts',()=>{
   const {g,incoming,events}=lane()
-  const near=incoming(1.3), far=incoming(2.5)
-  const leaving=incoming(1)
+  const near=incoming(.95), far=incoming(2.5)
+  const leaving=incoming(.9,.42)
   leaving.dir.negate()
   const behind=incoming(-.8)
   const flank=incoming(.1,1)
   g.yaw=rad(30)
   g.attack()
-  g.update(bladeContact-.001,idle)
+  g.update(bladeCutStart-.001,idle)
   assert.ok(near.hostile && !g.parries)
   const point=near.pos.clone()
   g.yaw=0
@@ -108,25 +108,69 @@ test('hits and misses spend the whole swing and a swap cannot reset recovery',()
     g.update(.002,idle)
     g.attack()
     assert.equal(events.filter(e=>e.name==='swing').length,2)
-    assert.equal(g.slicing,bladeContact)
+    assert.equal(g.slicing,bladeLift)
     assert.equal(gear.saber.delay,bladeDuration)
   }
 })
 
-test('at idle a level chest-high shot gives about one second to start a swing',()=>{
+test('the wider idle input window stays consistent across frame rates',()=>{
   for(const hz of [30,60,144]){
     // Sample start times along a shot's undisturbed 7% flight. The swing
     // itself advances the world faster, even without movement.
     const hits=[]
-    for(let i=0;i<3*hz;i++){
+    for(let i=0;i<4*hz;i++){
       const {g:trial,incoming:shoot}=lane()
-      const b=shoot(2-i*boltSpeed*.07/hz)
+      const b=shoot(2.6-i*boltSpeed*.07/hz)
       b.pos.y=trial.eye.y-.39
       trial.attack()
-      for(let j=0;j<Math.ceil(bladeContact*hz);j++)trial.update(1/hz,idle)
+      for(let j=0;j<Math.ceil(bladeLift*hz);j++)trial.update(1/hz,idle)
       if (b.reflected) hits.push(i)
     }
-    assert.ok(hits.length/hz>=.95 && hits.length/hz<=1.18,hz+' Hz: '+hits.length/hz)
+    assert.ok(hits.length/hz>2 && hits.length/hz<3.6,hz+' Hz: '+hits.length/hz)
     assert.equal(hits.at(-1)-hits[0]+1,hits.length)
   }
+})
+
+test('one cut catches separate arrivals before and after center, never on the lift',()=>{
+  const {g,incoming,events}=lane()
+  g.attack()
+  for(const t of [.055,bladeContact,.18,.25,bladeLift-.003,bladeLift+.003,.38,.56,.7]) {
+    g.update(t-g.real,idle)
+    const shot=incoming(.83)
+    g.update(.001,idle)
+    assert.equal(!!shot.reflected,t<bladeLift,'swing time '+t)
+    shot.remove=true
+  }
+  assert.equal(g.parries,5)
+  assert.equal(g.score,500)
+  assert.equal(events.filter(({name})=>name==='parry').length,5)
+})
+
+test('only the outward sweep can catch a late arrival even after a missed center crossing',()=>{
+  for(const hz of [30,60,144]) {
+    const {g,incoming}=lane()
+    const late=incoming(1.85)
+    g.attack()
+    while(g.real<bladeContact) g.update(1/hz,idle)
+    assert.ok(late.hostile)
+    while(g.real<bladeLift) g.update(1/hz,idle)
+    assert.ok(late.reflected)
+    const recovery=incoming(.96)
+    g.update(.15,idle)
+    assert.ok(recovery.hostile)
+    assert.equal(g.parries,1)
+  }
+})
+
+test('a long sweep still strikes a nearby opponent only once and ends on a toss',()=>{
+  const {g,e,incoming}=lane()
+  e.pos.z=g.pos.z-1.85
+  e.life=2
+  g.attack()
+  g.update(.16,idle)
+  assert.equal(e.life,1)
+  g.toss()
+  const bolt=incoming(.8)
+  g.update(.10,idle)
+  assert.ok(bolt.hostile && !e.dead && !g.slicing)
 })

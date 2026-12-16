@@ -1,5 +1,5 @@
 import { clamp, up, vec } from './space.js'
-import { knockdownTime } from './knockdown.js'
+import { fallTime, knockdownTime } from './knockdown.js'
 
 // Trace the footprint at hip height. The root slides about .44 during
 // impact, so the head needs more free space than the feet behind it.
@@ -49,4 +49,18 @@ export function touchesActor(e,point,radius,height,base=0) {
     z-=along*axis.z
   }
   return x*x+z*z<=radius*radius
+}
+
+// The body is vulnerable after the hips land and until the push up
+// transfers weight back onto the feet. This follows the existing pose.
+export function grounded(e) {
+  const t=e.knockdown?.time
+  return t>=fallTime-.22 && t<fallTime+.52
+}
+
+export function groundTarget(e,origin) {
+  const {axis,compact}=e.knockdown
+  const low=prone(e)
+  const along=clamp(axis.dot(origin.clone().sub(e.pos)),-.48,.55)
+  return up(e.pos,1.23-.9*low).addScaledVector(axis,along*low*(1-.22*compact))
 }

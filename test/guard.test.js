@@ -30,7 +30,7 @@ function scene(deflector=true) {
   return {game,e,events,toss,shoot}
 }
 
-test('no number of nonlethal throws or bare strikes can finish a disarmed target',()=>{
+test('blunt throws and unarmed hits before landing cannot finish a disarmed target',()=>{
   const {game,e,toss,events}=scene(false)
   for (let n=0;n<3;n++) {
     for(const kind of Object.keys(gear)) if(!['saber','disc','fists'].includes(kind)) {

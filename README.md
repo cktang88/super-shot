@@ -30,16 +30,16 @@ Choose **Play** to start on Rooftop or **Locations** to jump into any of the **1
 1. **Watch the floor.** Heat and sparks mark an entrance. The figure takes five seconds of active play to form, even in slow motion. White arrows point to entrances out of sight. Blocking a spot moves the entrance and restarts the warning.
 2. **Read the trails.** Moving brings the world up to 74% speed. Turning and attacking also speed it up. Your shots travel at the same speed as incoming shots. A bright flash marks the spot an opponent has targeted.
 3. **Look for ivory diamonds.** They mark items you can take. There are no reloads. Swap an empty item for a fresh one or throw it. Mugs, cans, books, staplers, handsets and bricks work too.
-4. **Catch the drop.** Punches, kicks and blunt throws stagger and disarm. A punch or kick during the stagger knocks them down without killing them. Only the Blade and Disc are lethal when thrown. When **Catch** appears, press **E** or tap **Grab**. You need a clear path and must be within 1.5 game units. A disarmed opponent will eventually seek another item.
+4. **Catch the drop.** Punches, kicks and blunt throws stagger and disarm. A punch or kick during the stagger knocks them down. Look down and land another melee hit to finish them. Only the Blade and Disc are lethal when thrown. When **Catch** appears, press **E** or tap **Grab**. You need a clear path and must be within 1.5 game units. A disarmed opponent will eventually seek another item.
 
 <details>
 <summary>Timing, special items and armor</summary>
 
 **Punch** connects after 0.13 seconds and **Kick** after 0.19. The next unarmed strike is available 0.55 seconds after starting a punch or 0.80 seconds after starting a kick. Both run on your clock. Switching between them or grabbing another item cannot skip recovery. The target must be within 30° of center when the strike lands. A punch reaches 1.75 game units and a kick reaches 1.95. Cover blocks both.
 
-**Knockdown** gives you time to catch the dropped item or turn to another opponent. Land a punch or kick while a suit is stumbling. The suit falls in the direction of the hit, then pushes back up immediately. The fall takes 0.74 world seconds and the rise takes 1.04. Further punches, kicks and blunt throws cannot restart it.
+**Knockdown** gives you time to catch the dropped item or turn to another opponent. Land a punch or kick while a suit is stumbling. The suit falls in the direction of the hit, then pushes back up immediately. The fall takes 0.74 world seconds and the rise takes 1.04. A close melee hit after landing and before their weight shifts back onto their feet earns a **Finisher**. Blunt throws stay nonlethal.
 
-**Blade parries** connect 0.115 seconds into the swing. A level, chest-high shot gives you about one second to start the swing while standing still. Moving shortens that window. The shot must be approaching and within 0.97 game units at contact. Face both the shooter and the incoming path within 7° for a return along the original path. Wider blocks send the shot harmlessly aside. Each swing takes 0.72 seconds, including the follow-through and recovery.
+**Blade parries** work throughout the downswing, from 0.033 to 0.275 seconds. One cut can deflect several approaching shots within 1.13 game units. The upward return leaves you exposed. Face both the shooter and the incoming path within 7° for a return along the original path. Wider blocks send the shot harmlessly aside. Each swing takes 0.72 seconds, including the follow-through and recovery.
 
 Shots travel 7.5 units per world second. That works out to 0.525 units per real second at rest and 5.55 at full movement speed. Most throws travel at up to 6.6 units per world second. Bricks travel at 5.8, and the disc travels at 7.2 outbound and 7.4 on return.
 

@@ -1,6 +1,9 @@
 // Seconds on the player's action clock. The object uses world time only once
 // the fingers open, so slow motion cannot stall a windup or a planted kick.
+// Share the forward cut and the start of the return with the view rig.
+export const bladeCutStart = .033
 export const bladeContact = .115
+export const bladeLift = .275
 export const bladeDuration = .72
 export const punchContact = .13
 export const punchDuration = .55

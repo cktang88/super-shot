@@ -1,6 +1,6 @@
 import { frame } from './collection.js'
 import * as THREE from 'three/webgpu'
-import { Follow, bladeContact, bladeDuration, punchContact, punchDuration, kickContact, kickDuration } from './motion.js'
+import { Follow, bladeCutStart, bladeContact, bladeLift, bladeDuration, punchContact, punchDuration, kickContact, kickDuration } from './motion.js'
 import { createKick } from './kick.js'
 import { objectProfiles } from './objects.js'
 import { neutralPose, tips } from './shot.js'
@@ -598,8 +598,8 @@ export function createHands() {
         const t=a.swing
         const draw=beat(t,.052,.133)
         const reach=beat(t,bladeContact,.277)
-        const cut=ease((t-.033)/.151)
-        const low=cut*(1-ease((t-.275)/.365))
+        const cut=ease((t-bladeCutStart)/.151)
+        const low=cut*(1-ease((t-bladeLift)/.365))
         const wrist=cut*(1-ease((t-.347)/(bladeDuration-.347)))
         const rollBack=beat(t-.245,.194,bladeDuration-.245)
         place(r,1,.328+.035*draw-.405*low, -.213+.068*draw+.073*reach-.037*low-.058*rollBack,

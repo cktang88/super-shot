@@ -92,7 +92,6 @@ test('the rise starts on landing and later hits cannot prolong it',()=>{
       g.stepEnemy(e,1/hz,1/hz)
       assert.ok(!e.seek && !e.pickup && !e.attack && e.kind==='fists')
       if(i/hz>fallTime && i/hz<fallTime+.45) {
-        g.strikeImpact('kick')
         g.stagger(e,vec(1,0,0),'brick',e.pos)
       }
       assert.equal(e.knockdown,state)
@@ -123,4 +122,67 @@ test('a late turn or a step out of reach defeats the follow-up at contact',()=>{
     assert.ok(!e.knockdown && !e.dead)
     assert.equal(e.reel?.force,action==='expired' ? 1.18 : .9)
   }
+})
+
+function onFloor(time=.69) {
+  const {g,e}=scene()
+  const events=[]
+  g.emit=(name,data)=>events.push({name,data})
+  g.strikeImpact('punch')
+  g.strikeImpact('kick')
+  e.life=2
+  for(let i=0;i<100;i++) g.stepEnemy(e,time/100,time/100)
+  // Stepping the actor alone bypasses the initial hit-stop and focus clocks.
+  g.stop=g.focus=g.beat=0
+  g.pos.z=e.pos.z+1.12
+  g.pitch=-.91
+  return {g,e,events}
+}
+
+for(const kind of ['punch','kick','saber','maul']) {
+  test(kind+' finishes a downed opponent once, including a two-hit suit',()=>{
+    const {g,e,events}=onFloor()
+    if(kind==='kick') g.kick()
+    else if(kind==='punch') g.attack(true)
+    else {
+      g.item={kind,ammo:Infinity}
+      g.attack()
+    }
+    g.update(.25,{x:0,z:0})
+    assert.ok(e.dead)
+    assert.equal(g.kills,1)
+    assert.equal(g.score,200)
+    assert.ok(e.knockdown)
+    const kills=events.filter(event=>event.name==='kill')
+    assert.equal(kills.length,1)
+    assert.equal(kills[0].data.style,'Finisher')
+    assert.ok(kills[0].data.pos.y<.6)
+  })
+}
+
+test('finishers check the landing phase, aim, reach and cover when the blow lands',()=>{
+  for(const kind of ['punch','kick']) {
+    for(const t of [.32,.5,.53,.8,1.23,1.28,1.6]) {
+      const {g,e}=onFloor(t)
+      g.strikeImpact(kind)
+      assert.equal(e.dead,t>=.52 && t<1.26,kind+' time '+t)
+    }
+    for(const miss of ['back','away','level','distant','covered']) {
+      const {g,e}=onFloor()
+      if(miss==='back') g.yaw=Math.PI
+      if(miss==='away') g.pitch=.4
+      if(miss==='level') { g.pitch=0; g.pos.z=e.pos.z+1.9 }
+      if(miss==='distant') g.pos.z+=2
+      if(miss==='covered') g.space.solids.push([0,g.pos.z-.3,2,.08,2])
+      g.strikeImpact(kind)
+      assert.ok(!e.dead && e.life===2,kind+' '+miss)
+    }
+  }
+})
+
+test('a kick begun on the floor misses when the opponent rises out of it',()=>{
+  const {g,e}=onFloor(1.22)
+  g.kick()
+  g.update(.2,{x:0,z:0})
+  assert.ok(e.knockdown.time>1.26 && !e.dead)
 })

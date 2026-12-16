@@ -1,19 +1,19 @@
 import { LooseItems } from './loose.js'
 import { steerEnemy, followPatrol } from './navigation.js'
 import { recoverItem } from './rearm.js'
-import { landing, prone, touchesActor } from './landing.js'
+import { landing, prone, touchesActor, grounded, groundTarget } from './landing.js'
 import { knockdownTime } from './knockdown.js'
 import { Gait } from './gait.js'
 import { Space, vec, clamp, up, flat } from './space.js'
 
 import { objectProfiles } from './objects.js'
-import { bladeContact, bladeDuration, kickContact, kickDuration, punchContact, punchDuration, throwTime } from './motion.js'
+import { bladeCutStart, bladeContact, bladeLift, bladeDuration, kickContact, kickDuration, punchContact, punchDuration, throwTime } from './motion.js'
 import { enemyShot, playerShot, tips, focusDistance } from './shot.js'
 import { Scenery } from './scenery.js'
 import { loadouts } from './levels.js'
 // Bolts share a single speed in world time, including volleys and reversals.
 export const boltSpeed = 7.5
-export const bladeReach = .97
+export const bladeReach = 1.13
 export const returnAngle = 7
 const returnCosine = Math.cos(returnAngle*Math.PI/180)
 export const guardCooldown = 1.65
@@ -97,6 +97,7 @@ export class Game {
   }
 
   viewport(aspect) { this.aspect = aspect }
+  get windingBlade() { return this.slicing>bladeLift-bladeContact+1e-8 }
   get height() { return 1.82 - .75*this.slide - this.entry*(1-this.slide) }
   get eye() { return up(this.pos, this.height - .2) }
   get dir() { return forward(this.yaw, this.pitch) }
@@ -293,7 +294,7 @@ export class Game {
     return this.stagger(e,dir,d.kind,d.pos)
   }
 
-  // Unarmed strikes and ordinary thrown items cannot remove health.
+  // Stagger itself never removes health.
   // Only a bare follow-up during a stagger can start a knockdown.
   stagger(e,dir,kind,point) {
     if(e.knockdown) return
@@ -393,7 +394,7 @@ export class Game {
   // Rank with both view angle and distance so a tumbling item can be caught
   // after it has passed below the crosshair. Cover always blocks the reach.
   target() {
-    if (this.throwing || this.kicking || this.punching || this.slicing) return
+    if (this.throwing || this.kicking || this.punching || this.windingBlade) return
     const eye = this.eye, dir = this.dir
     let best, value = -Infinity
     for (const d of this.drops) {
@@ -438,6 +439,7 @@ export class Game {
       this.emit('disarm',obj)
       return
     }
+    this.slicing=0
     obj.remove = true
     if (this.item.kind !== 'fists' && this.item.ammo) {
       const v = forward(this.yaw + 1.3).multiplyScalar(2)
@@ -455,7 +457,8 @@ export class Game {
   }
 
   toss() {
-    if (this.item.kind === 'fists' || this.kicking || this.punching || this.slicing || this.throwing) return
+    if (this.item.kind === 'fists' || this.kicking || this.punching || this.windingBlade || this.throwing) return
+    this.slicing=0
     const item=this.item, duration=throwTime(item.kind)
     // Preserve the point chosen on input while the player sidesteps.
     const target=this.eye.addScaledVector(this.dir,clamp(focusDistance(this),1,14))
@@ -504,15 +507,20 @@ export class Game {
     let nearest=barrier ? origin.distanceTo(barrier.point) : reach
     let target,point
     for(const e of this.enemies) {
-      if(e.dead || e.knockdown) continue
+      if(e.dead || (e.knockdown && !grounded(e))) continue
       // Test the torso at the height of the aim line. A fixed chest
       // point would make a level punch miss at very close range.
       const delta=e.pos.clone().sub(origin)
       const range=horizontal(delta)
       if(delta.x*dir.x+delta.z*dir.z<range*horizontal(dir)*Math.cos(Math.PI/6)) continue
       const y=clamp(dir.y*range-delta.y,.65,1.62)
-      const p=up(e.pos,y), ray=p.clone().sub(origin), distance=ray.length()
-      if(distance>nearest || ray.normalize().dot(dir)<Math.cos(Math.PI/6) ||
+      const p=e.knockdown ? groundTarget(e,origin) : up(e.pos,y)
+      const ray=p.clone().sub(origin), distance=ray.length()
+      // A low kick starts below the camera. Assess aim from the eye
+      // so looking over a fallen opponent cannot trigger a finisher.
+      if(e.knockdown) ray.subVectors(p,this.eye)
+      if(distance>nearest || (e.knockdown && ray.y<0 && dir.y>=0) ||
+        ray.normalize().dot(dir)<Math.cos(Math.PI/6) ||
         !this.space.clear(origin,p) || this.scenery.obstructs(origin,p)) continue
       nearest=distance
       target=e
@@ -521,7 +529,8 @@ export class Game {
     if (!target && !barrier) return
     this.stop=kick ? .057 : .038
     if (target) {
-      if (!this.breakArmor(target,dir)) this.stagger(target,dir,kind,point)
+      if(grounded(target)) this.hit(target,dir,target.life,'Finisher')
+      else if (!this.breakArmor(target,dir)) this.stagger(target,dir,kind,point)
     } else {
       if(barrier.prop.kind!=='core') this.scenery.break(barrier.prop,barrier.point,dir)
       this.emit(kind+'Hit',{pos:barrier.point,dir})
@@ -580,7 +589,7 @@ export class Game {
     for(const b of this.bolts) {
       if (!b.hostile || b.remove) continue
       const delta=b.pos.clone().sub(eye)
-      if(delta.length()>range || dir.dot(delta.normalize())<(blade ? .52 : .12) ||
+      if(delta.length()>range || dir.dot(delta.normalize())<(blade ? .4 : .12) ||
         !this.space.clear(eye,b.pos) || this.scenery.obstructs(eye,b.pos)) continue
       if(blade) {
         // Only intercept approaching trails. Require both the shooter
@@ -618,17 +627,21 @@ export class Game {
 
   swingImpact(kind) {
     const reach=gear[kind].range
-    if (this.parry(reach+.65)) return
+    if (kind!=='saber' && this.parry(reach+.65)) return
     const eye=this.eye, dir=this.dir
     const sweep=dir.clone().multiplyScalar(reach)
     const prop=this.scenery.first(eye,sweep,.14,Math.min(1,this.space.trace(eye,sweep,.1)))
     if (prop) this.scenery.break(prop.prop,prop.point,dir)
     for (const e of this.enemies) {
       if(e.dead) continue
-      const p=up(e.pos,1.2-prone(e)), d=p.clone().sub(eye)
-      if (d.length()>reach || d.normalize().dot(dir)<.2 ||
+      const finish=grounded(e)
+      const p=finish ? groundTarget(e,eye) : up(e.pos,1.2-prone(e))
+      const d=p.clone().sub(eye)
+      if (d.length()>reach || (finish && d.y<0 && dir.y>=0) ||
+        d.normalize().dot(dir)<(finish ? Math.cos(Math.PI/6) : .2) ||
         !this.space.clear(eye,p) || this.scenery.obstructs(eye,p)) continue
-      this.hit(e,dir,kind==='maul' ? 2 : 1,'Cleave')
+      if(finish) this.hit(e,dir,e.life,'Finisher')
+      else this.hit(e,dir,kind==='maul' ? 2 : 1,'Cleave')
     }
   }
 
@@ -647,7 +660,7 @@ export class Game {
     }
     if (kind==='saber') {
       if(this.meleeWait>1e-8) return
-      this.slicing=bladeContact
+      this.slicing=bladeLift
       this.cool=this.meleeWait=bladeDuration
       this.beat=.19
       this.emit('swing',{kind})
@@ -999,9 +1012,14 @@ export class Game {
     if (input.fire && this.item.kind === 'stream' && this.item.ammo) this.attack()
     this.real += dt
     if (this.throwing && (this.throwing.left-=dt)<=1e-8) this.release()
-    if (this.slicing && (this.slicing-=dt)<=1e-8) {
-      this.slicing=0
-      this.swingImpact('saber')
+    if (this.slicing) {
+      // Test the full outgoing arc on every simulation substep. A
+      // deflected bolt loses hostility, so each can score only once.
+      const beforeContact=this.windingBlade
+      this.slicing=dec(this.slicing,dt)
+      if(this.slicing<1e-8) this.slicing=0
+      if(bladeLift-this.slicing>=bladeCutStart-1e-8) this.parry(bladeReach)
+      if(beforeContact && !this.windingBlade) this.swingImpact('saber')
     }
     if (this.kicking && (this.kicking-=dt)<=1e-8) {
       this.kicking=0
