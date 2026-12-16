@@ -24,6 +24,13 @@ const changes={
   duet:    [0,0,3,5,  3,0,5,7],
   drummer: [0,7,5,2,  3,5,7,2],
 }
+// Break after an even number of bars near fourteen seconds. One full
+// performance has a four-bar break and an eight-bar return after that.
+const openingBars=bpm=>2*Math.round(7*bpm/240)
+export function bossTrack(id) {
+  const {bpm}=themes[id]
+  return {bpm,duration:5+(openingBars(bpm)+12)*240/bpm}
+}
 const hz=note=>440*2**((note-69)/12)
 
 // One small bank travels with the game. Decode during the entrance, keeping
@@ -39,15 +46,18 @@ export class BossScore {
     this.bed=bed
   }
 
-  async prepare() {
-    if (!recording || this.band || this.pending) return
-    this.pending=true
+  prepare() {
+    if (!recording || this.band) return
+    return this.pending ??= this.decode()
+  }
+
+  async decode() {
     try {
       const data=await fetch(recording)
       this.band=await this.sound.ctx.decodeAudioData(await data.arrayBuffer())
     } catch (error) {
       console.warn('Chamber instruments unavailable',error)
-    } finally { this.pending=false }
+    } finally { this.pending=null }
   }
 
   // The recorded slots are three seconds apart in source time. End the
@@ -77,16 +87,21 @@ export class BossScore {
     const now=this.sound.ctx.currentTime
     this.silence(now)
     this.paused=null
-    this.theme=name==='bossClear' ? null : themes[id]
+    this.section(name==='bossClear' ? null : id,name==='bossIntro')
     this.bed.gain.setTargetAtTime(this.theme ? 0 : 1,now,this.theme ? .05 : .25)
     if(!this.theme) return
     this.prepare()
-    this.id=id
-    this.intro=name==='bossIntro'
-    this.interval=this.intro ? 5/32 : 15/this.theme.bpm
     this.step=0
     this.start=now
     this.update('play')
+  }
+
+  section(id,intro) {
+    this.id=id
+    this.theme=themes[id] ?? null
+    if(!this.theme) return
+    this.intro=intro
+    this.interval=intro ? 5/32 : 15/this.theme.bpm
   }
 
   // Each section gets its own bus so an interrupted cut can fade all
@@ -94,6 +109,22 @@ export class BossScore {
   silence(now) {
     if(this.bus) this.bus.gain.setTargetAtTime(0,now,.012)
     this.bus=null
+  }
+
+  connect(filter) {
+    const {ctx}=this.sound
+    this.bus=ctx.createGain()
+    // Match the playlist’s mastered level while giving the reveal
+    // a little extra weight before the fight begins.
+    this.bus.gain.value=this.intro ? .8 : .7
+    this.bus.connect(filter)
+    this.stereo=[-.54,.54].map(pan=>{
+      if(!ctx.createStereoPanner) return this.bus
+      const channel=ctx.createStereoPanner()
+      channel.pan.value=pan
+      channel.connect(this.bus)
+      return channel
+    })
   }
 
   update(mode) {
@@ -113,18 +144,7 @@ export class BossScore {
     const elapsed=now-this.start
     if(!master || !music) return this.silence(now)
     if(!this.bus) {
-      this.bus=ctx.createGain()
-      // Match the playlist’s mastered level while giving the reveal
-      // a little extra weight before the fight begins.
-      this.bus.gain.value=this.intro ? .8 : .7
-      this.bus.connect(filter)
-      this.stereo=[-.54,.54].map(pan=>{
-        if(!ctx.createStereoPanner) return this.bus
-        const channel=ctx.createStereoPanner()
-        channel.pan.value=pan
-        channel.connect(this.bus)
-        return channel
-      })
+      this.connect(filter)
       this.step=Math.ceil(elapsed/this.interval)
     }
     // Drop missed beats after a slow frame. Keep the motif on the audio
@@ -141,8 +161,7 @@ export class BossScore {
     const a=this.sound, out=this.bus
     const {hook,drums,bpm}=this.theme
     const step=i%16
-    // Enter the break on a two-bar boundary around fourteen seconds.
-    const opening=2*Math.round(7*bpm/240)
+    const opening=openingBars(bpm)
     const bar=Math.floor(i/16)%(opening+12)
     const phrase=bar-opening
     const peak=phrase>=4
@@ -301,4 +320,41 @@ export class BossScore {
       if(ghost || this.id==='twins' || bar%4>=2 || peak) bell(index,.084)
     }
   }
+}
+
+// For the music room, perform the same score into a seekable stereo buffer.
+// No simulation ticks, active encounter, or foreground tab are required.
+export async function recordBoss(sound,id,signal) {
+  const {duration,bpm}=bossTrack(id)
+  const rate=Math.min(sound.ctx.sampleRate,48000)
+  const Offline=globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext
+  const ctx=new Offline(2,Math.round(rate*duration),rate)
+  const score=new BossScore(Object.assign(Object.create(sound),{ctx}))
+  score.band=sound.bossScore.band
+  let result
+  for (const intro of [true,false]) {
+    score.section(id,intro)
+    score.connect(ctx.destination)
+    const steps=intro ? 32 : (openingBars(bpm)+12)*16
+    for(let i=0;i<steps;i++) {
+      const t=(intro ? 0 : 5)+i*score.interval
+      // Schedule just one bar at a time. Otherwise every future voice
+      // costs work on every audio block from the beginning of the track.
+      if(t && i%16===0 && ctx.suspend) {
+        const boundary=ctx.suspend(t-.02)
+        if(!result) result=ctx.startRendering()
+        else await ctx.resume()
+        await Promise.race([boundary,result])
+        if(signal.aborted) {
+          await ctx.resume()
+          return result
+        }
+      }
+      score.beat(t,i)
+    }
+    score.silence(intro ? 5 : duration-.1)
+  }
+  if(!result) return ctx.startRendering()
+  await ctx.resume()
+  return result
 }
