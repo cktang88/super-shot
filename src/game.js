@@ -6,6 +6,7 @@ import { suitContact, suitPose } from './armor.js'
 import { warningTime, beginEntrance, advanceEntrances } from './entrances.js'
 import { LooseItems } from './loose.js'
 import { steerEnemy, followPatrol } from './navigation.js'
+import { settlePlayer, settleActor } from './crowd.js'
 import { recoverItem } from './rearm.js'
 import { landing, prone, touchesActor, canFinish, groundTarget } from './landing.js'
 import { knockdownTime, reactionStep } from './knockdown.js'
@@ -1239,8 +1240,9 @@ export class Game {
       move.multiplyScalar((5.32 - 2.15 * this.slide) * dt)
     this.dash = dec(this.dash,dt)
     const height = this.height
-    const floor = this.space.move(this.pos,displacement,.33,height)
+    let floor = this.space.move(this.pos,displacement,.33,height)
     this.scenery.resolve(this.pos,.33,height,this.dash ? this.dashDir : null)
+    floor = settlePlayer(this) ?? floor
     if (!this.air && floor>=this.pos.y-.20) this.pos.y = floor
     const cap = this.space.ceiling(this.pos,.33) - height
     this.vy -= 22 * dt
@@ -1255,6 +1257,7 @@ export class Game {
       const pace=e.boss==='ghost' ? world*(2-clamp((this.scale-.18)/.36)) : world
       const actorTime=this.stop || e.dead ? pace : reactionStep(e,pace,dt)
       this.stepEnemy(e,actorTime,dt)
+      settleActor(this,e)
       const facing=e.patrol?.goal || e.pickup?.drop.pos || (e.seek && e.goal) || e.flyby || e.lock || this.pos
       if(!e.knockdown && !e.leap) e.gait.update(e,facing,actorTime,this.space)
       // Sample before any impact changes the pose. The next step can

@@ -124,9 +124,10 @@ test('replay reproduces the rooftop mug throw, midair catch and nonlethal kick',
   tape.record(g,.33,idle)
   tape.apply(g,'toss')
   for(let i=0;i<600 && !events.includes('disarm');i++) tape.record(g,1/60,idle)
-  // Catch on the way past the lead, then turn back for the kick.
+  // Catch on the way past the lead, then turn back for the kick. The
+  // lead is solid, so the dash angles past its shoulder.
   assert.ok(events.includes('disarm'))
-  tape.apply(g,'evade',{x:0,z:1})
+  tape.apply(g,'evade',{x:.3,z:1})
   tape.record(g,.1,idle)
   assert.equal(g.target()?.action,'Catch')
   tape.apply(g,'take')
