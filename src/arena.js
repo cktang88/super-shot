@@ -1,3 +1,4 @@
+import { reliefSource } from './relief.js'
 import { varnish } from './highlights.js'
 import { deckWear, exterior, furniture } from './exteriors.js'
 import { printSky, spire } from './skyline.js'
@@ -305,11 +306,12 @@ for (const [path,url] of Object.entries(finishUrls)) {
   scans.set(path,source)
 }
 
-function surfaceMap(key,size) {
+function surfaceMap(key,size,channel) {
   const source = scans.get('./textures/'+key+'.webp')
+  const pixels=()=>channel===undefined ? source : reliefSource(source,channel)
   let map
   if (source.complete && source.naturalWidth) {
-    map = new THREE.Texture(source)
+    map = new THREE.Texture(pixels())
     map.needsUpdate = true
   } else {
     // Neutral data keeps the first frame lit while the browser decodes.
@@ -318,12 +320,12 @@ function surfaceMap(key,size) {
     ctx.fillRect(0,0,size,size)
     map = new THREE.CanvasTexture(ctx.canvas)
     source.addEventListener('load', () => {
-      ctx.drawImage(source,0,0,size,size)
+      ctx.drawImage(pixels(),0,0,size,size)
       map.needsUpdate = true
     }, {once:true})
   }
   map.wrapS = map.wrapT = THREE.RepeatWrapping
-  map.anisotropy = 2
+  map.anisotropy = 4
   return map
 }
 
@@ -336,18 +338,21 @@ function finish(base, id, indoor, floor = false) {
   })
   material.color.copy(base.color)
   const [key,width,size] = surfaces[id]
-  const detail=surfaceMap(key,size), relief=surfaceMap(key+'_height',512)
+  const detail=surfaceMap(key,size), relief=surfaceMap(key+'_height',512,0)
   const metres=floor ? positionWorld.xz : uv().div(brushScale)
   const coord=metres.div(width)
   const scan=texture(detail,coord).rgb.sub(.502)
-  const depth=texture(relief,coord).r.sub(.5).mul(floor ? .004 : .009)
+  const depth=texture(relief,coord).rgb.sub(128/255)
+  const slope=depth.rg.mul(512*(floor ? .004 : .009)/width)
   const alloy=floor ? float(0) : attribute('alloy','float')
   const steel=floor ? null : surfaceMap('metal',512)
   const brush=steel ? texture(steel,metres.div(2.5)).rgb.sub(.502) : vec3(0)
-  const height=mix(depth,brush.b.mul(.002),alloy)
+  const steelRelief=floor ? null : surfaceMap('metal',512,2)
+  const gradient=steelRelief ? mix(slope,texture(steelRelief,metres.div(2.5)).rg
+    .sub(128/255).mul(512*.002/2.5),alloy) : slope
   const rough=mix(scan.g.mul(.61).add(floor ? .33 : .49),brush.g.mul(.72).add(.31),alloy).clamp(.19,.83)
   const data=mix(scan,vec3(brush.r,brush.g,0),alloy)
-  const light=varnish(data,height,rough,alloy,floor,indoor)
+  const light=varnish(data,gradient,metres,rough,alloy,floor,indoor)
   material.colorNode=materialColor.mul(light.x).add(light.y)
   // Opaque HDR alpha is spare. Above one denotes metal reflectivity for
   // the screen-space ray pass. Glass and ordinary geometry stay at <= 1.
@@ -356,6 +361,7 @@ function finish(base, id, indoor, floor = false) {
     detail.dispose()
     relief.dispose()
     steel?.dispose()
+    steelRelief?.dispose()
   })
   base.dispose()
   return material

@@ -5,7 +5,7 @@ import { Fn, abs, dot, exp, getViewPosition, length, max, min, mix, smoothstep,
 // A seamless density field shared across levels. The channels hold broad
 // billows, broken pigment, aggregates of fine grit and directional run-off.
 let field
-function pigment() {
+export function pigment() {
   if (field) return field
   const size=256
   const data=new Uint8Array(size*size*4)

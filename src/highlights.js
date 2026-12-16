@@ -4,22 +4,28 @@
 import { Fn, dot, float, max, min, mix, normalWorldGeometry, normalize,
   positionWorld, cameraPosition, smoothstep, uv, vec2, vec3, vec4 } from 'three/tsl'
 
-export function varnish(scan, height, rough, metal, floor, indoor) {
+export function varnish(scan, gradient, metres, rough, metal, floor, indoor) {
   return Fn(()=>{
     const v=normalize(cameraPosition.sub(positionWorld)).toVar()
     const normal=normalWorldGeometry.mul(dot(normalWorldGeometry,v).sign()).toVar()
     const dx=positionWorld.dFdx(), dy=positionWorld.dFdy()
     const a=dy.cross(normal), b=normal.cross(dx)
     const det=dot(dx,a)
-    const slope=a.mul(height.dFdx()).add(b.mul(height.dFdy()))
-      .mul(det.sign()).div(det.abs().max(.0000001)).clamp(-.38,.38)
+    // Derive only the smooth UV basis in screen space. Differencing a
+    // sampled height directly changes the normal each time a pixel crosses
+    // a derivative quad. Mipmapped slopes remain attached to the surface.
+    const slope=floor ? vec3(gradient.x,0,gradient.y) :
+      a.mul(dot(gradient,metres.dFdx())).add(b.mul(dot(gradient,metres.dFdy())))
+        .mul(det.sign()).div(det.abs().max(.0000001)).clamp(-.32,.32)
     const n=normalize(normal.sub(slope)).toVar()
     const key=normalize(vec3(-.47,.76,-.57))
     const h=normalize(v.add(key))
     const nh=dot(n,h).saturate(), nv=dot(n,v).saturate(), nl=dot(n,key).saturate()
     // Smith visibility, GGX distribution and Schlick Fresnel. Preserve the
     // artist's broad ink shadows while returning HDR energy to the glare pass.
-    const a2=rough.pow2().pow2()
+    const footprint=max(dx.length(),dy.length())
+    const filtered=rough.max(smoothstep(.008,.16,footprint).mul(.24).add(.19))
+    const a2=filtered.pow2().pow2()
     const distribution=a2.div(nh.pow2().mul(a2.sub(1)).add(1).pow2().mul(Math.PI))
     const f0=mix(.04,.61,metal)
     const fresnel=mix(f0,1,dot(v,h).saturate().oneMinus().pow(5))
