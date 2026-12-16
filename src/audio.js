@@ -411,6 +411,13 @@ export class Soundscape {
         rush(2800, 280, .35, .33, 0, .055, 2.2)
         tone(720, 230, .32, .085, 0, 'sine', .046)
         break
+      case 'deflect':
+        // Falling metallic doublet, distinct from the player's rising parry.
+        rush(6100, 1800, .093, .33)
+        tone(1220, 330, .118, .135, 0, 'triangle')
+        ring(92, .16, 0, .44)
+        ring(85, .12, .061, .47)
+        break
       case 'parry':
         rush(4700, 620, .29, .38)
         ring(81, .21)
@@ -439,6 +446,11 @@ export class Soundscape {
         rush(1640, 600, .157, .183, 0, .024)
         rush(630, 131, .324, .482, .018, .079)
         tone(137, 71, .238, .123, .032, 'sine', .07)
+        break
+      case 'punchHit':
+        tone(217, 64, .196, .29)
+        rush(1350, 240, .118, .31)
+        rush(460, 118, .158, .25, .009)
         break
       case 'kickHit':
         tone(159, 45, .432, .389)

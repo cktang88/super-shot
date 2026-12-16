@@ -19,7 +19,7 @@ import { Title } from './title.js'
 import { Soundscape } from './audio.js'
 import { Take } from './replay.js'
 import { objectProfiles } from './objects.js'
-import { gear, dashCooldown } from './game.js'
+import { gear, dashCooldown, guardCooldown } from './game.js'
 import { arenas, loadouts, campaign } from './levels.js'
 import { fallDuration,resetDuration } from './fall.js'
 import { View } from './view.js'
@@ -35,8 +35,14 @@ const load = () => {
   try { return JSON.parse(localStorage.getItem('last-shot')) ?? {} }
   catch { return {} }
 }
+const difficulties = [
+  { name:'Rookie', lives:'4 lives', hint:'No blue suits. More room to learn the timing.' },
+  { name:'Standard', lives:'2 lives', hint:'Occasional blue suits can deflect a shot or throw.' },
+  { name:'Expert', lives:'1 life', hint:'More blue suits. Each can deflect a shot or throw.' },
+]
 const settings = { quality:'auto', optics:true, master:84, music:58, sensitivity:50, shake:true, difficulty:1,
   muted:false, scores:{}, clears:{}, ...load() }
+if (!Number.isInteger(settings.difficulty) || !difficulties[settings.difficulty]) settings.difficulty=1
 const save = () => {
   try { localStorage.setItem('last-shot',JSON.stringify(settings)) } catch {}
   audio.volume(settings.muted ? 0 : settings.master/100,settings.music/100)
@@ -50,7 +56,7 @@ let mode = 'menu', screen = '', level = 0, stage = 0, endless = false, shuffle =
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 let tape, playback, endHold=0,cutTime=0
 let game,title,last = 0, focus = -1, locked = false
-let messageEnd = 0, noticeEnd = 0, damage = 0, hit = 0
+let blueHintEnd = 0, messageEnd = 0, noticeEnd = 0, damage = 0, hit = 0
 const keys = new Set()
 const input = { x:0,z:0,fire:false,crouch:false }
 let dragX=0,dragZ=0
@@ -72,6 +78,11 @@ const range = (id,title,min=0) => `<label>${title}<div><input type="range" name=
 const select = (id,title,options) => `<label>${title}<select name="${id}">${options.map(([v,label]) =>
   `<option value="${v}" ${v===settings[id]?'selected':''}>${label}</option>`).join('')}</select></label>`
 const fmt = n => n.toLocaleString('en-US')
+
+function difficultyHint() {
+  const hint = difficulties[settings.difficulty].hint
+  return mode==='pause' ? hint+' Changes apply on restart or your next run.' : hint
+}
 
 function show(name) {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
@@ -109,20 +120,23 @@ function show(name) {
     case 'controls': {
       const binds = touch ? [['Left stick','Move'],['Swipe','Look'],['Fire','Fire or strike'],['Toss','Throw item'],['Grab','Take or disarm'],['Parry','Punch or reflect'],['Kick','Kick or break glass'],['Dash','Dodge'],['Jump','Vault cover']] :
         [['W A S D','Move'],['Mouse','Look'],['Left click','Fire or strike'],['Q / RMB','Throw item'],['V','Kick or break glass'],['E','Take or disarm'],['F','Punch or reflect'],['Shift','Dash'],['Space','Jump'],['C','Crouch'],['R','Retry'],['Esc','Pause'],['↑ ↓ ← →','Keyboard aim']]
-      html = heading('How to play')+`<p>Take out each crew. Stand still to slow time. Moving and attacking speed it up again.</p>
+      html = heading('How to play')+`<p>Stand still to slow time. Lead moving targets and parry red shots. No reloads. Move close to catch an item in midair.</p>
         <div id="binds">${binds.map(([k,v])=>`<div><kbd>${k}</kbd>${v}</div>`).join('')}</div>
-        <p>Enemies form over five seconds. White arrows mark hidden entrances. Black suits resist disarms until the first hit. All shots travel at the same speed. Lead moving targets and parry red shots. No reloads. Move close to catch an item in midair.</p>
+        <p>Punches and kicks stagger or disarm without killing. Allow time to wind up and recover. Only the Blade and Disc can kill when thrown.</p>
+        <p>White arrows mark entrances. Enemies take five seconds to form. Black suits resist disarms until their armor breaks.</p>
+        <p><strong class="blue">Blue suits</strong> deflect one shot or throw. Strike while their blue bar refills. Melee bypasses their guard.</p>
         ${action('gear','Loadout guide  →')}`
       break
     }
     case 'gear':
       html = heading('Loadout')+'<p>Grab a mug, soda can, handset, book, brick or stapler. Press '+(touch?'Fire or Toss':'left click or Q')+' to throw it. Mugs shatter on impact.</p><div id="catalog">'+
-        ['Five shots','A wide burst','Hold for automatic fire','Pierces multiple targets','Slash and reflect','Staggers a whole group','Disarm, then strike again','Throw for a burst on impact','Curves back to your open hand'].map((text,i)=>
+        ['Five shots','Fires in a cone','Hold for automatic fire','Pierces multiple targets','Slash, reflect or throw','Sweeping strike','Stagger or disarm','Staggers a group','Returns to your open hand'].map((text,i)=>
           `<div><strong>${Object.values(gear)[i].name}</strong>${text}</div>`).join('')+'</div>'
       break
     case 'settings':
       html = heading('Settings')+
-        (mode==='menu'?select('difficulty','Difficulty',[[0,'Rookie · 4 lives'],[1,'Standard · 2 lives'],[2,'Expert · 1 life']]):'')+
+        select('difficulty','Difficulty',difficulties.map(({name,lives},i)=>[i,name+' · '+lives]))+
+        `<p id="difficultyHint" aria-live="polite">${difficultyHint()}</p>`+
         select('quality','Graphics',[['auto','Automatic'],['high','High'],['medium','Medium'],['low','Low']])+
         range('sensitivity', 'Look sensitivity',5)+range('master','Master volume')+range('music','Music')+
         `<label>Camera shake<input type="checkbox" name="shake" ${settings.shake?'checked':''}></label>
@@ -130,7 +144,7 @@ function show(name) {
         <p>Print effects add grain, halftone and subtle lens distortion. Medium and High add glare, sunbeams, indirect light and metal reflections. High adds ambient occlusion.</p>`
       break
     case 'pause':
-      html = `<small>${arenaName} · ${stageLabel()} &nbsp; / &nbsp; Wave 0${game.wave}</small><h2>Paused</h2>`+
+      html = `<small>${arenaName} · ${stageLabel()} &nbsp; / &nbsp; ${difficulties[game.difficulty].name} · Wave 0${game.wave}</small><h2>Paused</h2>`+
         primary('resume','Resume')+action('retry','Restart')+action('controls','How to play')+
         action('settings','Settings')+action('home','Main menu')
       break
@@ -257,13 +271,15 @@ panel.addEventListener('input',e=>{
   if (!el.name) return
   settings[el.name] = el.type==='checkbox' ? el.checked : el.name==='quality' ? el.value : Number(el.value)
   if (el.name==='master') settings.muted=false
+  if (el.name==='difficulty') change($('#difficultyHint'),difficultyHint())
   if (el.type==='range') el.nextElementSibling.textContent = el.value
   save()
 })
 
 
-function toast(text,duration=.88) {
+function toast(text,duration=.88,deflected=false) {
   $('#toast').textContent = text
+  $('#toast').classList.toggle('deflected',deflected)
   messageEnd = game.real + duration
 }
 function notice(text) {
@@ -281,10 +297,12 @@ function event(name,data) {
     case 'hit': hit = .18; toast(data.armor?'Armor broken':'Armor cracked'); break
     case 'kill': hit=.25; if(data.style) toast(data.style); break
     case 'catch': if(!data.ground) toast('Air catch'); break
+    case 'punchHit':
     case 'kickHit':
       if(data.disarmed) toast('Disarmed')
       break
     case 'disarm': toast('Disarmed'); break
+    case 'deflect': toast('Deflected',.66,true); break
     case 'parry': toast('Reflected'); break
     case 'cancel': toast('Intercepted'); break
     case 'wave': notice('Wave '+game.wave); break
@@ -322,7 +340,7 @@ function start(retry=false) {
   const reset=retry && !reduced.matches
   mode = 'loading'
   show(reset?'':'loading')
-  damage=hit=messageEnd=noticeEnd=0
+  damage=hit=blueHintEnd=messageEnd=noticeEnd=0
   audio.play('start')
   requestAnimationFrame(()=>requestAnimationFrame(async()=>{
     try {
@@ -443,8 +461,12 @@ function updateHud(dt,target) {
     change(button,target?.action || 'Grab')
     button.classList.toggle('available',!!target)
   }
+  if (!blueHintEnd && (g.warnings.some(w=>w.deflector) || g.enemies.some(e=>e.deflector && !e.dead))) {
+    blueHintEnd = g.real+5
+  }
   let tip = ''
   if (!ammo) tip=touch?'Toss empty weapon':'Right click   /   Throw empty weapon'
+  else if (g.real<blueHintEnd) tip='Blue suits  ·  Deflect one shot or throw'
   else if (throwable && !touch) tip='Click or Q  ·  Throw'
   else if (g.real<9 && (g.warnings.some(w=>w.armored) || g.enemies.some(e=>e.armored))) tip='Black suit  ·  Hit once to break armor'
   else if (g.wave===1 && g.real>=3.1 && g.real<7.6 && !g.kills) tip='Shots travel slowly  ·  Lead moving targets'
@@ -452,6 +474,23 @@ function updateHud(dt,target) {
   else if (g.real < 14 && g.kills===1 && !touch) tip = 'Stand still to slow time  ·  F Parry'
   else if (kind==='fists' && !target) tip=touch?'Strike to disarm':'Click Punch  ·  V Kick  ·  E Disarm'
   change($('#tip'),target?.action==='Catch' ? '' : tip)
+  // Tie recovery to each visible suit in world time, including during slow motion.
+  const guards = $('#guards')
+  let active=0
+  for (const e of g.enemies) {
+    if (!e.deflector || e.dead || !e.guard) continue
+    const head=e.pos.clone()
+    head.y+=1.72
+    if (!g.space.clear(g.eye,head) || g.scenery.obstructs(g.eye,head)) continue
+    head.y+=.48
+    head.project(view.camera)
+    if (Math.abs(head.x)>=1 || Math.abs(head.y)>=1 || Math.abs(head.z)>=1) continue
+    const bar=guards.children[active++] || guards.appendChild(document.createElement('i'))
+    bar.style.left=(head.x+1)*50+'%'
+    bar.style.top=(1-head.y)*50+'%'
+    bar.style.setProperty('--recovery',clamp(1-e.guard/guardCooldown))
+  }
+  while (guards.children.length>active) guards.lastChild.remove()
   // Directional cues mark off-screen attacks and hidden entrances.
   const danger = $('#danger')
   // The projection's x scale is the reciprocal of tan(horizontal FOV / 2).

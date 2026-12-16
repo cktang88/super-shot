@@ -10,6 +10,7 @@
   --fire:#dc2410;
   --vermillion:#b61c0b;
   --ink:#14100d;
+  --cobalt:#143e88;
   --mono:'IBM Plex Mono',monospace;
   --grain:url(./art/paper.svg);
   --brush:url(./art/brush.svg) center / 100% 100% no-repeat;
@@ -124,6 +125,8 @@ h2:after{content:"";position:absolute;inset:auto -8% -.13em -1%;height:.12em;bac
 #panel input{accent-color:var(--vermillion)}
 #panel input[type=range]{width:100%;min-width:32px}
 #panel select{background:var(--ivory);padding:.24em;border:1px solid var(--ink);font-size:.91em}
+.blue,#panel #difficultyHint{color:var(--cobalt)}
+#panel #difficultyHint{font-size:.86em;margin:.45em 0 .58em}
 #binds{display:grid;grid-template-columns:1fr 1fr;gap:.69em .8em;margin:1.5em 0}
 #binds div{display:flex;align-items:center;gap:.5em}
 #binds kbd{font-size:.71em;padding:.14em .45em;background:var(--ink);color:var(--ivory);white-space:nowrap}
@@ -158,6 +161,12 @@ body[data-panel=controls] #panel{width:min(92vw,585px)}
   .row{gap:2.7%;font-size:clamp(13px,4vw,17px)}
   .row button{flex:1;justify-content:center;padding:.72em 0}
   #binds{font-size:.84em}
+}
+@media(max-width:480px){
+  body:is([data-panel=settings],[data-panel=controls]) #panel{font-size:clamp(16px,2.1vh,19px);padding:5vw}
+  body:is([data-panel=settings],[data-panel=controls]) .back{float:right;margin:0}
+  body:is([data-panel=settings],[data-panel=controls]) h2{font-size:2em}
+  #binds{margin:1em 0}
 }
 @media(max-width:380px){#binds{grid-template-columns:1fr}}
 .total{font-size:2.2em;color:var(--vermillion)}
@@ -221,6 +230,10 @@ body[data-panel=loading] h2{margin:.2em auto .25em}
 #toast{top:35%;font-size:1.16em;isolation:isolate}
 #toast:before,#notice:before{inset:-.32em -.92em -.35em -.62em;background:var(--vermillion)}
 #tip{top:var(--edge);translate:-50% 0;background:var(--paper);border:1px solid var(--ink);color:var(--ink);padding:.46em .8em;box-shadow:2px 2px var(--ink)}
+#toast.deflected:before{background:var(--cobalt)}
+#guards{inset:0;overflow:hidden}
+#guards i{position:absolute;translate:-50% -100%;transform:skewX(-18deg);width:2.6em;height:.36em;background:var(--ivory);border:1px solid var(--ink);box-shadow:1px 1px var(--ink)}
+#guards i:before{content:"";display:block;height:100%;background:var(--cobalt);transform:scaleX(var(--recovery));transform-origin:left}
 #notice{top:24%;font-size:2.45em}
 #notice:before{background:var(--ink)}
 @media(max-width:920px),(pointer:coarse){
