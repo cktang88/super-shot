@@ -40,7 +40,10 @@ try {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1, reducedMotion: 'reduce' })
   // Supply the standalone build directly. This also works on browsers that
   // disallow file URLs and requires no separate development server.
-  if (local) await page.route(source, route => route.fulfill({ path: html, contentType: 'text/html' }))
+  // The standalone bundle exceeds Chromium's inspector body cache. Hash
+  // exactly the same bytes that we give the browser in the local route.
+  const bundle = local ? await readFile(html) : null
+  if (local) await page.route(source, route => route.fulfill({ body: bundle, contentType: 'text/html' }))
   const errors = []
   page.setDefaultTimeout(180_000)
   page.on('pageerror', e => errors.push(e.message))
@@ -73,7 +76,7 @@ try {
   console.log('Loading', source)
   const response = await page.goto(source, { waitUntil: 'domcontentloaded' })
   if (!response?.ok()) throw Error('Source unavailable ' + response?.status())
-  const buildHash = sha256(await response.body())
+  const buildHash = sha256(bundle ?? await response.body())
   await page.evaluate(async () => { await document.fonts.ready })
   console.log('Opening Rooftop Level 1 at', quality)
   await page.waitForFunction(() => window.captureReady || document.body.dataset.panel === 'error',
