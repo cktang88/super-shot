@@ -463,7 +463,7 @@ export class Game {
     this.emit('armor',{pos:pos?.clone() ?? up(e.pos,1.23-prone(e)),dir:dir.clone(),enemy:e})
   }
 
-  hit(e, dir, strength = 1, style = '', contact) {
+  hit(e, dir, strength = 1, style = '', contact, projectile) {
     if (e.dead) return
     if (e.armored && contact?.zone!=='shirt' && contact?.zone!=='head') return this.block(e,dir,contact?.pos)
     if (e.boss && defend(this,e,dir,contact?.pos ?? up(e.pos,1.3),style==='Reversal')) return
@@ -497,7 +497,7 @@ export class Game {
     this.bestCombo = Math.max(this.bestCombo, this.combo)
     this.score += (style ? 150 : 100) * Math.min(8, this.combo)
     this.stop = .047
-    this.emit('kill', { pos, dir, enemy: e, style })
+    this.emit('kill', { pos, dir, enemy: e, style, projectile })
   }
 
   // Rank with both view angle and distance so a tumbling item can be caught
@@ -999,7 +999,7 @@ export class Game {
         return
       }
       const piercing = b.kind === 'lance'
-      this.hit(e,b.dir,piercing || b.reflected ? 2 : 1,b.reflected ? 'Reversal' : piercing ? 'Pierce' : '',contact)
+      this.hit(e,b.dir,piercing || b.reflected ? 2 : 1,b.reflected ? 'Reversal' : piercing ? 'Pierce' : '',contact,b)
       if (!piercing || contact?.zone==='coat') { b.remove = true; return }
     }
     for (const other of this.bolts) {
