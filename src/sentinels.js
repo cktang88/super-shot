@@ -310,8 +310,8 @@ function pointDown(bone, to) {
   zAxis.crossVectors(xAxis, yAxis)
   bone.quaternion.setFromRotationMatrix(frame.makeBasis(xAxis, yAxis, zAxis))
 }
-function solve(upper, lower, tip, bend, leg) {
-  const a = leg ? .451 : .313, b = leg ? .447 : .349
+function solve(upper, lower, tip, bend, leg, cuff=0) {
+  const a = leg ? .451 : .313, b = leg ? .447 : .349-cuff
   dir.subVectors(tip.position, upper.position)
   const dist = dir.length()
   dir.normalize()
@@ -325,6 +325,9 @@ function solve(upper, lower, tip, bend, leg) {
   tip.position.copy(upper.position).addScaledVector(dir, length)
   pointDown(upper, lower.position)
   pointDown(lower, tip.position)
+  // During a block, solve to the cuff and extend the hand along the
+  // forearm. The wrist stays a full segment length from the elbow.
+  if(cuff) tip.position.addScaledVector(dir.subVectors(tip.position,lower.position).normalize(),cuff)
 }
 
 const pole = new V(), offset = new V()
@@ -363,7 +366,7 @@ export function createSentinel(kind = 'ranger') {
     id = 0, time = 0, clothTime=time, windStrength=1, phase = 0, speed = 0, charge = 0, attack = 0,
     stun = 0, armed = true, armored = false, aim = 0, death = 0, strafe = 0, melee = fast || heavy, pose, collapse,
     kind: item = 'pulse', gait, reel, pickup, pos, dead = death>0, firingPose,
-    deflector = false, guard = 0, guardPrep = 0, knockdown,
+    deflector = false, guard = 0, guardPrep = 0, guardPoint, knockdown,
   } = {}) {
     if(dead && down && knockdown) {
       // Break the ink silhouette apart exactly where it was struck.
@@ -390,7 +393,7 @@ export function createSentinel(kind = 'ranger') {
     const turn = gait?.turn ?? 0, look = gait?.look ?? 0
     // A parry interrupts a charge instantly in the simulation. Preserve
     // its last visual pose so the wrists never jump back to idle first.
-    const blocking=deflector && !dead && !stun && guard>previousGuard
+    const blocking=deflector && !dead && !stun && !guardPoint && guard>previousGuard
     previousGuard=guard
     if (blocking || (dead && !wasDead) || stun>previousStun) {
       reaction={focus:previousFocus,strafe:previousStrafe,blocking}
@@ -415,12 +418,16 @@ export function createSentinel(kind = 'ranger') {
     // The guard clock is normalized to one on impact and zero at ready.
     // Twist into the raised sleeve, sweep out and settle well before
     // the cuff markings return. Stagger and falls override the gesture.
-    const block = !deflector || dead || stun || pickup ? 0 : guard>0 ? 1-ramp((elapsed-.112)/.159) : guardPrep
+    const block = !deflector || dead || stun || pickup ? 0 : guardPoint ? guardPrep : guard>0 ? 1-ramp((elapsed-.112)/.159) : guardPrep
     // Cross the chest at impact. Finish the arc as the spent trail
     // leaves the hand, including when a close hit skips anticipation.
     if (!guard) prepared=ramp((guardPrep-.4)/.6)
     const sweep=guard>0 ? (1-prepared)*ramp((elapsed-.063)/.091)+
       prepared*(.36+.64*ramp(elapsed/.105)) : .36*prepared
+    const tracked=guardPoint && block
+    const low=tracked ? 1-ramp((guardPoint.y-.05)/1.27) : 0
+    const high=tracked ? ramp((guardPoint.y-1.56)/.56) : 0
+    const followGuard=tracked && guard ? ramp((elapsed-.021)/.094) : 0
     guardState.value.set(Number(deflector),1-ramp(guard/.12))
     const move = speed * (1 - stun) * (1 - death)
     const close = melee || !armed
@@ -479,6 +486,12 @@ export function createSentinel(kind = 'ranger') {
       h, (base?.z ?? 0) + .115*lunge - .24*fall - .037*back - .089*dip)
     hip.rotation.set(.065, (base?.yaw ?? .22*sway-.13) + .025*balance + .26*twist,
       (base?.roll ?? .06*sway) - .14*fall)
+    if(tracked) {
+      // Bend the knees for a low block. The stance and gaze return
+      // to locomotion together as the deflecting cuff follows through.
+      offset.set(guardPoint.x*.48,.916-.553*low+.059*high,-.16*low+.074*high)
+      hip.position.lerp(offset,block)
+    }
     torso.position.copy(hip.position)
     const wind = !armed ? leading*(.27*focus-.42*lunge) :
       maul ? -.16-.12*focus+.41*lunge : close ? .06-.46*focus+.41*lunge : -.21-.09*focus
@@ -487,7 +500,11 @@ export function createSentinel(kind = 'ranger') {
       .074*kick - (reel ? .47*back-.38*brace : .6*stun) + .35*stagger - 1.05*fall,
       1.07*twistStep + .71*twist + wind + look*.48 + turn*.068 + .042*balance + .5*stagger + .78*fall,
       roll,'YXZ')
-    if (block) {
+    if(tracked) {
+      torso.rotation.x+=block*(.12+.97*low+.22*high-torso.rotation.x)
+      torso.rotation.y+=block*(-.32+.48*followGuard-torso.rotation.y)
+      torso.rotation.z+=block*(.16*high-.08*low-torso.rotation.z)
+    } else if (block) {
       torso.rotation.x-=.118*block
       torso.rotation.y+=(.47-.81*sweep)*block
       torso.rotation.z+=.14*block
@@ -503,6 +520,10 @@ export function createSentinel(kind = 'ranger') {
       look + .77*twist + .092*glance - .115*focus*Number(close) + .7*fall,
       roll*.39 - (close ? .061*focus : .052+.038*focus) - .095*kick + .032*turn,'YXZ')
 
+    if(tracked) {
+      head.rotation.x+=block*(.61*low-.32*high-head.rotation.x)
+      head.rotation.y+=block*(.62*guardPoint.x-head.rotation.y)
+    }
     if(pickup) head.rotation.x+=(.92-head.rotation.x)*dip
     react(HIP)
     react(CHEST)
@@ -618,8 +639,16 @@ export function createSentinel(kind = 'ranger') {
           // starting point. Using the displaced hand doubles the turn.
           carried.position.copy(hand.position)
           carried.quaternion.copy(hand.quaternion)
-          offset.set(-.296,h+.253,.349)
+          offset.set(-.296,hip.position.y+.253,.349)
           rollPose.set(.52,-.19,-.19,'YXZ')
+        } else if(tracked) {
+          // Place the end of the sleeve just across the impact point.
+          // Sweep outward only after the contact frame.
+          offset.copy(guardPoint)
+          offset.x+=.33*followGuard
+          offset.y=max(.076,offset.y-.09*followGuard)
+          offset.z+=.04*followGuard
+          rollPose.set(-.84+.68*low,-.75+.54*followGuard,.16,'YXZ')
         } else {
           offset.set(-.097+.568*sweep,h+.685-.107*sweep,.398+.116*sin(sweep*PI))
           rollPose.set(-1.19+.42*sweep,-.85+1.33*sweep,-.71+.86*sweep,'YXZ')
@@ -686,8 +715,16 @@ export function createSentinel(kind = 'ranger') {
       pole.set(side*out,-max(.21,offset.z),min(-.06,offset.y))
       pole.applyQuaternion(torso.quaternion)
       collapse?.arm(pole,i,arm,hand,torso)
-      solve(arm,wrist,hand,pole,false)
+      const cuff=tracked && i===1 ? .047*block*(1-high)*ramp((guardPoint.y-.076)/.1) : 0
+      if(tracked && i===1) arm.position.y+=.064*high*block
+      solve(arm,wrist,hand,pole,false,cuff)
       down?.palm(i,wrist,hand)
+      if(tracked && i===1) {
+        // Preserve the forearm axis through the changing block height.
+        offset.subVectors(hand.position,wrist.position).normalize()
+        grip.setFromUnitVectors(pole.set(0,0,1),offset)
+        hand.quaternion.slerp(grip,block)
+      }
       // The sleeve head follows the shoulder but not the axial twist of
       // the arm, preventing it from rolling over during the support gesture.
       const cap = joints[CAP + i]

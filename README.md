@@ -86,7 +86,7 @@ Choose **Settings → Difficulty** from the main or pause menu. A change during 
 
 ![Three suit types in a staged rooftop gameplay view. A cobalt defender stands between a red and an armored black suit.](docs/defender.webp)
 
-**Blue suits** deflect one projectile or thrown item. Their ivory cuff markings darken and the blue bar refills over **1.65 world seconds**. A spread or a quick follow-up can get past the guard. Melee bypasses it, and a staggering opponent cannot deflect. Blue suits never have black-suit armor.
+**Blue suits** turn toward an incoming projectile or thrown item. Watch the ivory cuff rise or dip to meet it. The suit can deflect one contact at a time. Their ivory cuff markings darken and the blue bar refills over **1.65 world seconds**. A spread or a quick follow-up can get past the guard. Melee bypasses it, and a staggering opponent cannot deflect. Blue suits never have black-suit armor.
 
 ### Retry and replay
 

@@ -678,7 +678,10 @@ export class Game {
       e.death += Math.max(dt, this.stop ? 0 : elapsed * .53) / .24
       return
     }
-    if(e.guard) e.guard=dec(e.guard,dt)
+    if(e.guard) {
+      e.guard=dec(e.guard,dt)
+      if(!e.guard) e.guardContact=null
+    }
     if(e.knockdown) {
       e.knockdown.time+=dt
       e.stun=clamp(1-e.knockdown.time/knockdownTime)
@@ -778,6 +781,8 @@ export class Game {
   deflect(e,pos,dir) {
     if(!e.deflector || e.guard || e.stun || e.pickup) return false
     e.guard=guardCooldown
+    // Keep this independent of the spent trail or rebounding prop.
+    e.guardContact=pos.clone().sub(e.pos)
     e.attack=e.charge=e.burst=0
     e.lock=e.flyby=null
     e.wait=Math.max(e.wait,.36)
