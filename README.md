@@ -143,7 +143,7 @@ Each cell shows **chance of any event / chance of a second event given the first
 | Flat arc | Thrown items drop 80% less. |
 | Travel light | Only guns can be thrown. |
 | Bottomless | Your guns have unlimited ammo. |
-| Hands off | Keep a pistol with unlimited ammo. Melee is disabled. |
+| Hands off | Keep a pistol with unlimited ammo. Melee, grabs and disarms are disabled. |
 | Street fight | Enemies carry bats and blades. |
 | Pistols only | Everyone gets pistols. |
 | Shotguns only | Everyone gets shotguns. |
@@ -213,6 +213,7 @@ Open [localhost on port 3000](http://localhost:3000/).
 | `npm run build` | Replaces `dist/` with the static site |
 | `npm run preview` | Serves the built site locally |
 | `npm run package` | Builds the site and creates `dist/Last-Shot.html` for offline play with embedded assets, music, fonts and license notices |
+| `node tools/check-hud.mjs` | Checks the packaged boss HUD against touch controls at eight phone sizes. Requires Playwright and Chromium. |
 
 ## Development and references
 
