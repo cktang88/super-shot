@@ -660,8 +660,9 @@ function works(b,rand) {
         for(const x of [i-.408,i+.408]) for(const y of [.143,h-.197])
           b.panel(x,y,.053,.034,.034,ink)
       }
-      b.box(-2.48,1.12,0,.08,2.24,.14,steel)
-      if(z===7) b.box(2.48,1.12,0,.08,2.24,.14,steel)
+      b.box(0,-.018,0,5,.079,.138,steel)
+      b.box(-s*2.48,1.12,0,.08,2.24,.14,steel)
+      if(z===7) b.box(s*2.48,1.12,0,.08,2.24,.14,steel)
       b.box(0,2.12,.02,5,.093,.12,amber)
       b.box(0,h-.097,.064,4.96,.098,.072,steel)
       if(!open){
@@ -681,6 +682,7 @@ function works(b,rand) {
       for(let j=0;j<7;j++) {
         const y=.13+j*.185
         b.box(0,y,0,5.35,.15,1.02,wood)
+        for(const x of [-1.81,0,1.81]) b.box(x,y-(j ? .095 : .106),0,.186,j ? .042 : .078,.95,'#876249')
         for (let k=-2;k<=2;k++) b.panel(k*1.037,y,.516,1.03,.123,'#dbb992')
       }
       for(const x of [-1.84,1.84]) b.box(x,.644,0,.073,1.34,1.06,ink)

@@ -782,18 +782,16 @@ function screen(b,[x,z,w,d,h],index,parent) {
       if(index===0) {
         // Cedar slats over an opaque acoustic barrier. The grain varies
         // with each board and stays on the face of its own plank.
-        const count=Math.ceil(width/.15), step=width/count
+        const count=Math.ceil(width/.196), step=width/count
         const rings=randomGenerator(481+Math.floor((x+21)*222+z*351))
         for(let i=0;i<count;i++) {
           const u=(i+.5)*step-width*.5
-          b.box(u,h*.5,face-.018,step-.008,h-.22,.031,['#af9481','#b9a28d',timber,'#baa08a'][i%4],.003)
-          b.panel(u-step*.5+.01,(h+.044)*.5,face+.001,.009,h-.24,'#d9bd9f')
-          b.panel(u+step*.5-.011,(h+.044)*.5,face+.001,.011,h-.24,'#775b49')
+          b.box(u,h*.5,face-.018,step-.016,h-.22,.031,['#af9481','#b9a28d',timber,'#baa08a'][i%4])
           // Long tapered fibres, with short ivory cuts and dry brush ends.
           for(let j=0;j<3;j++){
-            const t=u+step*(rings()-.5)*.81, a=.17+rings()*.7*h
+            const t=u+step*(rings()-.5)*.67, a=.17+rings()*.7*h
             const length=Math.min(h-.15-a,rings()*.86+.08)
-            const inkWidth=.004+rings()*.009
+            const inkWidth=.008+rings()*.014
             const taper=(rings()-.5)*.008
             b.face([[t,a,face],[t+inkWidth,a+length*.26,face],
               [t+taper,a+length,face]],j%3 ? '#8b684f' : '#d2b28e')
@@ -1237,7 +1235,7 @@ function platform(parent,b,X) {
         b.box(k*.75,.47,-.19,.706,.64,.18,'#7496b4',.092)
         b.box(k*.75,.15,.039,.713,.139,.59,'#7496b4',.095)
       }
-      for (const s of [-1,1]) b.box(s*1.42,-.125,0,.12,.25,.45,steel)
+      for (const s of [-1,1]) b.box(s*1.42,-.114,0,.129,.164,.45,steel)
     })
   })
 }
@@ -1307,7 +1305,13 @@ function utilityRoom(parent,b,map,index) {
       b.box(X+1.88,-14.2,-10.5+j*4.1,3.46,27.69,.43,ink)
       b.box(X+1.88,-.211,-10.5+j*4.1,3.5,.458,.454,silver)
     }
-    b.box(X+1.84,-1,-2.3,3.32,2.56,17.44,silver)
+    // Dark paving and the seat plinths break up the pale slab under
+    // the canopy. Joint lines run between the structural bays.
+    b.box(X+1.84,-1,-2.3,3.32,2.56,17.44,steel)
+    for(let k=-8;k<=8;k++) b.box(X+1.84,.291,-2.3+k*1.022,3.31,.026,.996,k%2?'#666e70':'#575e62')
+    for(let i=-1;i<=1;i++) b.box(X+1.852,.323,-2.3+i*4.54,.71,.051,3.36,ink)
+    for(const y of [.92,1.38]) b.box(X+3.377,y,-2.3,.082,.073,16.39,steel)
+    for(let k=-7;k<=7;k+=2) b.box(X+3.377,.836,-2.3+k*1.025,.076,1.102,.084,steel)
     return
   }
   if (index===2) {
