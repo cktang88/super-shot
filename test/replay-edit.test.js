@@ -78,3 +78,17 @@ test('reduced motion omits the special cuts and preserves recorded results',()=>
   assert.equal(replay.game.kills,1)
   assert.equal(replay.game.finished,'won')
 })
+
+test('a shattered rooftop pane leaves the high planter rail between the lens and player',()=>{
+  const game=new Take(0,1,false,false).create()
+  game.pos.set(-.29,0,-6.93)
+  game.yaw=.40
+  for(const prop of game.scenery.objects) if(prop.kind==='glass') prop.intact=false
+  const rig=new ReplayCamera(false),camera=new PerspectiveCamera(60,16/9,.045,180)
+  rig.update(game,camera,{at:0},1/60)
+  const eye=up(game.pos,1.45)
+  const ray=camera.position.clone().sub(eye)
+  const t=(-5.4-eye.z)/ray.z
+  assert.ok(t<0 || t>1 || eye.y+ray.y*t>2.11)
+  assert.ok(camera.position.distanceTo(eye)>1.6)
+})

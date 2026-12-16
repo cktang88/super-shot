@@ -1,11 +1,20 @@
 import { MathUtils } from 'three/webgpu'
-import { clamp, up, vec } from './space.js'
+import { clamp, clip, up, vec } from './space.js'
 
 const { sin, cos }=Math
 const { smoothstep, lerp }=MathUtils
 const wrap=yaw=>Math.atan2(sin(yaw),cos(yaw))
-function room(g,start,offset,r=.15) {
-  return clamp(Math.min(g.space.trace(start,offset,r),g.scenery.first(start,offset,r)?.t ?? 1))
+function room(g,start,offset) {
+  // Use the fractional distance for the boom. Breakable scenery returns
+  // a world point, while the solid map already returns a fraction.
+  const solid=g.space.trace(start,offset,.15)
+  const obstacle=g.scenery.first(start,offset,.15)
+  let limit=obstacle ? Math.min(solid,obstacle.point.distanceTo(start)/Math.max(.001,offset.length())) : solid
+  for(const box of g.map.cameraObstacles ?? []) {
+    const t=clip(start,offset.x,offset.y,offset.z,box,.15)
+    if(t>0) limit=Math.min(limit,t)
+  }
+  return clamp(limit)
 }
 
 // Pick one camera rail for the whole flight. Testing only the current
@@ -21,7 +30,7 @@ function flightRail(g,{from,to,distance},portrait) {
     const n=Math.ceil(distance*4),samples=[]
     for(let i=0;i<=n;i++) {
       const point=from.clone().lerp(to,i/n)
-      samples.push(room(g,point,arm(smoothstep(i/n,.18,1)),.09))
+      samples.push(clamp(g.space.trace(point,arm(smoothstep(i/n,.18,1)),.09)))
     }
     // A launch against a wall has little room behind it. Let the rail
     // extend gradually as the shot clears it, braking ahead of obstacles.
@@ -100,7 +109,7 @@ export class ReplayCamera {
       const close=smoothstep(t,.18,1)
       const hold=smoothstep(at,chase.at,chase.at+.4)
       const offset=arm(close).addScaledVector(axis,.18*hold)
-      camera.position.copy(point).addScaledVector(offset,Math.min(clearance,room(game,point,offset,.065)))
+      camera.position.copy(point).addScaledVector(offset,Math.min(clearance,game.space.trace(point,offset,.065)))
       const look=point.clone().addScaledVector(axis,Math.min(1.22,point.distanceTo(to)))
       look.lerp(up(chase.point,.16),.9*close)
       camera.lookAt(look)

@@ -83,6 +83,9 @@ const jambs=new Set([...gardenHouse.posts,...ticketHall.posts,...lobby.posts])
 export const maps = [
   {
     bounds: [11, 13],
+    // The nursery rail and suspended pots remain after the glass breaks.
+    // Only the replay camera needs clearance around the hanging leaves.
+    cameraObstacles: [[0,-5.4,7.54,.45,.63,1.48]],
     boxes: [
       [-5.6, 6.6, 2.1, 1.5, 1.05], [5.4, 7.5, 1.8, 1.8, 3.9],
       [-7.5, 0.4, 2, 2, 4.6], [7.5, 0.4, 2, 2, 4.6],
