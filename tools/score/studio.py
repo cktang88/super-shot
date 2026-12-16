@@ -1,4 +1,4 @@
-"""Offline instruments for Last Shot. No audio samples or soundfonts are used."""
+"""Offline instruments for Last Shot. Layered synthesis and chamber recordings."""
 from functools import lru_cache
 from pathlib import Path
 import subprocess
@@ -6,6 +6,7 @@ import subprocess
 import numpy as np
 from numpy import pi, sin, exp, tanh
 from scipy import signal
+import chamber
 
 SR = 44100
 tau = 2*pi
@@ -209,7 +210,10 @@ class Studio:
         target = self.low if bass else self.instruments
         send = 0 if bass else {'gtr': .09, 'mute': .055, 'lead': .19, 'bell': .33,
                                'pad': .2, 'keys': .23}.get(kind, .17)
-        if wide:
+        if kind in chamber.BANK:
+            sound = chamber.play(kind, pitch, round(self.step*length, 4), SR)
+            self.put(target, at, sound, level, pan, .21, echo)
+        elif wide:
             for i in (-1, 1):
                 w = voice(kind, pitch, round(self.step*length, 4), i)
                 self.put(target, at+.062*(i==1), w, level*.73,
