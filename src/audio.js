@@ -409,6 +409,11 @@ export class Soundscape {
           }
         }
         break
+      case 'armor':
+        rush(5900,2100,.058,.19)
+        tone(882,755,.082,.12,0,'triangle')
+        tone(2130,2110,.18,.065,.005)
+        break
       case 'hit':
         slam(.25)
         tone(690, 550, .125, .12, .012, 'triangle')

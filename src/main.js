@@ -121,7 +121,7 @@ function show(name) {
         const count = campaign[i][endless?0:stage].waves.reduce((n,w)=>n+waveSize(w.length,settings.difficulty),0)
         const caption = endless ? gear[loadouts[i]].name : count+(settings.events?' base enemies':' enemies')
         return `<button data-act="level" data-level="${i}"><img src="${posters[i]}" alt=""><span><small>0${n+1}</small>${a}${settings.clears[key]?'<b aria-label="Cleared">✓</b>':''}</span><small>${caption}${best?'  /  Best '+fmt(best):endless?'  /  Start':'  /  '+gear[loadouts[i]].name}</small></button>`
-      }).join('')}</div><p>${settings.events?eventOdds(endless?0:stage,settings.difficulty)[0]+'% chance of a global event. ':''}${endless?'Survive escalating waves. Recover one life every three waves.':(shuffle?'Random entrances, roles and timing. ':'Three waves per level. ')+(stage?'Black suits resist disarms. Break the armor with one hit, then finish the fight.':'Visit every location before the next level begins.')}</p>`
+      }).join('')}</div><p>${settings.events?eventOdds(endless?0:stage,settings.difficulty)[0]+'% chance of a global event. ':''}${endless?'Survive escalating waves. Recover one life every three waves.':(shuffle?'Random entrances, roles and timing. ':'Three waves per level. ')+(stage?'Black suits have permanent armor. Only the head and exposed white shirt are vulnerable.':'Visit every location before the next level begins.')}</p>`
       break
     }
     case 'controls': {
@@ -130,7 +130,7 @@ function show(name) {
       html = heading('How to play')+`<p>Stand still to slow time. Lead moving targets and parry red shots. No reloads. Move close to catch an item in midair.</p>
         <div id="binds">${binds.map(([k,v])=>`<div><kbd>${k}</kbd>${v}</div>`).join('')}</div>
         <p>Punch or kick a staggering opponent to knock them down. Finish them before they stand up. Only the Blade and Disc can kill when thrown. The Disc returns in a straight line to where you were when it turned.</p>
-        <p>White arrows mark arrivals. Watch doors, trains, the helicopter and hot floor marks for five seconds before enemies join the fight. Black suits resist disarms until their armor breaks.</p>
+        <p>White arrows mark arrivals. Watch doors, trains, the helicopter and hot floor marks for five seconds before enemies join the fight. Black suits can stagger. Only the head and exposed white shirt take damage. Sparks mean armor blocked the hit.</p>
         <p><strong class="blue">Blue suits</strong> deflect one shot or throw. Strike while their blue bar refills. Melee bypasses their guard.</p>
         ${action('gear','Loadout guide  →')}`
       break
@@ -313,7 +313,8 @@ function event(name,data) {
   audio.play(name==='cancel'?'parry':name==='enemySwing'?'swing':name,data?.kind,pan)
   switch(name) {
     case 'hurt': damage = 1; break
-    case 'hit': hit = .18; toast(data.armor?'Armor broken':'Armor cracked'); break
+    case 'armor': toast('Blocked  ·  Black suit',.6); break
+    case 'hit': hit = .18; toast('Staggered'); break
     case 'kill': hit=.25; if(data.style) toast(data.style); break
     case 'catch': if(!data.ground) toast('Air catch'); break
     case 'punchHit':
@@ -534,7 +535,7 @@ function updateHud(dt,target) {
   else if (!ammo) tip=touch?'Toss empty weapon':'Right click   /   Throw empty weapon'
   else if (g.real<blueHintEnd) tip='Blue suits  ·  Deflect one shot or throw'
   else if (throwable && !touch) tip='Click or Q  ·  Throw'
-  else if (g.real<9 && (g.warnings.some(w=>w.armored) || g.enemies.some(e=>e.armored))) tip='Black suit  ·  Hit once to break armor'
+  else if (g.real<9 && (g.warnings.some(w=>w.armored) || g.enemies.some(e=>e.armored))) tip='Black suit  ·  Head or white shirt'
   else if (g.wave===1 && g.real>=3.1 && g.real<7.6 && !g.kills) tip='Shots travel slowly  ·  Lead moving targets'
   else if (g.real < 5 && !g.kills && !touch && !g.rules.handsOff) tip = 'WASD Move  ·  Click Attack  ·  E Grab  ·  V Kick'
   else if (g.real < 14 && g.kills===1 && !touch && !g.rules.handsOff) tip = 'Stand still to slow time  ·  F Parry'

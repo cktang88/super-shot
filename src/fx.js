@@ -364,6 +364,30 @@ export class Effects {
       p.offset=-.46
     }
   }
+  // An ivory star snaps shut in real time. Flecks remain on
+  // the world clock so their arcs are still readable when time slows.
+  armor(pos,dir) {
+    const point=pos.clone().addScaledVector(dir,-.038)
+    const flash=this.lights.add(point,white,.105,.265,.265)
+    flash.realTime=true
+    for(let i=0;i<16;i++) {
+      const v=randomUnit().addScaledVector(dir,-.62).normalize()
+      const length=range(.06,.28)
+      const stroke=this.rays.add(point,i%4 ? white : 0xffce76,range(.11,.23),range(.008,.018),length)
+      stroke.dir.copy(v)
+      stroke.vel.copy(v).multiplyScalar(range(1.8,5.3))
+      stroke.pos.addScaledVector(v,.042)
+      stroke.gravity=8
+      stroke.drag=4
+      stroke.offset=-.38
+      if(i%4===0) {
+        const slash=this.rays.add(point,white,.13,.025,length+.18)
+        slash.realTime=true
+        slash.dir.copy(v)
+        slash.offset=.4
+      }
+    }
+  }
   flash(pos, color, size = 1) {
     this.flare(pos, color, .59 * size, .12)
     this.dust(pos,up,.48*size,3)

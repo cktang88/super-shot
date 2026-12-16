@@ -55,7 +55,7 @@ Heavy throws arc down sooner. A brick drops faster than a can. A bottle can stag
 
 The **Blade** travels farther than the **Disc**. The Disc turns at the first enemy or wall, or after 0.95 world seconds. It flies straight toward your position at that moment and can hit another opponent on the way back. Step aside and it will fly past. Step back into its path with empty hands to catch it automatically. With full hands, it drops at your feet.
 
-From level two onward, **black suits** with ivory lapels and red armbands resist disarms and stagger. One hit breaks their armor and turns the suit red. A whole spread counts as one hit.
+**Black suits** appear from Level 2 or during Black Tie. Their armor is permanent. Only the head and the exposed white shirt take damage. The shirt moves as the jacket opens and disappears from view when the wearer turns away. A blocked hit throws white sparks and makes a metallic ping. Every pellet in a spread resolves separately. Blunt throws, punches and kicks can still stagger or knock down a black suit. Finishers also need an exposed area.
 
 </details>
 

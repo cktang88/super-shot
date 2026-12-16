@@ -364,6 +364,7 @@ export class View {
       case 'break': this.props.break(data.index,data.pos,data.dir); break
       case 'dash': fx.dash(data.pos,data.dir); this.lean += .052; break
       case 'kick': this.lean-=.045; break
+      case 'armor': fx.armor(data.pos,data.dir); break
       case 'deflect':
         fx.flash(data.pos,0x419bff,1.6)
         fx.impact(data.pos,data.dir.clone().negate(),0x488cff,1.04)
