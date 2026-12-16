@@ -71,6 +71,8 @@ const resetInput = () => {
 // Preserve existing level-one scores. Shuffle and Endless have their own boards.
 const rankKey = (id,loop,diff) => [id,shuffle ? 2 : +loop,diff].join('.') +
   (!loop && stage ? '.'+stage : '')
+const roundName = g => g.map.checkpoints && !g.endless && !g.shuffle ? 'Section' : 'Wave'
+const roundLabel = g => roundName(g)+' '+g.wave
 const stageLabel = () => level===tutorial ? 'Tutorial' : endless ? 'Endless' : 'Level '+(stage+1)
 const next = () => nextStop(level,stage,campaign[0].length)
 const locationName=()=>level===tutorial?'Rehearsal':arenas[level]
@@ -150,7 +152,7 @@ function show(name) {
         <p>Print effects add grain, halftone and subtle lens distortion. Medium and High add glare, sunbeams, indirect light and metal reflections. High adds ambient occlusion.</p>`
       break
     case 'pause':
-      html = `<small>${arenaName} · ${stageLabel()} &nbsp; / &nbsp; ${difficulties[game.difficulty].name} · Wave 0${game.wave}</small><h2>Paused</h2>`+
+      html = `<small>${arenaName} · ${stageLabel()} &nbsp; / &nbsp; ${difficulties[game.difficulty].name}${game.map.tutorial?'':' · '+roundLabel(game)}</small><h2>Paused</h2>`+
         game.events.map(id=>`<p><strong>${events[id].name}</strong> · ${events[id].description}</p>`).join('')+
         primary('resume','Resume')+(level===tutorial?action('next','Skip tutorial'):'')+action('retry','Restart')+action('controls','How to play')+
         action('settings','Settings')+action('home','Main menu')
@@ -165,7 +167,7 @@ function show(name) {
       }
       const stop=next()
       const best = settings.scores[rankKey(level,endless,game.difficulty)]
-      html = `<small>${arenaName} · ${stageLabel()} &nbsp; / &nbsp; Wave ${game.wave}</small>
+      html = `<small>${arenaName} · ${stageLabel()} &nbsp; / &nbsp; ${roundLabel(game)}</small>
         <h2>${won?(stop?'Location clear':'Campaign clear'):'Run over'}</h2><div class="total">${fmt(game.score)} <small>PTS &nbsp; / &nbsp; Best ${fmt(best)}</small></div>
         <div id="stats"><div>${game.kills}<small>Eliminations</small></div><div>×${game.bestCombo}<small>Best chain</small></div>
         <div>${game.catches}<small>Catches</small></div><div>${game.parries}<small>Parries</small></div></div>`+
@@ -323,8 +325,8 @@ function event(name,data) {
     case 'deflect': toast('Deflected',.66,true); break
     case 'parry': toast(data.returned ? 'Reflected' : 'Deflected'); break
     case 'cancel': toast('Intercepted'); break
-    case 'wave': notice('Wave '+game.wave); break
-    case 'clear': notice(game.map.tutorial?'Well done':game.map.checkpoints?'Section clear':'Wave clear'); break
+    case 'wave': notice(roundLabel(game)); break
+    case 'clear': notice(game.map.tutorial?'Well done':roundName(game)+' clear'); break
     case 'dry': toast('Empty  ·  Throw item'); break
   }
 }
@@ -460,7 +462,7 @@ function updateHud(dt,target) {
   $('#notice').style.opacity=clamp((noticeEnd-g.real)*4)
   $('#toast').style.opacity=clamp((messageEnd-g.real)*5)
   updateRoute(g)
-  change($('#wave'),g.map.tutorial?'Practice  /  No damage':g.destination?'Move to the marker':(g.map.checkpoints&&!endless&&!shuffle?'Section ':'Wave ')+g.wave+(endless?'  ∞':' / 3')+'   ·   '+(g.remaining+g.pending.length)+' left')
+  change($('#wave'),g.map.tutorial?'Practice  /  No damage':g.destination?'Move to the marker':roundLabel(g)+(endless?'  ∞':' / 3')+'   ·   '+(g.remaining+g.pending.length)+' left')
   change($('#score'),String(g.score).padStart(6,'0'))
   change($('#combo'),g.combo>1?'×'+g.combo+' Chain':'')
   bars($('#health'), g.life,g.maxLife)
