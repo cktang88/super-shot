@@ -163,7 +163,7 @@ Item 5 of the [Mini-BESTest](https://www.bestest.us/files/7413/6380/7277/MiniBES
 
 ### Service-arm reference pass
 
-The [current studio profiles](arsenal.webp) replace the sculpted props with stylized versions of real service arms. Each prop keeps its muzzle point, grip origin and support-hand contact, so the shot origin, hands and animation pivots are unchanged. The [muzzle views](arsenal-muzzles.webp) show the open bores. Every barrel is a hollow tube with an inked lining, so shots and the title screen's flash leave through a visible bore.
+The [current studio profiles](arsenal.webp) replace the sculpted props with stylized versions of real service arms. Each prop keeps its muzzle point, grip origin and support-hand contact, so the shot origin, hands and animation pivots are unchanged. The [muzzle views](arsenal-muzzles.webp) show the open bores, and the [three-quarter views](arsenal-quarter.webp), [first-person views](arsenal-hands.webp) and [title pistol](arsenal-title.webp) compare the earlier models with these. Every barrel is a hollow tube with an inked lining, so shots and the title screen's flash leave through a visible bore.
 
 | In-game prop | Reference | What carries over |
 | --- | --- | --- |
