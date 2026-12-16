@@ -105,3 +105,22 @@ test('the 1.3 world second floor hold cannot be reset, and the actor resumes aft
     assert.ok(e.reel && !e.knockdown)
   }
 })
+
+test('a late turn or a step out of reach defeats the follow-up at contact',()=>{
+  for(const action of ['turn','distance','expired']) {
+    const {g,e}=scene()
+    g.attack(true)
+    g.update(.57,{x:0,z:0})
+    assert.ok(e.reel)
+    if(action==='expired') {
+      while(e.reel) g.stepEnemy(e,1/120,1/120)
+    }
+    g.kick()
+    g.update(.18,{x:0,z:0})
+    if(action==='turn') g.look(Math.PI/3,0)
+    if(action==='distance') g.pos.z+=.9
+    g.update(.02,{x:0,z:0})
+    assert.ok(!e.knockdown && !e.dead)
+    assert.equal(e.reel?.force,action==='expired' ? 1.18 : .9)
+  }
+})

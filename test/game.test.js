@@ -2,7 +2,7 @@ import { skipOpening } from '../tools/fixture.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maps, arenas } from '../src/levels.js'
-import { Game, gear, waveSize } from '../src/game.js'
+import { Game, gear, waveSize, bladeReach } from '../src/game.js'
 import { up, vec } from '../src/space.js'
 
 const idle = { x: 0, z: 0 }
@@ -269,17 +269,21 @@ function playFrame(game, dt) {
   const ranged = item.ammo && !reach
   const clear = game.space.clear(eye, target, .03)
   const aligned = Math.abs(wrap(game.yaw - yaw)) < .03
+  // Allow for the windup at speed. A distant incoming bolt should
+  // trigger a sidestep instead of spending a blade swing too early.
+  const blade = item.kind==='saber'
+  const intercept = blade ? bladeReach+.34 : (reach || 2.15)+.58
   const approaching = game.bolts.some(b => {
-    if (!b.hostile || b.pos.distanceTo(eye) >= (reach || 2.15) + .58) return false
+    if (!b.hostile || b.pos.distanceTo(eye) >= intercept) return false
     const direction = b.pos.clone().sub(eye).normalize()
-    return !game.scenery.obstructs(eye,b.pos) && game.dir.dot(direction) > .2 && b.dir.dot(direction) < -.86
+    return !game.scenery.obstructs(eye,b.pos) && game.dir.dot(direction) > (blade ? .58 : .2) && b.dir.dot(direction) < -.86
   })
   // Avoid starting a windup just before a parry opportunity.
   const incoming = game.bolts.some(b => b.hostile && b.pos.distanceTo(eye) < 4)
   const barrier = reach && game.scenery.first(eye,target.clone().sub(eye))
   if (aligned && barrier?.prop.kind==='glass' && eye.distanceTo(barrier.point)<reach) game.attack()
   else if (approaching && range > 1.82) game.attack(!reach)
-  else if (!item.ammo || (item.kind === 'maul' && aligned && clear && range > 4 && range < 9)) game.toss()
+  else if (!item.ammo || ((item.kind === 'maul' || blade) && aligned && clear && range > 4 && range < 9)) game.toss()
   else if (item.kind === 'fists' && game.target() && !incoming) game.take()
   else if (aligned && clear && (ranged || range < reach - .2) && (!incoming || gear[item.kind].speed || reach)) game.attack()
 
