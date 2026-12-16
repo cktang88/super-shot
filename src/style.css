@@ -367,3 +367,7 @@ body[data-mode=replay] #intro .credit{display:none}
 #dodge{left:50%;top:68%;translate:-50% -50%;rotate:-4deg;background:var(--ink);mask:var(--brush);
   padding:.29em 1.2em .41em;letter-spacing:.1em;font-weight:800;font-size:clamp(16px,3.2vh,31px)}
 #dodge:after{content:"";background:var(--fire);height:.19em;display:block;transform:scaleX(var(--left));margin-top:.13em}
+/* Leave the vertical path above the reticle clear for high jumps. */
+@media(pointer:coarse) and (min-width:481px){
+  #hud:has(#duel:not([hidden])) #touch [data-touch=pause]{left:calc(68% - 24px)}
+}
