@@ -250,7 +250,7 @@ export class Soundscape {
     }
   }
 
-  update(mode, timeScale, raining=false) {
+  update(mode, timeScale, raining=false, location) {
     if (!this.ctx || this.ctx.state !== 'running') return
     const now = this.ctx.currentTime
     if (mode !== this.mode) {
@@ -265,7 +265,7 @@ export class Soundscape {
     this.then = now
     const cutoff=mode==='pause' ? 1350 : mode==='play' ? 8250+11600*this.motion : 12500
     this.filter.frequency.setTargetAtTime(cutoff,now,.07)
-    this.score.update(this.master*this.music>0)
+    this.score.update(this.master*this.music>0,mode==='menu' ? null : location)
     this.bossScore.update(mode)
     this.weather(raining && mode==='play' && this.master>0,now)
   }

@@ -795,7 +795,7 @@ function frame(now) {
     }
   }
   audio.update(mode==='replay'?'play':mode,mode==='replay'?1:game?.scale||0,
-    mode==='replay'?playback.game.raining:game?.raining)
+    mode==='replay'?playback.game.raining:game?.raining,level)
   if (mode==='replay') {
     const g=playback.game
     if (!endHold) {
