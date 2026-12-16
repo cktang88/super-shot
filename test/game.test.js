@@ -296,9 +296,11 @@ function playFrame(game, dt) {
   const barrier = reach && game.scenery.first(eye,target.clone().sub(eye))
   if (aligned && barrier?.prop.kind==='glass' && eye.distanceTo(barrier.point)<reach) game.attack()
   else if (approaching && range > 1.82) game.attack(!reach)
-  else if (!item.ammo || ((item.kind === 'maul' || blade) && aligned && clear && range > 4 && range < 9)) game.toss()
-  else if (item.kind === 'fists' && game.target() && !incoming) game.take()
-  else if (aligned && clear && (ranged || range < reach - .2) && (!incoming || gear[item.kind].speed || reach)) game.attack()
+  else if (!game.boss) {
+    if (!item.ammo || ((item.kind === 'maul' || blade) && aligned && clear && range > 4 && range < 9)) game.toss()
+    else if (item.kind === 'fists' && game.target() && !incoming) game.take()
+    else if (aligned && clear && (ranged || range < reach - .2) && (!incoming || gear[item.kind].speed || reach)) game.attack()
+  }
 
   // Let the input player step out of danger when a shot approaches from
   // the side, from behind, or during an action cooldown.
@@ -317,6 +319,43 @@ function playFrame(game, dt) {
     if (depth<1.8 && !game.dashWait) game.evade(dodge)
     return game.update(dt,dodge)
   }
+  if (game.boss) {
+    // Keep a reusable strike for the duel. Route to a spare when the
+    // last regular wave left us with too few shots to break the guard.
+    const advance = pos => {
+      const p=game.space.waypoint(game.pos,pos)
+      const a=game.yaw-Math.atan2(game.pos.x-p.x,game.pos.z-p.z)
+      return game.update(dt,{x:Math.sin(a),z:Math.cos(a)})
+    }
+    if(!reach || item.kind==='fists') {
+      const spare=game.drops.filter(d=>d.ground && gear[d.kind].range).sort((a,b)=>distance(a)-distance(b))[0]
+      if(spare) {
+        const p=spare.pos.clone().sub(eye)
+        const angle=Math.atan2(-p.x,-p.z)
+        game.look(turn(wrap(game.yaw-angle)),turn(game.pitch-Math.asin(p.y/p.length())))
+        if(gear[game.target()?.obj.kind]?.range) game.take()
+        return advance(spare.pos)
+      }
+    }
+    const closed=game.boss.counter>0
+    const gap=reach ? reach-.22 : 5
+    if(!closed && !(enemy.deflector && enemy.charge>.25) && aligned && clear && range<gap && item.ammo) game.attack()
+    // Move out of a committed line while the guard recovers. Dash at
+    // the glint rather than spending the escape on the approach.
+    if(active.some(e=>e.check && e.charge>.68)) game.evade(back)
+    if(gear[enemy.kind].range && enemy.charge>.3 && !game.dashWait) {
+      for(const dir of [back,right,{x:-1,z:0},forward]) {
+        const end=game.pos.clone().addScaledVector(game.moveDir(dir),3.8)
+        if(game.space.walkable(game.pos,end,.33)) { game.evade(dir); break }
+      }
+    }
+    if(!clear || range>Math.max(5,gap)) return advance(enemy.pos)
+    const desired=closed ? 4 : gap-.15
+    // Give ground faster when outranged by a melee suit. Keep moving
+    // across the lane at full speed when tracking a ranged threat.
+    const strafe=reach < gear[enemy.kind].range ? .5 : 1
+    return game.update(dt,{x:closed?strafe:0,z:range>desired?1:range<desired-.4?-1:0})
+  }
   const keepDistance = ranged ? 6 : item.kind === 'fists' ? 1.6 : reach - .45
   if (clear && range <= keepDistance) return game.update(dt, idle)
   const path = game.space.waypoint(game.pos, enemy.pos)
@@ -333,7 +372,7 @@ for (const [index, name] of arenas.entries()) {
       const events = []
       const game = new Game(maps[index], index, difficulty, false, type => events.push(type))
       assert.equal(game.maxLife, lives)
-      for (let i = 0; i < 45 * 105 && !game.finished; i++) playFrame(game, 1/45)
+      for (let i = 0; i < 45 * (game.finale ? 155 : 105) && !game.finished; i++) playFrame(game, 1/45)
       assert.equal(game.finished, 'won', 'ended in wave ' + game.wave + ' after ' + game.kills + ' kills')
       assert.ok(game.life > 0)
       assert.equal(game.remaining, 0)
