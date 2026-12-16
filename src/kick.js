@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { kickContact } from './motion.js'
+import { kickContact, kickDuration } from './motion.js'
 import { bootInk } from './engraving.js'
 
 const { cos, sin, PI, min, max } = Math
@@ -183,15 +183,15 @@ export function createKick() {
   root.visible=false
   const ease=t=>t*t*(3-2*t)
   function update(age,aspect=1.6) {
-    root.visible=age>=0 && age<.51
+    root.visible=age>=0 && age<kickDuration*.89
     if(!root.visible) return
     const ramp=(a,b)=>ease(max(0,min(1,(age-a)/(b-a))))
     // Raise the knee first. The shin unfolds towards the reticle and the
     // ankle flexes on contact before the knee drops out of frame.
-    const lift=ramp(0,.089)-ramp(.294,.51)
-    const snap=ramp(.052,kickContact)-ramp(.218,.457)
-    const recoil=ramp(kickContact,.214)-ramp(.24,.385)
-    const tuck=ramp(.024,.117)-ramp(.202,.46)
+    const lift=ramp(0,.116)-ramp(.37,kickDuration*.89)
+    const snap=ramp(.068,kickContact)-ramp(.24,.51)
+    const recoil=ramp(kickContact,.246)-ramp(.246,.399)
+    const tuck=ramp(.027,.144)-ramp(.234,.526)
     const narrow=min(1,max(.54,aspect))
     const knee=thigh.position.set(
       (.239+.053*lift-.087*snap)*narrow,

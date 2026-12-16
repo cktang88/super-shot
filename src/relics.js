@@ -1,6 +1,6 @@
 import { frame } from './collection.js'
 import * as THREE from 'three/webgpu'
-import { Follow } from './motion.js'
+import { Follow, punchContact, punchDuration, kickContact, kickDuration } from './motion.js'
 import { createKick } from './kick.js'
 import { objectProfiles } from './objects.js'
 import { neutralPose, tips } from './shot.js'
@@ -377,7 +377,7 @@ function hand(root, side) {
       arm.scale.lerp(previous.scale,weight)
       if(web) contour(THREE.MathUtils.lerp(web.scale.x,previous.web,weight))
     },
-    update(spread, twist = 0, brace = 0, hold, kind) {
+    update(spread, twist = 0, brace = 0, hold, kind, extension = 0) {
       const arcs=hold && cradle[kind]
       if(web) contour(arcs ? ease(brace) : 0)
       body.rotation.y = twist
@@ -454,6 +454,9 @@ function hand(root, side) {
         target.y=Math.min(-.49,target.y)
         elbow.lerp(target,brace)
       }
+      // Follow the wrist forward at extension. Keeping the elbow in
+      // its idle position would stretch the cuff to double its length.
+      if (extension) elbow.lerp(direction.set(.31*side,-.335,-.245),extension)
       direction.subVectors(elbow, arm.position)
       arm.scale.z = Math.max(.88, direction.length()/.378)
       if (arcs) arm.scale.z=THREE.MathUtils.lerp(arm.scale.z,1.14,brace)
@@ -555,7 +558,7 @@ export function createHands() {
     const recover = beat(a.dash-.244,.112,.215)*dashWeight
     const guard = beat(a.parry, .076, .405)
     const grab = 1-ease((a.throw-.036)/.31)
-    const kick = beat(a.kick,.157,.486)
+    const kick = beat(a.kick,kickContact-.022,kickDuration*.91)
     leg.update(a.kick,root.parent?.aspect)
     const reach = (1 - ease((a.catch-.065)/.174))*catchWeight
     const gather = beat(a.catch-.084,.094,.245)*catchWeight
@@ -644,15 +647,26 @@ export function createHands() {
       r.rotation.z -= (compact ? .078+kickSide*.027 : kickSide*.043)*roll
     }
 
-    const punch = beat(a.punch,.087,.264)
-    const twistPunch = beat(a.punch,.108,.27)
+    // A small pullback reads before the quick extension. Unfold the
+    // opposite arm a little earlier, then let the wrist unwind last.
+    const age = a.punch
+    const release = ease(age/.048)
+    const load = release * (1-ease((age-.095)/.07))
+    const free = release * (1-ease((age-.183)/.297))
+    const punch = beat(age-.042,punchContact-.042,.34)
+    const twistPunch = beat(age-.06,punchContact-.043,.336)
+    const returnArc = beat(age-.196,.138,punchDuration-.196)
+    const counter = beat(age,punchContact-.013,punchDuration-.072)
     const fist = punchSide === 1 ? r : l
     const backup = punchSide === 1 ? l : r
-    place(fist, punch, .027*punchSide, -.018, -.635, .61, .38*punchSide, -.91*punchSide)
-    place(backup, punch, -.275*punchSide, -.13, -.337, .24,
+    place(fist,load,.26*punchSide,-.131,-.333,.23,1.56*punchSide,-.42*punchSide)
+    place(fist,punch,.037*punchSide,-.021,-.635,.61,.38*punchSide,-.91*punchSide)
+    place(backup,counter,-.256*punchSide,-.117,-.368,.24,
       (kind === 'fists' ? -1.21 : -.38)*punchSide, .18*punchSide)
-    fist.rotation.z -= punchSide*twistPunch*.24
-    fist.position.y += .036*(twistPunch-punch)
+    fist.rotation.z -= punchSide*(twistPunch*.24-.086*returnArc)
+    fist.position.y += .023*(twistPunch-punch)-.041*returnArc
+    fist.position.x += .035*punchSide*returnArc
+    fist.position.z += .036*returnArc
     const activeTip = punchSide === -1 && kind === 'fists' ? l : mount
     if (tip.parent !== activeTip) activeTip.add(tip)
     if (!melee) {
@@ -745,7 +759,7 @@ export function createHands() {
     const hold=holds[kind]
     if (hold) {
       const grip=leftTarget.fromArray(hold.offset).applyQuaternion(r.quaternion).add(r.position)
-      brace = 1 - Math.max(guard, punch, bank, liftBack, kick, reach)
+      brace = 1 - Math.max(guard, free, bank, liftBack, kick, reach)
       l.position.lerp(grip,brace)
       relative.multiplyQuaternions(r.quaternion,hold.rotation)
       l.quaternion.slerp(relative,brace)
@@ -774,8 +788,8 @@ export function createHands() {
       if (!remaining) transition=null
     }
     const twist = profile?.twist ?? (melee || kind==='shard' ? 1.06 : 0)
-    right.update(open,twist*(1-wrist),0,null,kind)
-    left.update(Math.min(1, support), 0, brace, hold,kind)
+    right.update(open,twist*(1-wrist),0,null,kind,fist===r ? punch : 0)
+    left.update(Math.min(1, support), 0, brace, hold,kind,fist===l ? punch : 0)
     if (transition) {
       right.blend(transition.gloves[0],remaining)
       left.blend(transition.gloves[1],remaining)
