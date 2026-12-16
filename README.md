@@ -1,6 +1,6 @@
 # Last Shot
 
-**[Play in your browser](https://cktang88.github.io/super-shot/)** · [Controls](#controls) · [Locations and modes](#locations-and-modes) · [Minibosses](#minibosses) · [Global events](#global-events) · [Graphics and sound](#graphics-and-sound) · [Soundtrack](#soundtrack) · [Run locally](#run-locally)
+**[Play in your browser](https://cktang88.github.io/super-shot/)** · [Controls](#controls) · [Compendium](#compendium) · [Locations and modes](#locations-and-modes) · [Minibosses](#minibosses) · [Global events](#global-events) · [Graphics and sound](#graphics-and-sound) · [Soundtrack](#soundtrack) · [Run locally](#run-locally)
 
 A first-person city thriller drawn in black ink, vermilion and cobalt. Stand still and the world normally slows to **7% speed**. A shot is still coming your way. Step aside, toss a mug and catch what your opponent drops before it hits the floor.
 
@@ -59,6 +59,14 @@ The **Blade** travels farther than the **Disc**. The Disc turns at the first ene
 [Black and blue suits](#difficulty-and-suit-types) have different defenses. White sparks mark a blocked hit on permanent armor. A blue spark marks a deflection.
 
 </details>
+
+## Compendium
+
+Open **Compendium** from the main menu or while paused. The 28 silhouettes cover five enemy types, nine minibosses, six weapons and eight throwables. A suit appears in color when it joins combat, and a miniboss appears during its entrance. Gear counts when you or an opponent carry it, or when you get a **Take** or **Catch** prompt.
+
+Open a revealed card to see its full portrait, traits and first location. **New** marks unread entries. Use the arrows to browse and **Esc** to go back. The six gold finishes appear on weapon cards when encountered. Seeing one unlocks its picture. [Collecting a prize](#gold-collection) separately makes it eligible to appear on replays.
+
+Discoveries stay in this browser across retries and campaign resets. Older saves retain evidence of defeated minibosses and collected prizes. Other entries unlock as you play.
 
 ## Locations and modes
 

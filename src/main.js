@@ -1,3 +1,4 @@
+import { compendium } from './compendium.js'
 import { encounter, restoreDiscoveries } from './discoveries.js'
 import { restoreCampaign, recordWin, collect, rewards, newRun, nextMission } from './campaign.js'
 import { bosses, bossFor } from './bosses.js'
@@ -5,6 +6,8 @@ import { drawIntro } from './intro.js'
 const $ = selector => document.querySelector(selector)
 const $$ = selector => [...document.querySelectorAll(selector)]
 const symbols = {
+  book:'<path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15M5 8l4 1m-4 3 4 1"/>',
+  lock:'<rect x="5" y="10" width="14" height="11" rx="1"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/>',
   play:'<path fill="currentColor" stroke="none" d="M4 1.5 22.5 12 4 22.5Z"/>',
   record:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><path d="M5.5 12A6.5 6.5 0 0 1 12 5.5M18.5 12A6.5 6.5 0 0 1 12 18.5"/>',
   go:'<path d="m4 5 6 7-6 7m9-14 6 7-6 7" stroke-width="3"/>',
@@ -58,6 +61,7 @@ restoreCampaign(settings)
 restoreDiscoveries(settings)
 if (!Number.isInteger(settings.difficulty) || !difficulties[settings.difficulty]) settings.difficulty=1
 const save = () => {
+  body.classList.toggle('new-entry',Object.values(settings.discoveries).some(entry=>!entry.read))
   try { localStorage.setItem('last-shot',JSON.stringify(settings)) } catch {}
   audio.volume(settings.muted ? 0 : settings.master/100,settings.music/100)
   const mute = settings.muted || !settings.master
@@ -116,8 +120,10 @@ function difficultyHint() {
   return mode==='pause' ? hint+chances+' Changes apply on restart or your next run.' : hint+chances
 }
 
+const book=compendium(panel,icon,settings,save,audio)
 const musicRoom=soundtrack(panel,audio,posters,icon,settings,save)
 function show(name) {
+  if(screen==='compendium') book.close()
   if(screen==='soundtrack') musicRoom.close()
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   screen = name
@@ -134,6 +140,7 @@ function show(name) {
   let html
   const arenaName = locationName()
   switch(name) {
+    case 'compendium': return book.open()
     case 'soundtrack': return musicRoom.open()
     case 'loading':
       html = `<h2>${arenaName}</h2><div class="loader"></div><p>Loading location</p>`
@@ -188,7 +195,7 @@ function show(name) {
       html = `<small>${arenaName} · ${stageLabel()} &nbsp; / &nbsp; ${difficulties[game.difficulty].name}${game.map.tutorial?'':' · '+roundLabel(game)}</small><h2>Paused</h2>`+
         game.events.map(id=>`<p><strong>${events[id].name}</strong> · ${events[id].description}</p>`).join('')+
         primary('resume','Resume')+(level===tutorial?action('next','Skip tutorial'):'')+action('retry','Restart')+action('controls','How to play')+
-        action('settings','Settings')+action('home','Main menu')
+        action('compendium','Compendium')+action('settings','Settings')+action('home','Main menu')
       break
     case 'won':
     case 'lost': {
@@ -231,6 +238,7 @@ function pause() {
   show('pause')
 }
 function back() {
+  if (screen==='compendium' && book.back()) return
   if (mode==='replay') return returnToResults()
   if (screen === 'gear') return show('controls')
   if (screen === 'pause') return act('resume')
@@ -696,6 +704,7 @@ function command(id) {
 }
 function menuKey(e) {
   if (e.code==='Escape') { if(screen) back();return }
+  if (screen==='compendium') return book.key(e)
   if (screen==='soundtrack') return musicRoom.key(e)
   const buttons = $$(screen?'#panel button':'#menu button')
   if (!buttons.length || e.target.matches('input,select')) return
