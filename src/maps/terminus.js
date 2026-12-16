@@ -1,6 +1,7 @@
 import { boardingTrains, entries } from './platform.js'
 export { entries }
 import { carDeck, drawTrain } from './railcar.js'
+import { streetExit } from './canal-approach.js'
 import { glazing } from './glazing.js'
 import * as T from 'three/webgpu'
 import { Masonry, brush, paint, paper, patina, randomGenerator, stroke, wash } from './kit.js'
@@ -709,12 +710,12 @@ class Panels {
   pos=[]
   uv=[]
   index=[]
-  quad(x,y,z,w,h,yaw,tile) {
+  quad(x,y,z,w,h,yaw,tile,scaleX=1,scaleY=1) {
     const a=this.pos.length/3
     for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]) {
       const offset=(u-.5)*w
       this.pos.push(x+cos(yaw)*offset,y+(v-.5)*h,z-sin(yaw)*offset)
-      this.uv.push((tile%4+.002+.996*u)/4,1-(Math.floor(tile/4)+.998-.996*v)/4)
+      this.uv.push((tile%4+.002+.996*u*scaleX)/4,1-(Math.floor(tile/4)+.002+.996*(1-v)*scaleY)/4)
     }
     this.index.push(a,a+1,a+2,a,a+2,a+3)
   }
@@ -777,6 +778,34 @@ function graffiti(ctx,rand,x,y,width) {
   ctx.restore()
 }
 
+// The permanent mosaic sits at eye height through both sets of doors.
+// Preserve its height around wall returns by cropping the shorter panels.
+function mosaic(c,y) {
+  c.save()
+  c.translate(0,y)
+  c.fillStyle='#304345'
+  c.fillRect(0,-9,512,18)
+  c.fillStyle='#c0a370'
+  for(const s of sides)c.fillRect(0,s*6-1,512,2)
+  for(let i=0;i<=32;i++){
+    c.save()
+    c.translate(i*16,0)
+    c.rotate(PI/4)
+    if(i%4===0){
+      c.fillStyle='#455b59'
+      c.fillRect(-9,-9,18,18)
+      c.fillStyle='#c0a370'
+      c.fillRect(-7,-7,14,14)
+      c.fillStyle='#2c4144'
+      c.fillRect(-5,-5,10,10)
+    }
+    c.fillStyle='#cfd5c7'
+    c.fillRect(-2,-2,4,4)
+    c.restore()
+  }
+  c.restore()
+}
+
 function atlas(rand) {
   const ctx=paper(2048)
   for (let i=0;i<16;i++) {
@@ -788,7 +817,8 @@ function atlas(rand) {
     {
       ctx.fillStyle='#798b90'
       ctx.fillRect(0,0,512,512)
-      const rows=i<4?18:31, cols=i<4?5:13
+      const track=i===6 || i===5 || i===14
+      const rows=track?52:i<4?18:31, cols=track?22:i<4?5:13
       const w=512/cols,h=512/rows
       for(let j=0;j<rows;j++)for(let k=-1;k<cols;k++) {
         const x=w*(k+(j%2)/2)
@@ -858,6 +888,13 @@ function atlas(rand) {
             }
           }
         }
+      }
+      if(track) {
+        // The express level sits 3.6 m higher than the local tracks.
+        mosaic(ctx,i===6?385:230)
+        const edge=i===6?338:182
+        ctx.fillStyle=wash(ctx,['#19282d60','#20303905','#24303d30'],0,edge,0,89)
+        ctx.fillRect(0,edge,512,89)
       }
       frieze(ctx,i<4?36:18,i<4?42:22)
       if(i===2) newsprint(ctx,rand,84,221,86,-.12,true)
@@ -978,7 +1015,60 @@ function structure(b,panels) {
   }
 }
 
-function tracks(b,panels) {
+// Recessed utility doors and cable runs stand behind the trains. Keep the
+// hardware inside the masonry line, clear of the passing 3 m car bodies.
+function wayside(b,width,door,nameplate=false) {
+  b.box(0,.147,0,width,.29,.29,iron)
+  for(const y of [.38,.46,2.94,3.074])b.metal.box(0,y,.174,width,.063,.073,dark)
+  b.box(0,2.753,.034,width,.12,.105,line)
+  b.box(0,3.18,.093,width,.065,.179,steel)
+  // Keep the return grilles clear of the express nameplate.
+  if(!nameplate){
+    const vent=width<6?0:door?-2.16:2.22
+    b.box(vent,4.11,.056,2.87,.95,.155,iron)
+    for(let i=-3;i<=3;i++)b.metal.box(vent,4.11+i*.114,.148,2.75,.049,.098,steel)
+  }
+  const clamps=width<6?1:2
+  for(let j=-clamps;j<=clamps;j++) {
+    const x=j*1.98
+    b.metal.box(x,3,.195,.078,.41,.069,steel)
+    b.metal.box(x,.42,.19,.066,.267,.062,steel)
+  }
+  if(!door)return
+  b.at(door,0,0,0,()=>{
+    b.box(0,1.448,.086,1.56,1.81,.225,iron)
+    b.metal.box(0,1.459,.209,1.369,1.708,.053,'#526975')
+    for(const side of sides){
+      b.box(side*.343,2.01,.246,.511,.443,.025,dark)
+      for(let j=0;j<6;j++)b.metal.box(side*.343,1.85+j*.064,.267,.495,.022,.053,steel)
+      b.metal.box(side*.139,1.23,.25,.038,.203,.091,silver)
+    }
+    b.box(0,1.45,.24,.023,1.642,.017,dark)
+    b.box(0,2.485,.124,1.69,.076,.245,steel)
+    b.box(0,2.436,.161,1.5,.036,.139,lit)
+    b.metal.box(.891,1.763,.078,.055,2.41,.085,iron)
+    b.box(.89,1.53,.11,.211,.33,.172,steel)
+  })
+}
+
+// Close the daylight at the ends of the rail beds. Repeat the support
+// bents in true perspective. Keep the unlit bore free of the hall's fog.
+function bore(b,length) {
+  b.box(0,.938,-length,4.55,3.89,.23,'#0b0d10')
+  for(let i=0;i<5;i++){
+    const z=-i*3.48, shade=['#526373','#394850','#2c363f','#1a2834','#172229'][i]
+    for(const s of sides) {
+      b.box(s*2.128,.89,z,.171,3.52,.215,shade)
+      b.bar(s*2.103,2.05,s*1.638,2.549,z+.125,.14,.24,shade)
+      if(i%2===0)b.box(s*2.032,1.865,z,.059,.084,.315,i===0?lit:silver)
+    }
+    b.box(0,2.587,z,4.31,.019,.22,shade)
+  }
+  for(const s of sides)for(const y of [.633,.774,1.104]) b.box(2.003*s,y,-length/2,.068,.059,length,'#172332')
+}
+
+function tracks(b,panels,group) {
+  const tunnel=new Masonry()
   // The elevated cross-track straddles the lower lines. Leave clear headroom
   // under the girders for the passing roof, and meet each car at deck height.
   const high=level-carDeck
@@ -991,22 +1081,31 @@ function tracks(b,panels) {
     for(let i=-2;i<=2;i++) {
       if(s<0){
         const raised=Math.abs(i)===2
-        panels.quad(i*9.8,raised?6.57:4.51,-25.91,9.8,raised?7.78:11.9,0,i===0?5:14)
+        panels.quad(i*9.8,raised?6.57:4.51,-25.91,9.8,raised?7.78:11.9,0,i===0?5:14,1,raised?7.78/11.9:1)
       }
+      const span=i===-2?5.56:9.8, z=i===-2?-17.48:i*9.8
+      panels.quad(21.28*s,4.51,z,span,11.9,-s*PI/2,6,span/9.8)
+      b.at(s*21.28,0,z,-s*PI/2,()=>{
+        wayside(b,span,i===0?1.79:0)
+        b.metal.box(0,5.39,.097,span,.179,.221,iron)
+        b.metal.box(0,5.69,.134,span,.097,.129,steel)
+        for(const side of sides)b.metal.box(span*.25*side,5.515,.179,.136,.636,.241,dark)
+      })
       if(i===-2) {
         // Leave an actual portal through the outer wall for the express.
-        panels.quad(21.28*s,4.51,-17.48,5.56,11.9,-s*PI/2,15)
         b.box(21.48*s,.591,-22.71,.53,4.152,4.9,iron)
         b.box(21.48*s,8.413,-22.71,.53,3.544,4.9,steel)
-        b.box(31.32*s,6.752,-22.49,19.23,.217,4.81,dark)
-        for(const edge of sides)b.box(31.32*s,4.65,-22.49+2.31*edge,19.23,3.97,.167,dark)
-      }else panels.quad(21.28*s,4.51,i*9.8,9.8,11.9,-s*PI/2,15)
+        tunnel.box(31.32*s,6.752,-22.49,19.23,.217,4.81,dark)
+        tunnel.at(21.52*s,level,-22.49,-s*PI/2,()=>bore(tunnel,19.2))
+        for(const edge of sides)tunnel.box(31.32*s,4.65,-22.49+2.31*edge,19.23,3.97,.167,dark)
+      }
       b.metal.box(20.84*s,4.17,i*9.8,.52,10,.53,steel)
     }
     // Return each local line into shadow beyond the passenger platforms.
     for(const end of sides) {
-      b.box(18.54*s,2.681,35*end,5.08,.164,20.97,dark)
-      for(const edge of sides)b.box(s*(18.54+2.431*edge),.83,35*end,.174,3.63,20.97,dark)
+      tunnel.at(18.54*s,0,24.67*end,end===1?PI:0,()=>bore(tunnel,20.1))
+      tunnel.box(18.54*s,2.681,35*end,5.08,.164,20.97,dark)
+      for(const edge of sides)tunnel.box(s*(18.54+2.431*edge),.83,35*end,.174,3.63,20.97,dark)
     }
     b.at(16.068*s,0,0,PI/2,()=>{
       if(s<0)gateRails(b,0,38,-entries[0].from[1])
@@ -1014,6 +1113,9 @@ function tracks(b,panels) {
       railing(b,7,level,24)
     })
   }
+  for(let i=-1;i<=1;i++)b.at(9.8*i,level,-25.91,0,()=>wayside(b,9.8,i===0?2.59:0,i===0))
+  tunnel.mesh(group).material.fog=false
+
   // End walls support the upper line. The only upper cross-platform railing
   // is along the edge of an actual raised floor.
   b.box(0,1.035,-19.24,32.16,3.078,.33,concrete)
@@ -1029,7 +1131,22 @@ function tracks(b,panels) {
   }
   b.box(0,7.589,19.36,6.43,5.037,.62,iron)
   b.box(0,5.112,19.087,6.428,.174,.414,silver)
-  b.box(0,5,25.9,6.54,10,.42,lit)
+  streetExit(group)
+  b.box(0,7.24,22.736,6.46,.22,6.04,concrete)
+  for(const s of sides) {
+    // Continue the glazed tile and mosaic up the incline to street grade.
+    panels.quad(3.201*s,3.59,22.564,6.245,7.145,-s*PI/2,15)
+    b.metal.box(s*3.115,4.912,25.646,.168,4.454,.244,iron)
+    for(const height of [1.67,1.84,2.19]) b.at(s*3.19,0,20.227,-s*PI/2,()=>{
+      b.bar(-.18*s,height,5.48*s,height+3.29,0,height===1.84?.201:.068,.024,line)
+    })
+  }
+  for(const x of [-2.01,0,2.01]){
+    b.metal.box(x,6.383,24.82,.039,1.587,.039,dark)
+    b.metal.box(x,5.67,24.82,.49,.18,.49,iron,.149,.41)
+    b.box(x,5.491,24.82,.417,.211,.417,lit,.135,1.15)
+    b.box(x,5.353,24.82,.341,.072,.341,iron,.11)
+  }
   for(let i=0;i<18;i++) {
     const y=.18*(i+1), z=20.227+i*.31
     b.box(0,y/2,z,6.45,y,.31,concrete)
@@ -1198,7 +1315,7 @@ export function build(scene) {
   hardware(b)
   boards(group,b)
   litter(group,animate)
-  tracks(b,panels)
+  tracks(b,panels,group)
   roof(b)
   lightStrips(group)
   routeSign(group,b,{x:0,y:6.99,z:1.63,width:6.76,label:'Uptown & Queens',lines:'NQR'})
