@@ -64,7 +64,7 @@ The **Blade** travels farther than the **Disc**. The Disc turns at the first ene
 
 Open **Compendium** from the main menu or while paused. The 28 silhouettes cover five enemy types, nine minibosses, six weapons and eight throwables. A suit appears in color when it joins combat, and a miniboss appears during its entrance. Gear counts when you or an opponent carry it, or when you get a **Take** or **Catch** prompt.
 
-Open a revealed card to see its full portrait, traits and first location. **New** marks unread entries. Use the arrows to browse and **Esc** to go back. The six gold finishes appear on weapon cards when encountered. Seeing one unlocks its picture. [Collecting a prize](#gold-collection) separately makes it eligible to appear on replays.
+An animated card announces the first encounter with each opponent and the first time you carry each item. It pauses with the game and respects reduced motion. Open a revealed card to see its full portrait, traits and first location. **New** marks unread entries. Use the arrows to browse and **Esc** to go back. The six gold finishes appear on weapon cards when encountered. Seeing one unlocks its picture. [Collecting a prize](#gold-collection) separately makes it eligible to appear on replays.
 
 Discoveries stay in this browser across retries and campaign resets. Older saves retain evidence of defeated minibosses and collected prizes. Other entries unlock as you play.
 
@@ -105,6 +105,10 @@ Each level has three regular waves. The table counts regular opponents on Standa
 Pick any mission directly. If you finish Backstage Level 3 early, the next destination points you toward a missed fight. After nine victories, **Play** starts a new draw. Your collection and best scores carry over.
 
 Clear the final regular wave for a five-second entrance with a [distinct theme](src/boss-score.js) and a hint. Press **Space** or **Enter**, left click or tap **Skip** to jump into the fight. You keep your health and equipment, regain your dash and get a brief grace period.
+
+**Break the gold guard first.** Rookie has two gold marks, Standard has three and Expert has four. The Twins share their marks. Each opening lets you break one mark. During **Counter · Dodge**, a gold bar shows how long the counter lasts. It drains in 3.75 seconds of world time, so it slows down when you stand still. A reflected shot can break through after the first world second. Watch for **Back away** if you crowd a ranged boss.
+
+Once the last counter ends, the usual damage, staggers and disarms apply. The boss’s own armor and blue guard still work.
 
 | Miniboss | What to watch for |
 | --- | --- |

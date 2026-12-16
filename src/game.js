@@ -1,7 +1,7 @@
 import { fireInk, stepInk } from './breaker.js'
 import { barrage } from './barrage.js'
 import { stepVault, cancelVault } from './vault.js'
-import { bossFor, startBoss, advanceBoss } from './bosses.js'
+import { bossFor, startBoss, advanceBoss, guarded, defend, closeCounter } from './bosses.js'
 import { suitContact, suitPose } from './armor.js'
 import { warningTime, beginEntrance, advanceEntrances } from './entrances.js'
 import { LooseItems } from './loose.js'
@@ -391,6 +391,7 @@ export class Game {
   // Stagger itself never removes health.
   // Only a bare follow-up during a stagger can start a knockdown.
   stagger(e,dir,kind,point) {
+    if(defend(this,e,dir,point)) return
     if(e.leap) cancelVault(e)
     if(e.knockdown) return
     const melee=kind==='punch' || kind==='kick'
@@ -423,6 +424,7 @@ export class Game {
       // Blend the rise into a planted stance, never the interrupted step.
       e.gait=new Gait(e,e.pos.clone().add(vec(s,0,c)))
     }
+    e.check=null
     e.reel=topple ? null : {back,lateral,turn,force,duration,melee}
     e.push=push.multiplyScalar(topple ? 3 : kind==='kick' ? 5.35 : kind==='punch' ? 3.2 : 3.26*force)
     e.attack=e.charge=e.speed=e.strafe=e.path=e.burst=0
@@ -461,8 +463,9 @@ export class Game {
 
   hit(e, dir, strength = 1, style = '', contact) {
     if (e.dead) return
+    if (e.armored && contact?.zone!=='shirt' && contact?.zone!=='head') return this.block(e,dir,contact?.pos)
+    if (e.boss && defend(this,e,dir,contact?.pos ?? up(e.pos,1.3),style==='Reversal')) return
     if (e.armored) {
-      if (contact?.zone!=='shirt' && contact?.zone!=='head') return this.block(e,dir,contact?.pos)
       // Multiple pellets can land together. Allow exactly one Tank
       // segment per volley, and never let bonus damage skip a segment.
       if(e.boss==='tank' && this.time<e.resistUntil) return
@@ -519,7 +522,7 @@ export class Game {
       if (rank > value) { best = { action: d.ground ? 'Take' : 'Catch', obj:d }; value = rank }
     }
     for (const e of this.enemies) {
-      if (e.dead || e.armored || e.leap || e.kind === 'fists') continue
+      if (e.dead || e.armored || guarded(this,e) || e.leap || e.kind === 'fists') continue
       const p = up(e.pos,1.36), ray = p.clone().sub(eye), dist = ray.length()
       if (dist > 2.85 || !this.space.clear(eye,p) || this.scenery.obstructs(eye,p)) continue
       const dot = ray.normalize().dot(dir), rank = 2 * dot - dist * .45 + 1
@@ -827,6 +830,8 @@ export class Game {
       if(!e.stun && e.reel) e.reel=null
     }
     e.attack = dec(e.attack, dt * 2.75)
+    if (!e.attack) e.followThrough=false
+    if (e.stun || e.pickup || e.kind==='fists') e.check=null
     if (e.flyby && !e.attack) e.flyby=null
     if (!e.burst && e.wait>0 && e.attack<.55) e.lock=null
     e.path -= dt
@@ -846,6 +851,7 @@ export class Game {
     if (this.map.tutorial) return
     if (!e.leap && (e.kind==='fists' || e.pickup) && recoverItem(this,e,dt)) return
     if(e.boss==='vault' && stepVault(this,e,dt)) return
+    if(e.boss && this.boss && !gear[e.kind].range && closeCounter(this,e,dt)) return
     // Commit to the point signalled by the glint. A burst shares one
     // world-space target, even when the player crosses the room mid-volley.
     const ray = (e.lock?.clone() || this.eye).sub(up(e.pos,1.35))
@@ -861,7 +867,14 @@ export class Game {
     const chase = !valid || distance > (melee ? 1.25 : this.time<e.advanceUntil ? 2.94 : 8)
     let speed = e.type === 'warden' ? 2.34 : melee ? 3.5 : 1.65
     speed *= (1 - .85 * e.charge) * (1 - .62 * e.attack) * ease * (this.rules.hurry ? 1.25 : 1)
+    const dodge=e.evadeStep>0 && !e.lock && !e.charge && !e.burst
+    if(dodge) speed=Math.max(speed,3.1)
     const stride = steerEnemy(this,e,delta,distance,ray.y,chase,melee,speed,dt)
+    if(dodge) {
+      stride.set(delta.z*e.side,0,-delta.x*e.side).addScaledVector(delta,distance<4 ? -.62 : .18)
+      e.strafe=e.side
+    }
+    if(e.evadeStep) e.evadeStep=dec(e.evadeStep,dt)
     e.speed = clamp(stride.length() * speed / 3.1)
     e.phase += e.speed * dt * 10.2
     const floor = this.space.move(e.pos,stride.clampLength(0,1).multiplyScalar(speed*dt),.365)
@@ -870,6 +883,7 @@ export class Game {
     e.pos.y = e.pos.y-floor < .2 ? floor : Math.max(floor,e.pos.y + e.vy*dt)
     if (e.pos.y===floor) e.vy=0
     e.wait = dec(e.wait,dt)
+    if(dodge) return
     if (barrage(this,e,dt,valid,distance)) return
     if (!valid) { e.charge = dec(e.charge, dt * 2); e.burst = 0; return }
     if (e.wait) return
@@ -1209,6 +1223,7 @@ export class Game {
     this.scale += (rate - this.scale) * (1 - Math.exp(-dt * (rate > this.scale ? 28 : 37)))
     const world = this.scale * dt
     this.time += world
+    if(this.boss?.counter) this.boss.counter=dec(this.boss.counter,world)
     this.turn = dec(this.turn,dt * 2)
     this.stop = dec(this.stop,dt)
     this.focus = dec(this.focus,dt)

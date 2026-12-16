@@ -187,7 +187,7 @@ function actor(e,releases) {
       sentinel.socket.add(item)
     }
     item.visible = armed
-    const melee = !!gear[e.kind].range
+    const melee = !!gear[e.kind].range || !!e.check || !!e.followThrough
     const dual=hasDuet(e)
     if(dual && (!second || second.name!==e.kind || second.userData.gold!==!!e.gold)) {
       second?.removeFromParent()
@@ -462,7 +462,7 @@ export class View {
     if(game.intro) for(const e of game.intro.actors) sync(e,o=>actor(o,this.releases))
     for (const e of game.enemies) {
       sync(e,o=>actor(o,this.releases))
-      if(e.boss==='breaker' && e.charge>0 && !e.dead && !e.stun) sync(e.gait,()=>inkCharge(e))
+      if(e.boss==='breaker' && !e.check && e.charge>0 && !e.dead && !e.stun) sync(e.gait,()=>inkCharge(e))
       if(e.leap) sync(e.leap,()=>vaultMarker(e))
     }
     for (const d of game.drops) if (!d.remove) sync(d,makeDrop)

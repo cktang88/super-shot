@@ -17,7 +17,7 @@ export function suitPose(game,e) {
     rigs.set(e,rig)
   }
   if(rig.at!==game.time || rig.stance!==e.knockdown || rig.stun!==e.stun) {
-    const melee=['fists','maul','saber'].includes(e.kind)
+    const melee=['fists','maul','saber'].includes(e.kind) || !!e.check || !!e.followThrough
     const firingPose=melee ? null : enemyPose(e.kind,((e.flyby || e.lock)?.clone() || up(game.eye,-.39)).sub(e.pos))
     // The King's guard alters which sleeve covers the shirt. Solve its
     // turn on simulation ticks and give the renderer the same contact.

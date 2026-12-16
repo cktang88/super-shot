@@ -14,15 +14,15 @@ const notes = {
   warden:['Heavy','The bat gives this suit a wide swing. A Warden takes two hits and gives less ground when staggered.'],
   armored:['Permanent armor','Sparks mean the coat absorbed the hit. Only the head and the exposed white shirt are vulnerable. The coat stays intact.'],
   deflector:['Burst guard','A blue flash starts a one-second guard over the same spot. Blocking a throw spends the guard immediately. Blue Wardens have two health marks.'],
-  tank:['Armored','Three marks, three exposed hits. The coat still deflects damage when the last mark is all that remains.'],
+  tank:['Armored','After the gold guard breaks, three health marks remain. Only exposed hits count. The coat stays intact.'],
   counter:['Fast guard','The blue guard returns in just 0.68 seconds of world time. Watch the bar refill between blocks.'],
-  twins:['Double act','They enter in step, then move independently. Each has one health mark. The scene ends only when both are down.'],
+  twins:['Double act','They enter in step and share a gold guard. Each has one health mark underneath. The scene ends only when both are down.'],
   ghost:['Time slip','In deep slow motion, the Ghost moves at twice the usual enemy speed. Standing still buys less time than you think.'],
   vault:['Leaping attack','A red ring marks the landing spot. It stays fixed once the leap begins, even if you move away.'],
   breaker:['Ink blast','Slow globes of ink burst on contact. Glass can absorb one blast before it shatters. Structural walls hold.'],
   duet:['Alternating fire','One suit, two gold weapons. The shots alternate from side to side, crossing the same lane in quick succession.'],
   drummer:['Sustained burst','Count thirteen red trails. The last one starts a long pause of 2.8 seconds in world time.'],
-  king:['Armor + guard','A blue guard covers the openings in a black coat. When the guard is spent, a single exposed hit ends the fight.'],
+  king:['Armor + guard','The blue guard and black coat still work after the gold marks are gone. When the blue guard is spent, one exposed hit ends the fight.'],
   pulse:['Single shot','One red trail per tap. Rehearsal gives you unlimited shots, but in the city an empty weapon becomes a throwable.'],
   stream:['Automatic','Hold Fire for a continuous string of red trails. Each one travels through the scene at the same speed as an enemy shot.'],
   scatter:['Spread','Each shot sends a cone of red trails through the scene. A blue guard only covers a small part of the spread.'],
@@ -40,7 +40,7 @@ const notes = {
 }
 const hints = {
   Enemies:'Meet a suit in combat to reveal its profile.',
-  Minibosses:'Reach a miniboss entrance to reveal the profile.',
+  Minibosses:'Break one gold mark per opening. Dodge the counter or reflect a shot.',
   Weapons:'Encounter a weapon in play or move into pickup range.',
   Throwables:'Move into pickup range to identify an object.',
 }
@@ -70,7 +70,7 @@ export function compendium(panel,icon,settings,save,audio) {
     const group=sections[section]
     const hint=section==='Weapons' && group.every(seen) ?
       'Gold finishes · '+goldCount+' / '+group.length+' seen in play' :
-      group.every(seen)?'Section complete':hints[section]
+      group.every(seen) && section!=='Minibosses'?'Section complete':hints[section]
     current=null
     panel.innerHTML=`<div class="book-head">${bar('Back')}
       <div class="book-total"><b>${count} / ${entries.length}</b> Discovered</div></div>

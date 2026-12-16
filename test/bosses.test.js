@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bossFor, bosses } from '../src/bosses.js'
+import { bossFor, bosses, counterTime } from '../src/bosses.js'
 import { itinerary, tutorial } from '../src/itinerary.js'
 import { guardCooldown } from '../src/game.js'
 import { Take } from '../src/replay.js'
@@ -81,6 +81,12 @@ test('intro locks inputs, carries health and inventory, and hands off the same t
   for(const [i,a] of actors.entries()) assert.equal(g.enemies[i],a)
   assert.ok(actors[0].pos.distanceTo(actors[1].pos)>1)
   g.hit(actors[0],g.dir)
+  g.hit(actors[1],g.dir)
+  assert.equal(g.remaining,2)
+  assert.equal(g.boss.marks,2)
+  // Exercise the original post-guard handoff and clear independently.
+  g.boss.marks=g.boss.counter=0
+  g.hit(actors[0],g.dir)
   g.update(1.4,idle)
   assert.equal(g.remaining,1)
   assert.equal(g.next,null)
@@ -125,6 +131,7 @@ test('all nine reveals can move to the alternate door if the player is in the wa
 test('Tank armor stays intact and one volley removes at most one of three segments',()=>{
   const {g}=arrive(3)
   const [e]=g.enemies
+  g.boss.marks=0 // isolate the permanent armor beneath the gold guard
   for(const life of [3,2,1]) {
     g.hit(e,g.dir,5,'',{zone:'coat'})
     assert.equal(e.life,life)
@@ -148,6 +155,7 @@ test('Counter recovers early while King has both a tracked guard and permanent a
     g.update(.05,idle)
     if(king) {
       assert.ok(e.shield.weight>.9 && Number.isFinite(e.shieldYaw))
+      g.boss.marks=0 // isolate the permanent armor beneath the gold guard
       g.hit(e,g.dir,1,'',{zone:'coat'})
       assert.equal(e.life,1)
       g.hit(e,g.dir,1,'',{zone:'head'})
@@ -166,4 +174,64 @@ test('Ghost advances on double time at rest without accelerating the rest of the
   const elapsed=g.update(.25,idle)
   assert.ok(Math.abs(elapsed-.25*g.restRate)<1e-7)
   assert.ok(Math.abs(before-e.wait-2*elapsed)<1e-7)
+})
+
+test('gold guard protects every finale from an opening sweep, disarms and contact chains',()=>{
+  for(const id of Object.keys(bosses)) {
+    const g=shortTake(2).create()
+    g.finale=id
+    g.update(.03,idle)
+    g.skipIntro()
+    const e=g.enemies[0], kind=e.kind
+    g.pos.copy(e.pos).add(vec(0,0,1.3))
+    g.yaw=0
+    assert.notEqual(g.target()?.action,'Disarm')
+    if(e.armored) {
+      g.hit(e,g.dir,1,'',{zone:'coat'})
+      assert.equal(g.boss.marks,3)
+    }
+    for(const actor of g.enemies) {
+      const point=up(actor.pos,1.3)
+      g.hit(actor,g.dir,5,'Cleave',{zone:'shirt',pos:point})
+      g.stagger(actor,g.dir,'kick',point)
+      g.thrownHit(actor,{kind:'brick',pos:point},g.dir)
+      assert.ok(!actor.dead && !actor.knockdown && !actor.stun,id)
+    }
+    assert.equal(e.kind,kind)
+    assert.equal(g.boss.marks,2)
+    assert.equal(g.boss.counter,counterTime)
+    const elapsed=g.update(.3,idle)
+    assert.ok(Math.abs(g.boss.counter-(counterTime-elapsed))<1e-6)
+  }
+})
+
+test('one opening per guard mark, with a separate reward for a timed reversal',()=>{
+  const {g}=arrive(2)
+  const e=g.enemies[0]
+  g.hit(e,g.dir)
+  g.hit(e,g.dir,2,'Reversal')
+  assert.equal(g.boss.marks,2)
+  g.update(1.65,{x:1,z:0})
+  assert.ok(g.boss.counter>0)
+  g.hit(e,g.dir)
+  assert.equal(g.boss.marks,2)
+  g.hit(e,g.dir,2,'Reversal')
+  assert.equal(g.boss.marks,1)
+})
+
+test('camping in a ranged boss’s personal space draws a visible, avoidable response',()=>{
+  for (const dodge of [false,true]) {
+    const {g}=arrive(2)
+    const e=g.enemies[0]
+    g.pos.copy(e.pos)
+    g.pos.z+=.8
+    e.wait=0
+    g.invuln=0
+    g.stepEnemy(e,.3,.3)
+    assert.ok(e.check && e.charge>0)
+    assert.equal(g.life,2)
+    if(dodge) g.pos.z+=3
+    g.stepEnemy(e,.4,.4)
+    assert.equal(g.life,dodge?2:1)
+  }
 })

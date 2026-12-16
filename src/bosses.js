@@ -1,6 +1,6 @@
 import { itinerary } from './itinerary.js'
 import { advanceEntrances, beginEntrance, warningTime } from './entrances.js'
-import { vec, clamp } from './space.js'
+import { vec, clamp, up } from './space.js'
 
 // Every third stop, including direct selections and Shuffle. Difficulty
 // changes the ordinary cast, never the promised finale on a location card.
@@ -66,7 +66,8 @@ export function startBoss(g) {
     const actor=w.cue.actor
     return Object.assign(actor,{boss:id,gold:id,twin:i,life:profile.life ?? 1,guardTime:profile.guard})
   })
-  g.boss={id,actors}
+  const marks=2+g.difficulty
+  g.boss={id,actors,marks,maxMarks:marks,counter:0}
   g.intro={...path,id,actors,age:0}
   g.emit('bossIntro',{kind:id})
 }
@@ -89,4 +90,66 @@ export function advanceBoss(g,elapsed) {
   g.dashWait=0
   g.intro=null
   g.emit('bossFight',{kind:intro.id})
+}
+
+// One shared guard for the encounter. An area hit on both Twins or a
+// multi-contact volley can never consume more than one mark. A successful
+// reversal can break through the retaliation early.
+export const counterTime=3.75
+export function guarded(g,e) {
+  return !!(e.boss && g.boss && (g.boss.marks || g.boss.counter))
+}
+
+export function defend(g,e,dir,point,reversal=false) {
+  if(!guarded(g,e)) return false
+  const duel=g.boss
+  if(duel.counter && (!reversal || duel.counter>counterTime-1)) {
+    if(g.real>=(duel.sparkAt ?? 0)) {
+      g.emit('armor',{pos:point,dir,enemy:e,gold:true})
+      duel.sparkAt=g.real+.14
+    }
+    return true
+  }
+  if(!duel.marks) {
+    duel.counter=0
+    return false
+  }
+  duel.marks--
+  duel.counter=counterTime
+  for(const actor of duel.actors) {
+    // Preserve committed moves, including all 13 beats of the Drummer.
+    if(actor.lock || actor.leap || actor.burst || actor.recovery || actor.charge) continue
+    actor.wait=Math.min(actor.wait,.34)
+    actor.evadeStep=.62
+    actor.side*=-1
+  }
+  g.emit('armor',{pos:point,dir,enemy:e,gold:true,broken:true})
+  return true
+}
+
+// Close pressure can otherwise disable every ranged move indefinitely.
+// Commit to the initial direction and leave a visible beat to dodge.
+export function closeCounter(g,e,dt) {
+  const offset=g.pos.clone().sub(e.pos)
+  const dy=offset.y
+  offset.y=0
+  const reachable=offset.length()<2.15 && Math.abs(dy)<1.3 &&
+    g.space.clear(up(e.pos,1.25),g.eye,.04) && !g.scenery.obstructs(up(e.pos,1.25),g.eye)
+  if(!e.check) {
+    if(!reachable || e.burst || e.attack || e.lock || e.pickup || e.wait>.3) return false
+    e.check=offset.normalize()
+    e.charge=0
+  }
+  e.speed=e.strafe=0
+  e.charge=Math.min(1,e.charge+dt/.68)
+  if(e.charge>=1) {
+    if(reachable && offset.normalize().dot(e.check)>.52) g.hurt(e.pos)
+    e.check=null
+    e.followThrough=true
+    e.charge=0
+    e.attack=1
+    e.wait=.86
+    g.emit('enemySwing',e)
+  }
+  return true
 }

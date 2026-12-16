@@ -1,7 +1,7 @@
 import { compendium, discoveryCards } from './compendium.js'
 import { encounter, restoreDiscoveries } from './discoveries.js'
 import { restoreCampaign, recordWin, collect, rewards, newRun, nextMission } from './campaign.js'
-import { bosses, bossFor } from './bosses.js'
+import { bosses, bossFor, counterTime } from './bosses.js'
 import { drawIntro } from './intro.js'
 const $ = selector => document.querySelector(selector)
 const $$ = selector => [...document.querySelectorAll(selector)]
@@ -193,6 +193,7 @@ function show(name) {
       break
     case 'pause':
       html = `<small>${arenaName} · ${stageLabel()} &nbsp; / &nbsp; ${difficulties[game.difficulty].name}${game.map.tutorial?'':' · '+roundLabel(game)}</small><h2>Paused</h2>`+
+        (game.boss ? '<p>Break the gold marks one at a time. Dodge during the counter. A reflected shot can break through early.</p>' : '')+
         game.events.map(id=>`<p><strong>${events[id].name}</strong> · ${events[id].description}</p>`).join('')+
         primary('resume','Resume')+(level===tutorial?action('next','Skip tutorial'):'')+action('retry','Restart')+action('controls','How to play')+
         action('compendium','Compendium')+action('settings','Settings')+action('home','Main menu')
@@ -377,7 +378,10 @@ function event(name,data) {
     case 'bossFight': resetInput(); break
     case 'bossClear': notice(bosses[data.kind].name+' defeated'); break
     case 'hurt': damage = 1; break
-    case 'armor': toast('Blocked  ·  Black suit',.6); break
+    case 'armor':
+      if(data.broken) toast('Guard cracked',.7)
+      else if(!data.gold) toast('Blocked  ·  Black suit',.6)
+      break
     case 'hit': hit = .18; toast('Staggered'); break
     case 'kill': hit=.25; if(data.style) toast(data.style); break
     case 'catch': discover(data,true); if(!data.ground) toast('Air catch'); break
@@ -553,7 +557,15 @@ function updateHud(dt,target) {
   if(g.boss) {
     const {id,actors}=g.boss
     duel.dataset.id=id
-    change(duel.firstElementChild,actors[0].recovery>0?'Recovering':bosses[id].name)
+    const {marks,maxMarks,counter}=g.boss
+    const resolve=$('#resolve')
+    resolve.hidden=!(marks || counter)
+    resolve.classList.toggle('countering',!!counter)
+    resolve.style.setProperty('--left',counter/counterTime)
+    change(resolve.firstElementChild,counter?'Counter · Dodge':'Break guard')
+    bars(resolve.lastElementChild,marks,maxMarks)
+    const close=actors.some(e=>!e.dead && e.check)
+    change(duel.querySelector('strong'),close?'Back away':actors[0].recovery>0?'Recovering':bosses[id].name)
     bars(duel.lastElementChild,actors.reduce((n,e)=>n+Math.max(0,e.life),0),bosses[id].life ?? actors.length)
   }
   change($('#wave'),g.boss?'Miniboss  /  '+g.remaining+' left':g.map.tutorial?'Practice  /  No damage':g.destination?'Move to the marker':roundLabel(g)+(endless?'  ∞':' / 3')+'   ·   '+(g.remaining+g.pending.length)+' left')
