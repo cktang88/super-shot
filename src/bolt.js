@@ -1,7 +1,7 @@
 import { AdditiveBlending, Sprite, SpriteNodeMaterial, Group, LatheGeometry, Mesh, MeshBasicNodeMaterial, Vector2, Vector3 } from 'three/webgpu'
 import {
-  Fn, atan, exp, float, fract, fwidth, length, materialColor, mix, positionView,
-  sin, smoothstep, uniform, uv, vec3, normalFlat, positionGeometry, step,
+  Fn, atan, cross, exp, float, fract, fwidth, length, materialColor, mix, positionView,
+  sin, smoothstep, uniform, uv, vec3, vec4, normalFlat, positionGeometry, modelViewMatrix, step,
 } from 'three/tsl'
 
 // The projectile clock follows simulation time, including slow motion and pauses.
@@ -43,16 +43,18 @@ const boltLight = Fn(() => {
   const flare = p.x.abs().mul(1.25).add(p.y.abs().mul(14)).oneMinus().max(0).pow(2)
   const core = smoothstep(.069, pixel.add(.148), radius).oneMinus().mul(2.1)
   const tint = materialColor.rgb
-  const light = tint.mul(haze.add(corona).add(sparks)).add(mix(tint, vec3(1), .48).mul(flare.add(core)))
-  return light.mul(smoothstep(.64, 1, radius).oneMinus())
+  return tint.mul(haze.add(corona).add(sparks)).add(mix(tint, vec3(1), .48).mul(flare.add(core)))
 })
 
 function material(color) {
   const nodes = new SpriteNodeMaterial({
-    color, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false,
+    color, alphaTest: .001, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false,
   })
   nodes.colorNode = boltLight()
-  nodes.opacityNode = smoothstep(.13, .58, positionView.z.negate())
+  // Clip the unused corners by coverage, even if an intermediate pass
+  // stores alpha separately from the glow's additive radiance.
+  const circle = smoothstep(.62,.96,length(uv().mul(2).sub(1))).oneMinus()
+  nodes.opacityNode = circle.mul(smoothstep(.13, .58, positionView.z.negate()))
   return nodes
 }
 
@@ -79,8 +81,21 @@ const silhouette = lathe([
   [1,-1.46], [1,-1.25], [.98,-1.19], [.97,.63], [.93,1.04],
   [.80,1.62], [.60,2.10], [.35,2.50], [.15,2.69], [0,2.73],
 ],12)
-const wake = lathe([[.007,-1],[.54,-.43],[.95,-.05],[1,0]],10)
-const fade = smoothstep(.15,.88,positionView.z.negate())
+const wake = lathe([[.007,-1],[.54,-.43],[.95,-.05],[1,0]],16)
+// Shade a single tapered stroke. Its transverse coordinate measures the
+// projected radius in the plane perpendicular to both view and travel.
+// This also works for a near miss at an oblique angle to the camera.
+const coverage = Fn(()=>{
+  const axis = modelViewMatrix.element(1).xyz.normalize()
+  const sideways = cross(axis,positionView)
+  const radial = modelViewMatrix.mul(vec4(positionGeometry.x,0,positionGeometry.z,0)).xyz
+  const width = length(sideways).mul(length(radial)).max(.000001)
+  const across = sideways.dot(radial).abs().div(width)
+  const soft = smoothstep(.41,.96,across).oneMinus()
+  const core = smoothstep(.26,.55,across).oneMinus()
+  return soft.mul(.38).add(core.mul(.62))
+})()
+const fade = smoothstep(.095,.495,positionView.z.negate())
 const backlight = normalFlat.dot(vec3(-.56,.82,.13))
 const sidelight = smoothstep(.54,.77,backlight)
 const dark = mix(vec3(.009,.005,.011),vec3(.084,.034,.042),backlight.mul(.5).add(.5))
@@ -95,14 +110,11 @@ function boltPaint(hostile) {
   const body = new MeshBasicNodeMaterial(options)
   body.colorNode = stripe.select(accent, copper.add(glint).add(accent.mul(rim.mul(.41))))
   body.opacityNode = fade
-  const trail = new MeshBasicNodeMaterial(options)
+  const trail = new MeshBasicNodeMaterial({...options,alphaTest:.001})
   const intensity = positionGeometry.y.add(1).saturate()
-  trail.colorNode = accent.add(vec3(.86,.76,.64).mul(intensity.pow(12)))
-  trail.opacityNode = fade.mul(smoothstep(0,.22,intensity))
-  const halo = new MeshBasicNodeMaterial(options)
-  halo.colorNode = hostile ? vec3(.006) : vec3(1)
-  halo.opacityNode = fade.mul(intensity).mul(.69)
-  return {body,trail,halo,light:hostile ? hostileLight : friendlyLight}
+  trail.colorNode = accent.add(vec3(.62,.37,.24).mul(intensity.pow(30)))
+  trail.opacityNode = fade.mul(smoothstep(0,.22,intensity)).mul(coverage)
+  return {body,trail,light:hostile ? hostileLight : friendlyLight}
 }
 
 const paints = [boltPaint(false),boltPaint(true)]
@@ -112,9 +124,8 @@ export function makeBolt(b) {
   const paint = paints[+b.hostile]
   const head = new Mesh(silhouette,paint.body)
   const trail = new Mesh(wake,paint.trail)
-  const glow = new Mesh(wake,paint.halo)
   const light = boltSprite(b.hostile)
-  root.add(head,trail,glow,light)
+  root.add(head,trail,light)
   trail.renderOrder = 1
   head.renderOrder = 3
   return {root, update() {
@@ -122,7 +133,6 @@ export function makeBolt(b) {
     if (palette.body !== head.material) {
       head.material = palette.body
       trail.material = palette.trail
-      glow.material = palette.halo
       light.material = palette.light
     }
     root.position.copy(b.pos)
@@ -132,8 +142,7 @@ export function makeBolt(b) {
     head.scale.setScalar(r)
     light.scale.setScalar(r * 5.6)
     light.position.y = -r * 2.04
-    trail.scale.set(.79*r,len,.79*r)
-    glow.scale.set(1.36*r,len,1.36*r)
-    trail.position.y = glow.position.y = -r * 1.85
+    trail.scale.set(1.18*r,len,1.18*r)
+    trail.position.y = -r * 1.85
   }}
 }
