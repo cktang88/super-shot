@@ -432,6 +432,7 @@ export function createSentinel(kind = 'ranger') {
     const move = speed * (1 - stun) * (1 - death)
     const close = melee || !armed
     const maul = item==='maul' && armed
+    const compact = !close && item==='pulse'
     // Lower the hips before reaching, keep both hands continuous through
     // the grip change, then bring the item up ahead of the shoulders.
     // A prop on a counter needs a forward reach with a shallow dip.
@@ -502,7 +503,8 @@ export function createSentinel(kind = 'ranger') {
     }
     torso.position.copy(hip.position)
     const wind = !armed ? leading*(.27*focus-.42*lunge) :
-      maul ? -.16-.12*focus+.41*lunge : close ? .06-.46*focus+.41*lunge : -.21-.09*focus
+      maul ? -.16-.12*focus+.41*lunge : close ? .06-.46*focus+.41*lunge :
+      compact ? -.066+.051*focus : -.21-.09*focus
     torso.rotation.set(
       .068 + (close ? .156 : .081)*move + .122*focus + .19*lunge - .018*breath -
       .074*kick - (reel ? .47*back-.38*brace : .6*stun) + .35*stagger - 1.05*fall,
@@ -589,13 +591,12 @@ export function createSentinel(kind = 'ranger') {
       // The second wrist follows the animated item through every phase
       // including turns, cross-body carry and settling after contact.
       if (!close) {
-        const compact = item==='pulse'
         if (i===0) {
-          const angle = (compact?.115:.47) + .08*move + .057*balance + .13*strafe-.26*leadStep
-          const dip = (compact?.46:.33) + .1*move - aim*.54-.46*heightStep
+          const angle = (compact?.036:.47) + .08*move + .057*balance + .13*strafe-.26*leadStep
+          const dip = (compact?.678:.33) + .1*move - aim*.54-.46*heightStep
           offset.set((compact?-.034:-.064)+.011*sway+.011*balance+.022*strafe,
-            (compact ? .412 : .365)+.012*breath-.019*move+.26*heightStep-.011*sway,
-            (compact ? .395 : .383)+.09*leadStep-.019*move+.012*breath)
+            (compact ? .149 : .365)+.012*breath-.019*move+.26*heightStep-.011*sway,
+            (compact ? .555 : .383)+.09*leadStep-.019*move+.012*breath)
           localYaw.setFromAxisAngle(upAxis,look*.62+turn*.061)
           offset.applyQuaternion(localYaw)
           hand.rotation.set(dip,angle,-.137+.105*strafe+.07*sway,'YXZ')
@@ -605,8 +606,11 @@ export function createSentinel(kind = 'ranger') {
             offset.copy(hand.position).sub(torso.position)
             hand.quaternion.slerp(firingPose.rotation,focus)
           }
-          offset.y+=.049*kick
-          offset.z-=.083*kick
+          // Carry the wrists around the arc between poses, keeping a
+          // little give in the elbow on the upward beat and the return.
+          if(compact) offset.z+=.039*sin(PI*focus)
+          offset.y+=(compact?.074:.049)*kick
+          offset.z-=(compact?.039:.083)*kick
           hand.rotateX(-.24*kick)
           hand.rotateZ(-.056*kick)
         } else {
@@ -748,6 +752,16 @@ export function createSentinel(kind = 'ranger') {
           side*(.008*carry*sway+(close ? 0 : .012*(1-focus))),
         -.006+.041*reachOut+.107*swingBack)
         .applyQuaternion(torso.quaternion).add(torso.position)
+      if(compact && !pose && !reel && !dead && !stun) {
+        // Allow the shoulder girdle to travel with the hands above the
+        // jacket. A small margin short of the IK limit keeps a soft bend.
+        const axis=offset.subVectors(hand.position,arm.position)
+        const length=axis.length()
+        const extension=.636+.014*focus-.047*kick-.046*carry
+        const glide=max(-.064,min(.091,length-extension))
+        const weight=1-max(block,scoop,rope?.reach ?? 0)
+        arm.position.addScaledVector(axis,weight*glide/max(length,.001))
+      }
       // Construct the bend plane in chest space. Swing the elbow back
       // when the hand drops and out as it rises above the shoulder.
       localYaw.copy(torso.quaternion).invert()

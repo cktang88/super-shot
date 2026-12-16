@@ -79,8 +79,14 @@ export function playerShot(game,kind) {
 const reverse = new Quaternion().setFromAxisAngle(vec(0,1,0),Math.PI)
 export function enemyPose(kind,offset) {
   const target=vec(0,offset.y,Math.hypot(offset.x,offset.z))
-  const pitch=Math.atan2(target.y,target.z)
-  const position=vec(-.056,1.326+.37*Math.sin(pitch),.44*Math.cos(pitch))
+  // The compact animation traces an arc centered between the shoulders.
+  // Use the same control point in the rig and in the simulation so
+  // changing elevation doesn't shorten the arms or detach the flash.
+  const compact=kind==='pulse'
+  const pitch=Math.atan2(target.y-(compact ? 1.5 : 0),target.z)
+  const position=compact
+    ? vec(-.032,1.427+.61*Math.sin(pitch),.097+.61*Math.cos(pitch))
+    : vec(-.056,1.326+.37*Math.sin(pitch),.44*Math.cos(pitch))
   const rotation=reverse.clone()
   lineUp(position,rotation,tips[kind],target)
   return {position, rotation:rotation.multiply(reverse)}

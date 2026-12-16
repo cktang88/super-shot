@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Game, gear } from '../src/game.js'
 import { createSentinel } from '../src/sentinels.js'
 import { enemyPose } from '../src/shot.js'
-import { up } from '../src/space.js'
+import { up, vec } from '../src/space.js'
 import { skipOpening } from '../tools/fixture.js'
 
 test('elbow centers clear the jacket during locomotion, windup, contact and recovery',()=>{
@@ -31,5 +31,36 @@ test('elbow centers clear the jacket during locomotion, windup, contact and reco
         previous[j]=position.clone()
       })
     }
+  }
+})
+
+test('the compact gesture rises from a lowered silhouette and keeps both elbows soft through extension',()=>{
+  const rig=createSentinel('ranger')
+  const {hands,elbows,shoulders}=rig.landmarks
+  const firingPose=enemyPose('pulse',vec(0,1.23,6))
+  let last, rest
+  for(let frame=0;frame<=180;frame++) {
+    const charge=frame<120 ? frame/120 : 0
+    const attack=frame<120 ? 0 : 1-(frame-120)/60
+    rig.animate({kind:'pulse',charge,attack,firingPose,time:frame/120})
+    const pose=[...hands,...elbows].map(p=>p.position.clone())
+    if(last) pose.forEach((p,i)=>assert.ok(p.distanceTo(last[i])<.054,'jump at '+frame+' joint '+i))
+    if(frame===0) rest=pose
+    for(const i of [0,1]) {
+      const a=shoulders[i].position,b=elbows[i].position,c=hands[i].position
+      const angle=a.clone().sub(b).angleTo(c.clone().sub(b))*180/Math.PI
+      if(frame===0 || frame===180) {
+        assert.ok(a.y-c.y>.30 && angle>140 && angle<168)
+        assert.ok(c.distanceTo(rest[i])<.035)
+      }
+      if(frame===120) {
+        assert.ok(angle>150 && angle<168)
+        assert.ok(c.z-rest[i].z>.10 && c.y-rest[i].y>.28)
+        assert.ok(Math.abs(a.y-c.y)<.05)
+      }
+    }
+    const gap=hands[0].position.distanceTo(hands[1].position)
+    assert.ok(gap>.06 && gap<.074)
+    last=pose
   }
 })
