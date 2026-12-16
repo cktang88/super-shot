@@ -141,8 +141,8 @@ test('Counter recovers early while King has both a tracked guard and permanent a
     const {g}=arrive(index,stage)
     const [e]=g.enemies
     const contact=up(e.pos,1.3).add(vec(.12,0,.32))
-    assert.equal(g.deflect(e,contact,g.dir),true)
-    assert.equal(g.deflect(e,contact,g.dir),false)
+    assert.equal(g.deflect(e,contact,g.dir,true),true)
+    assert.equal(g.deflect(e,contact,g.dir,true),false)
     assert.equal(e.armored,king)
     assert.ok(king ? e.guard===guardCooldown : e.guard<guardCooldown*.5)
     g.update(.05,idle)
@@ -154,7 +154,7 @@ test('Counter recovers early while King has both a tracked guard and permanent a
       assert.equal(e.dead,true)
     } else {
       g.stepEnemy(e,.7,.7)
-      assert.equal(g.deflect(e,contact,g.dir),true)
+      assert.equal(g.deflect(e,contact,g.dir,true),true)
     }
   }
 })

@@ -24,6 +24,8 @@ export const bladeReach = 1.13
 export const returnAngle = 7
 const returnCosine = Math.cos(returnAngle*Math.PI/180)
 export const guardCooldown = 1.65
+export const guardWindow = 1
+const guardRadius = .18
 // Tune flight in world seconds, including the return trip. A throw takes
 // longer to cross a lane than a bolt. Heavy props dip sooner on long arcs.
 export const throwSpeed = kind => kind==='disc' ? 7.2 : kind==='brick' ? 5.8 : 6.6
@@ -425,6 +427,7 @@ export class Game {
     e.push=push.multiplyScalar(topple ? 3 : kind==='kick' ? 5.35 : kind==='punch' ? 3.2 : 3.26*force)
     e.attack=e.charge=e.speed=e.strafe=e.path=e.burst=0
     e.flyby=e.patrol=e.lock=e.pickup=e.seek=null
+    e.guardContact=e.guardBrace=null
     e.stun=1
     e.wait=.14
     this.focus=Math.max(this.focus,.24)
@@ -807,7 +810,7 @@ export class Game {
     }
     if(e.guard) {
       e.guard=dec(e.guard,dt)
-      if(!e.guard) e.guardContact=null
+      if(!e.guard) e.guardContact=e.guardBrace=null
     }
     if(e.knockdown) {
       e.knockdown.time+=dt
@@ -914,16 +917,23 @@ export class Game {
     this.emit('enemyFire',{ pos:start.clone(), kind:e.kind })
   }
 
-  // One shared guard per suit. Consume it immediately so other contacts
-  // in this same substep (including the rest of a spread) still count.
-  deflect(e,pos,dir) {
-    if(!e.deflector || e.guard || e.stun || e.pickup) return false
-    e.guard=e.guardTime ?? guardCooldown
-    // Keep this independent of the spent trail or rebounding prop.
-    e.guardContact=pos.clone().sub(e.pos)
-    e.attack=e.charge=e.burst=0
-    e.lock=e.flyby=null
-    e.wait=Math.max(e.wait,.36)
+  // The sleeve covers a small patch relative to the moving suit. Repeated
+  // impacts animate it but never move the patch or extend the original timer.
+  deflect(e,pos,dir,bolt=false) {
+    if(!e.deflector || e.stun || e.pickup) return false
+    // Throws and bosses retain their one-contact guard.
+    const brace=bolt && !e.boss
+    if(e.guard) {
+      if(!brace || !e.guardBrace || guardCooldown-e.guard>=guardWindow ||
+          pos.clone().sub(e.pos).distanceToSquared(e.guardContact)>guardRadius**2) return false
+    } else {
+      e.guard=e.guardTime ?? guardCooldown
+      e.guardContact=pos.clone().sub(e.pos)
+      e.attack=e.charge=e.burst=0
+      e.lock=e.flyby=null
+      e.wait=Math.max(e.wait,brace ? guardWindow+.25 : .36)
+    }
+    if(brace) e.guardBrace=e.guard
     this.emit('deflect',{enemy:e,pos:pos.clone(),dir:dir.clone()})
     return true
   }
@@ -968,7 +978,7 @@ export class Game {
         if (!contact) continue
       } else if (!touchesActor(e,b.pos,e.type==='warden' ? .53 : .435,2.1,.02)) continue
       b.hit.add(e.id)
-      if(this.deflect(e,b.pos,b.dir)) {
+      if(this.deflect(e,b.pos,b.dir,true)) {
         this.glance(b,e.side)
         return
       }

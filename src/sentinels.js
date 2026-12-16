@@ -434,7 +434,7 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
     stun = 0, armed = true, armored = false, aim = 0, death = 0, strafe = 0, melee = fast || heavy, pose, collapse,
     kind: item = 'pulse', gait, reel, pickup, pos, dead = death>0, firingPose,
     leap, recovery = 0, offhand = false,
-    boss, twin = 0, approaching = false, deflector = false, guard = 0, guardPrep = 0, guardPoint, knockdown, entryPose,
+    boss, twin = 0, approaching = false, deflector = false, guard = 0, guardPrep = 0, guardPoint, guardBrace, knockdown, entryPose,
   } = {}) {
     if(dead && down && knockdown) {
       // Break the ink silhouette apart exactly where it was struck.
@@ -496,7 +496,9 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
     const tracked=guardPoint && block
     const low=tracked ? 1-ramp((guardPoint.y-.05)/1.27) : 0
     const high=tracked ? ramp((guardPoint.y-1.56)/.56) : 0
-    const followGuard=tracked && guard ? ramp((elapsed-.021)/.094) : 0
+    // A sustained block keeps the cuff on the original intercept. Sweep
+    // it outward only as the pose begins releasing the brace.
+    const followGuard=tracked && guard ? (guardBrace ? ramp((1-block)*2) : ramp((elapsed-.021)/.094)) : 0
     const move = speed * (1 - stun) * (1 - death)
     const close = melee || !armed
     const maul = item==='maul' && armed

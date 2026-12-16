@@ -1,13 +1,15 @@
 import { MathUtils } from 'three/webgpu'
 import { playerShot } from './shot.js'
-import { gear, guardCooldown, boltSpeed, throwSpeed } from './game.js'
+import { gear, guardCooldown, guardWindow, boltSpeed, throwSpeed } from './game.js'
 import { clamp, vec, up } from './space.js'
+
+const anticipation=.23
 
 // Let the cuff meet the incoming trail. This estimate is purely visual.
 // A near miss can draw a flinch but only real contact consumes the guard.
 export function prepareGuard(e,g,contact,ready=false) {
   if(!e.deflector || e.dead || e.guard || e.stun || e.pickup) return 0
-  let soonest=.16
+  let soonest=anticipation
   function approach(p,v,speed,radius) {
     if (Math.abs(p.x-e.pos.x)>3 || Math.abs(p.z-e.pos.z)>3) return
     const x=e.pos.x-p.x, z=e.pos.z-p.z
@@ -29,7 +31,7 @@ export function prepareGuard(e,g,contact,ready=false) {
     approach(b.pos,b.dir,b.speed,e.type==='warden' ? .53 : .435)
   for(const d of g.drops) if(d.thrown && !d.remove && !d.hit.has(e.id))
     approach(d.pos,d.vel,1,.58)
-  let weight=1-MathUtils.smoothstep(soonest,.018,.16)
+  let weight=1-MathUtils.smoothstep(soonest,.022,anticipation)
   if(ready && g.item && !e.attack && !e.charge) {
     // Very short flights leave almost no time to lift the sleeve.
     // Start from a raised guard while facing a nearby threat, and
@@ -38,7 +40,7 @@ export function prepareGuard(e,g,contact,ready=false) {
     const closeness=1-MathUtils.smoothstep(distance,1.35,2.06)
     const kind=g.throwing?.item.kind ?? g.item.kind
     if(closeness>0 && kind!=='fists' && g.dir.dot(e.pos.clone().sub(g.pos).normalize())>.57) {
-      if(soonest===.16) {
+      if(soonest===anticipation) {
         if(!g.throwing && gear[kind].speed) {
           const {source,axis}=playerShot(g,kind)
           approach(source,axis,boltSpeed,e.type==='warden' ? .53 : .435)
@@ -50,7 +52,7 @@ export function prepareGuard(e,g,contact,ready=false) {
           approach(p,axis,throwSpeed(kind),.58)
         }
       }
-      if(soonest<.16) weight=Math.max(weight,closeness)
+      if(soonest<anticipation) weight=Math.max(weight,closeness)
     }
   }
   return weight
@@ -63,6 +65,7 @@ export class GuardPose {
   contact=vec()
   weight=0
   turn=0
+  recoil=0
 
   update(e,g,time) {
     const dt=this.last===undefined ? .1 : time-this.last
@@ -73,14 +76,15 @@ export class GuardPose {
     let weight=prepareGuard(e,g,this.contact,true)
     if(hit) {
       this.contact.copy(hit)
-      weight=1-MathUtils.smoothstep(age,.13,.43)
+      const release=e.guardBrace ? guardWindow : .13
+      weight=1-MathUtils.smoothstep(age,release,release+.30)
     }
     // A close object can cross the entire warning zone between draws.
     // Show the contact on the same frame as the flash in that case.
     this.weight=hit ? weight : this.weight+clamp(weight-this.weight,-dt*9,dt*15)
     if(e.stun || e.dead || e.pickup) this.weight=0
     if(!this.weight) {
-      this.turn=0
+      this.turn=this.recoil=0
       return yaw
     }
     const {x,y,z}=this.contact
@@ -92,6 +96,13 @@ export class GuardPose {
     this.turn+=Math.atan2(Math.sin(delta),Math.cos(delta))
     const radius=Math.hypot(x,z)
     this.point.set(radius*Math.sin(residual),y,radius*Math.cos(residual))
+    // A small give in the cuff marks each contact, staying inside the
+    // defended patch. Keep the collision anchor independent of this recoil.
+    if(e.guardBrace) {
+      const impulse=.031*(1-MathUtils.smoothstep(e.guardBrace-e.guard,.015,.058))
+      this.recoil+=(impulse-this.recoil)*(1-Math.exp(-dt*72))
+      this.point.z-=this.recoil
+    }
     return yaw+this.turn*this.weight
   }
 }

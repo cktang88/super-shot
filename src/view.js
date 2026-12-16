@@ -391,8 +391,8 @@ export class View {
       case 'kick': this.lean-=.045; break
       case 'armor': fx.armor(data.pos,data.dir); break
       case 'deflect':
-        fx.flash(data.pos,0x419bff,1.6)
-        fx.impact(data.pos,data.dir.clone().negate(),0x488cff,1.04)
+        // A tight, real-time spark keeps the raised sleeve visible through a burst.
+        fx.bladeSpark(data.pos,0x419bff,data.pos.distanceTo(game.eye))
         break
       case 'punchHit':
         fx.impact(data.pos,data.dir.clone().negate(),ivory,.86)

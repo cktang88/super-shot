@@ -22,8 +22,8 @@ function scene(deflector=true) {
     game.stepDrop(d,dt,dt)
     return d
   }
-  const shoot=(kind='pulse')=>{
-    const b=game.bolt(up(e.pos,1.25).add(vec(0,0,.45)),direction,kind)
+  const shoot=(kind='pulse',y=1.25)=>{
+    const b=game.bolt(up(e.pos,y).add(vec(0,0,.45)),direction,kind)
     game.stepBolt(b,dt)
     return b
   }
@@ -52,7 +52,7 @@ test('blunt throws and unarmed hits before landing cannot finish a disarmed targ
   assert.equal(events.filter(event=>event.name==='disarm').length,1)
 })
 
-test('guard catches a single shot, redirects a harmless trail and recovers in world time',()=>{
+test('guard redirects harmless trails and recovers in world time',()=>{
   const {game,e,shoot,events}=scene()
   e.charge=.8
   const first=shoot('lance')
@@ -74,17 +74,49 @@ test('guard catches a single shot, redirects a harmless trail and recovers in wo
   assert.equal(e.guard,0)
   assert.equal(e.guardContact,null)
   assert.ok(shoot().deflected)
-  assert.ok(!shoot('stream').deflected && e.dead)
-  assert.equal(events.filter(event=>event.name==='deflect').length,2)
+  assert.ok(shoot('stream').deflected && !e.dead)
+  assert.equal(events.filter(event=>event.name==='deflect').length,3)
 })
 
-test('a volley passes the guard after the first contact',()=>{
-  const {game,e,events}=scene()
-  game.volley(vec(0,1.3,1.2),direction,'scatter')
-  for(let i=0;i<24;i++) for(const b of game.bolts) if(!b.remove) game.stepBolt(b,dt)
-  assert.equal(events.filter(event=>event.name==='deflect').length,1)
-  assert.equal(game.kills,1)
-  assert.ok(e.dead)
+test('a burst stays blocked for one world second without refreshing the guard',()=>{
+  const {game,e,shoot}=scene()
+  e.wait=0
+  assert.ok(shoot('stream').deflected)
+  for(let i=0;i<9;i++) {
+    game.stepEnemy(e,.11,.11)
+    assert.ok(shoot('stream').deflected && !e.dead)
+    assert.equal(e.charge,0)
+  }
+  game.stepEnemy(e,.02,.02)
+  assert.ok(Math.abs(e.guard-(guardCooldown-1.01))<1e-7)
+  assert.ok(!shoot('stream').deflected && e.dead)
+})
+
+test('nearby impacts cannot drag the defended patch away from the first contact',()=>{
+  const {e,shoot}=scene()
+  assert.ok(shoot('stream',1.25).deflected)
+  assert.ok(shoot('stream',1.39).deflected)
+  assert.ok(!shoot('stream',1.53).deflected && e.dead)
+})
+
+test('a tight volley is blocked together, but a wider spread can hit outside the cuff',()=>{
+  for(const range of [1.2,2.8]) {
+    const {game,e}=scene()
+    game.volley(vec(0,1.3,range),direction,'scatter')
+    for(let i=0;i<60;i++) for(const b of game.bolts) if(!b.remove) game.stepBolt(b,dt)
+    assert.ok(game.bolts[0].deflected)
+    assert.equal(game.bolts.every(b=>b.deflected),range===1.2)
+    assert.equal(!!e.dead,range===2.8)
+  }
+})
+
+test('stagger breaks an active brace without refunding the guard',()=>{
+  const {game,e,shoot}=scene()
+  e.pos.z=3.4
+  assert.ok(shoot().deflected)
+  game.strikeImpact('kick')
+  assert.ok(e.stun && e.guard && !e.guardContact && !e.guardBrace)
+  assert.ok(!shoot().deflected && e.dead)
 })
 
 test('throws spend the same guard, with recoverable items, a returning disc and no spurious disarm',()=>{
@@ -151,8 +183,10 @@ test('every stage scales blue suit numbers across difficulty, preserving armor a
 
 test('the sleeve rises in anticipation without spending a deflection on misses or hidden shots',()=>{
   const {game,e}=scene()
-  const b=game.bolt(vec(0,1.31,1.65),direction,'pulse')
+  const b=game.bolt(vec(0,1.31,2.4),direction,'pulse')
   assert.equal(prepareGuard(e,game),0)
+  b.pos.z=1.65
+  assert.ok(prepareGuard(e,game)>.12 && prepareGuard(e,game)<.5)
   b.pos.z=1
   assert.ok(prepareGuard(e,game)>.4 && prepareGuard(e,game)<.9)
   b.pos.z=.5

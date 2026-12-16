@@ -4,6 +4,7 @@ import { vec, clamp } from '../src/space.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createSentinel } from '../src/sentinels.js'
+import { skipOpening } from '../tools/fixture.js'
 
 test('a guard flows from the interrupted pose into a sleeve sweep and recovers',()=>{
   for(const [type,kind] of [['ranger','pulse'],['ranger','lance'],['runner','saber'],['warden','maul']]) {
@@ -131,4 +132,35 @@ test('a nearby suit braces before a very short flight without spending its guard
     assert.ok(e.guard>0 && !e.dead)
     assert.ok(step<.065,kind+' hand moved '+step)
   }
+})
+
+test('an advancing defender holds the cuff through a continuous burst and eases out',()=>{
+  let blocks=0
+  const g=skipOpening(new Game({bounds:[9,9],start:[0,5],boxes:[],spawns:[[0,0]],items:[],
+    waves:[[[0,'pulse',0]]]},1,1,false,name=>{if(name==='deflect') blocks++}))
+  const [e]=g.enemies
+  e.deflector=true
+  e.wait=e.advanceUntil=10
+  g.item={kind:'stream',ammo:14}
+  g.viewport(16/9)
+  const rig=createSentinel(e.type), pose=new GuardPose()
+  const up=vec(0,1,0)
+  let previous
+  for(let frame=0;frame<1000;frame++) {
+    g.update(1/60,{x:0,z:0,fire:true})
+    const yaw=pose.update(e,g,g.time)
+    rig.animate({...e,guard:e.guard/guardCooldown,guardPrep:pose.weight,guardPoint:pose.point,time:g.time})
+    const hand=rig.landmarks.hands[1].position.clone().applyAxisAngle(up,yaw)
+    if(previous) assert.ok(previous.distanceTo(hand)<.06,'jump at frame '+frame)
+    previous=hand
+    if(!e.guardContact) continue
+    if(e.guard<=guardCooldown-1) continue
+    assert.equal(pose.weight,1)
+    const elbow=rig.landmarks.elbows[1].position.clone().applyAxisAngle(up,yaw)
+    const cuff=hand.clone().sub(elbow)
+    const along=clamp(e.guardContact.clone().sub(elbow).dot(cuff)/cuff.lengthSq())
+    assert.ok(elbow.addScaledVector(cuff,along).distanceTo(e.guardContact)<.04)
+  }
+  assert.equal(blocks,14)
+  assert.ok(!e.dead && !pose.weight)
 })
