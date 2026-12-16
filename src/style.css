@@ -312,3 +312,20 @@ body[data-mode=resetting] #art{animation-duration:.62s}
   #stages span{padding:.27em .48em .12em}
   #stages button{padding-bottom:.43em}
 }
+
+/* One ink stamp per active event. Keep the countdown and play area clear. */
+#modifiers{display:flex;gap:.36em;font:700 max(10px,.54em) var(--mono);letter-spacing:.035em}
+#modifiers span{background:var(--vermillion);padding:.16em .46em;color:var(--paper);margin:.56em 0 0;transform:skew(-6deg)}
+@media(max-width:920px),(pointer:coarse){
+  #hud:has(#modifiers span) #tip{top:92px}
+}
+@media(max-height:480px){
+  #hud:has(#modifiers span) #tip{top:3vmin}
+  #modifiers{flex-direction:column;align-items:start;gap:0}
+}
+@media(pointer:coarse) and (max-width:480px){
+  #touch [data-touch=pause]{left:calc(58% - 20px);width:40px;height:40px}
+  #modifiers{flex-direction:column;align-items:start;gap:0}
+  #hud:has(#modifiers span) #tip{top:108px}
+  #arenaInfo{font-size:1.02em}
+}

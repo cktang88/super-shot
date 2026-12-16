@@ -19,7 +19,8 @@ import { Title } from './title.js'
 import { Soundscape } from './audio.js'
 import { Take } from './replay.js'
 import { objectProfiles } from './objects.js'
-import { gear, dashCooldown, guardCooldown, waveSize } from './game.js'
+import { events, eventOdds } from './events.js'
+import { gear, guardCooldown, waveSize } from './game.js'
 import { itinerary, tutorial, nextStop } from './itinerary.js'
 import { arenas, loadouts, campaign } from './levels.js'
 import { fallDuration,resetDuration } from './fall.js'
@@ -42,7 +43,7 @@ const difficulties = [
   { name:'Expert', lives:'1 life', hint:'More blue suits. Each can deflect a shot or throw.' },
 ]
 const settings = { quality:'auto', optics:true, master:84, music:58, sensitivity:50, shake:true, difficulty:1,
-  muted:false, scores:{}, clears:{}, ...load() }
+  events:true, muted:false, scores:{}, clears:{}, ...load() }
 if (!Number.isInteger(settings.difficulty) || !difficulties[settings.difficulty]) settings.difficulty=1
 const save = () => {
   try { localStorage.setItem('last-shot',JSON.stringify(settings)) } catch {}
@@ -83,7 +84,8 @@ const fmt = n => n.toLocaleString('en-US')
 
 function difficultyHint() {
   const hint = difficulties[settings.difficulty].hint
-  return mode==='pause' ? hint+' Changes apply on restart or your next run.' : hint
+  const chances=settings.events ? ' Event chance by level '+[0,1,2].map(i=>eventOdds(i,settings.difficulty)[0]+'%').join(' / ')+'.' : ''
+  return mode==='pause' ? hint+chances+' Changes apply on restart or your next run.' : hint+chances
 }
 
 function show(name) {
@@ -115,9 +117,9 @@ function show(name) {
         const key = rankKey(i,endless,settings.difficulty)
         const best = settings.scores[key]
         const count = campaign[i][endless?0:stage].waves.reduce((n,w)=>n+waveSize(w.length,settings.difficulty),0)
-        const caption = endless ? gear[loadouts[i]].name : count+' enemies'
+        const caption = endless ? gear[loadouts[i]].name : count+(settings.events?' base enemies':' enemies')
         return `<button data-act="level" data-level="${i}"><img src="${posters[i]}" alt=""><span><small>0${n+1}</small>${a}${settings.clears[key]?'<b aria-label="Cleared">✓</b>':''}</span><small>${caption}${best?'  /  Best '+fmt(best):endless?'  /  Start':'  /  '+gear[loadouts[i]].name}</small></button>`
-      }).join('')}</div><p>${endless?'Survive escalating waves. Recover one life every three waves.':(shuffle?'Random entrances, roles and timing. ':'Three waves per level. ')+(stage?'Black suits resist disarms. Break the armor with one hit, then finish the fight.':'Visit every location before the next level begins.')}</p>`
+      }).join('')}</div><p>${settings.events?eventOdds(endless?0:stage,settings.difficulty)[0]+'% chance of a global event. ':''}${endless?'Survive escalating waves. Recover one life every three waves.':(shuffle?'Random entrances, roles and timing. ':'Three waves per level. ')+(stage?'Black suits resist disarms. Break the armor with one hit, then finish the fight.':'Visit every location before the next level begins.')}</p>`
       break
     }
     case 'controls': {
@@ -139,7 +141,8 @@ function show(name) {
     case 'settings':
       html = heading('Settings')+
         select('difficulty','Difficulty',difficulties.map(({name,lives},i)=>[i,name+' · '+lives]))+
-        `<p id="difficultyHint" aria-live="polite">${difficultyHint()}</p>`+
+        `<label>Global events<input type="checkbox" name="events" ${settings.events?'checked':''}></label>
+        <p id="difficultyHint" aria-live="polite">${difficultyHint()}</p>`+
         select('quality','Graphics',[['auto','Automatic'],['high','High'],['medium','Medium'],['low','Low']])+
         range('sensitivity', 'Look sensitivity',5)+range('master','Master volume')+range('music','Music')+
         `<label>Camera shake<input type="checkbox" name="shake" ${settings.shake?'checked':''}></label>
@@ -148,6 +151,7 @@ function show(name) {
       break
     case 'pause':
       html = `<small>${arenaName} · ${stageLabel()} &nbsp; / &nbsp; ${difficulties[game.difficulty].name} · Wave 0${game.wave}</small><h2>Paused</h2>`+
+        game.events.map(id=>`<p><strong>${events[id].name}</strong> · ${events[id].description}</p>`).join('')+
         primary('resume','Resume')+(level===tutorial?action('next','Skip tutorial'):'')+action('retry','Restart')+action('controls','How to play')+
         action('settings','Settings')+action('home','Main menu')
       break
@@ -236,7 +240,7 @@ function act(id,el) {
       endless=shuffle=false
       start()
       break
-    case 'retry': start(mode==='lost'); break
+    case 'retry': start(mode==='lost',true); break
     case 'next': {
       const stop=next()
       if(level===tutorial) { settings.tutorialComplete=true;save() }
@@ -284,7 +288,7 @@ panel.addEventListener('input',e=>{
   if (!el.name) return
   settings[el.name] = el.type==='checkbox' ? el.checked : el.name==='quality' ? el.value : Number(el.value)
   if (el.name==='master') settings.muted=false
-  if (el.name==='difficulty') change($('#difficultyHint'),difficultyHint())
+  if (el.name==='difficulty' || el.name==='events') change($('#difficultyHint'),difficultyHint())
   if (el.type==='range') el.nextElementSibling.textContent = el.value
   save()
 })
@@ -347,7 +351,7 @@ function enterPlay() {
   canvas.focus({preventScroll:true})
   if (document.hidden) pause()
 }
-function start(retry=false) {
+function start(retry=false,repeat=false) {
   if (mode==='loading') return
   resetInput()
   lock()
@@ -359,7 +363,9 @@ function start(retry=false) {
   requestAnimationFrame(()=>requestAnimationFrame(async()=>{
     try {
       await ready
-      tape = new Take(level,settings.difficulty,endless,shuffle,stage)
+      const previous=tape
+      tape = new Take(level,settings.difficulty,endless,shuffle,stage,settings.events)
+      if(repeat && previous) tape.seed=previous.seed
       game = tape.create(event)
       view.start(game,settings)
       if (reset) view.resetTime=0
@@ -370,6 +376,15 @@ function start(retry=false) {
       // of that time is charged to the opening entrance countdown.
       await new Promise(requestAnimationFrame)
       $('#place').textContent = locationName()+'  /  '+stageLabel()
+      $('#modifiers').innerHTML=game.events.map(id=>`<span>${events[id].name}</span>`).join('')
+      $('#dash').hidden=!!game.rules.noDash
+      if(touch) {
+        for (const id of ['kick','punch','throw','dash','take','jump']) {
+          const hide=game.map.tutorial || (id==="dash" ? game.rules.noDash :
+            id==="take" || id==="jump" ? false : game.rules.handsOff)
+          $('[data-touch='+id+']').hidden=!!hide
+        }
+      }
       if (reset) {
         mode='resetting'
         show('')
@@ -422,7 +437,7 @@ function updateRoute(g) {
   const el=$('#route')
   el.hidden=!g.destination
   if(!g.destination) return
-  const end=g.destination.point, point=g.space.waypoint(g.pos,end)
+  const end=g.destination.point, point=g.routePoint()
   const bearing=Math.atan2(point.x-g.pos.x,g.pos.z-point.z)+g.yaw
   const p=point.clone()
   p.y+=.85
@@ -449,7 +464,7 @@ function updateHud(dt,target) {
   change($('#score'),String(g.score).padStart(6,'0'))
   change($('#combo'),g.combo>1?'×'+g.combo+' Chain':'')
   bars($('#health'), g.life,g.maxLife)
-  $('#dash span').style.width=100*(1-g.dashWait/dashCooldown)+'%'
+  $('#dash span').style.width=100*(1-g.dashWait/g.dashRecovery)+'%'
   $('#dash').classList.toggle('charging', g.dashWait>0)
   const {kind,ammo} = g.throwing?.item ?? g.item, relic = gear[kind]
   const throwable=objectProfiles[kind] || kind==='shard' || kind==='disc'
@@ -494,6 +509,7 @@ function updateHud(dt,target) {
   } else change(prompt,'')
   if (touch) {
     change($('[data-touch=fire]'),throwable?'Throw':kind==='fists'?'Punch':relic.range?'Strike':'Fire')
+    if(g.rules.guns) $('[data-touch=throw]').hidden=!relic.speed
     const button=$('[data-touch=take]')
     change(button,target?.action || 'Grab')
     button.classList.toggle('available',!!target)
@@ -509,14 +525,17 @@ function updateHud(dt,target) {
     else if(kind==='fists') tip=touch?'Get close and tap Punch':'Get close and click to punch'
     else tip=touch?'Aim at the red suit  ·  Tap Fire':'Aim at the red suit  ·  Click to fire'
   }
+  else if (g.real<g.events.length*3.6 && !g.destination) {
+    tip=events[g.events[Math.floor(g.real/3.6)]].description
+  }
   else if(g.destination) tip='Follow the arrow  /  '+g.destination.label
   else if (!ammo) tip=touch?'Toss empty weapon':'Right click   /   Throw empty weapon'
   else if (g.real<blueHintEnd) tip='Blue suits  ·  Deflect one shot or throw'
   else if (throwable && !touch) tip='Click or Q  ·  Throw'
   else if (g.real<9 && (g.warnings.some(w=>w.armored) || g.enemies.some(e=>e.armored))) tip='Black suit  ·  Hit once to break armor'
   else if (g.wave===1 && g.real>=3.1 && g.real<7.6 && !g.kills) tip='Shots travel slowly  ·  Lead moving targets'
-  else if (g.real < 5 && !g.kills && !touch) tip = 'WASD Move  ·  Click Attack  ·  E Grab  ·  V Kick'
-  else if (g.real < 14 && g.kills===1 && !touch) tip = 'Stand still to slow time  ·  F Parry'
+  else if (g.real < 5 && !g.kills && !touch && !g.rules.handsOff) tip = 'WASD Move  ·  Click Attack  ·  E Grab  ·  V Kick'
+  else if (g.real < 14 && g.kills===1 && !touch && !g.rules.handsOff) tip = 'Stand still to slow time  ·  F Parry'
   else if (kind==='fists' && !target) tip=touch?'Strike to disarm':'Click Punch  ·  V Kick  ·  E Disarm'
   change($('#tip'),target?.action==='Catch' ? '' : tip)
   // Tie recovery to each visible suit in world time, including during slow motion.
@@ -604,7 +623,7 @@ function menuKey(e) {
 }
 window.addEventListener('keydown',e=>{
   if (mode==='falling' || mode==='lost') {
-    if (e.code==='KeyR' && !e.repeat) return start(true)
+    if (e.code==='KeyR' && !e.repeat) return start(true,true)
     if (mode==='falling') {
       if (!e.repeat && ['Enter','Space','Escape'].includes(e.code)) {
         mode='lost'
@@ -620,7 +639,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Tab') {e.preventDefault();return}
   keys.add(e.code)
   if (e.repeat) return
-  if(e.code==='KeyR') return start()
+  if(e.code==='KeyR') return start(false,true)
   if(e.code==='Escape' || e.code==='KeyP') return pause()
   command(({ KeyE:'take',KeyF:'punch',KeyV:'kick',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyQ:'throw',Enter:'fire' })[e.code])
 })

@@ -1,3 +1,4 @@
+import { rollEvents } from './events.js'
 import { Game } from './game.js'
 import { tutorial } from './itinerary.js'
 import { campaign, studio } from './levels.js'
@@ -5,9 +6,10 @@ import { campaign, studio } from './levels.js'
 // An input replay preserves the original substep boundaries and the exact order
 // of mouse moves, throws and catches, even when several land on the same frame.
 export class Take {
-  constructor(level, difficulty, endless, shuffle, stage=0) {
+  constructor(level, difficulty, endless, shuffle, stage=0, eventsEnabled=false) {
     this.options = level===tutorial ? [studio,tutorial,0,false] : [campaign[level][endless ? 0 : stage],level,difficulty,endless]
-    this.shuffle = shuffle
+    this.shuffle = level!==tutorial && shuffle
+    this.eventsEnabled=level!==tutorial && eventsEnabled
     this.seed = Math.floor(Math.random() * 4294967296)
     this.frames = []
     this.commands = []
@@ -19,7 +21,9 @@ export class Take {
       seed = (Math.imul(seed,1664525)+1013904223)>>>0
       return seed/4294967296
     }
-    const game=new Game(...this.options,emit,this.shuffle,random)
+    const [map,,difficulty]=this.options
+    const events=this.eventsEnabled ? rollEvents(this.seed,map.stage ?? 0,difficulty) : []
+    const game=new Game(...this.options,emit,this.shuffle,random,events)
     // Roll once per exterior visit. No draw from the encounter RNG, so
     // switching to a rainy replay never changes patrols or spawns.
     game.raining=game.index<3 && this.seed<0x40000000

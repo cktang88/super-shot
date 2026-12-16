@@ -247,7 +247,7 @@ function playFrame(game, dt) {
   const distance = e => e.pos.distanceTo(game.pos)
   const active = game.enemies.filter(e => !e.dead).sort((a, b) => distance(a) - distance(b))
   if(game.destination) {
-    const p=game.space.waypoint(game.pos,game.destination.point)
+    const p=game.routePoint()
     const angle=game.yaw-Math.atan2(game.pos.x-p.x,game.pos.z-p.z)
     return game.update(dt,{x:Math.sin(angle),z:Math.cos(angle)})
   }

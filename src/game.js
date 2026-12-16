@@ -11,6 +11,7 @@ import { objectProfiles } from './objects.js'
 import { bladeCutStart, bladeContact, bladeLift, bladeDuration, kickContact, kickDuration, punchContact, punchDuration, throwTime } from './motion.js'
 import { enemyShot, playerShot, tips, focusDistance } from './shot.js'
 import { Scenery } from './scenery.js'
+import { groupPairs } from './pairs.js'
 import { loadouts } from './levels.js'
 // Bolts share a single speed in world time, including volleys and reversals.
 export const boltSpeed = 7.5
@@ -51,7 +52,14 @@ const dec = (n, dt) => Math.max(0, n - dt)
 const forward = (y, p = 0) => vec(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p))
 const armed = kind => ({ kind, ammo: gear[kind].ammo ?? Infinity })
 export class Game {
-  constructor(map, index, difficulty, endless, emit = () => {}, shuffle = false, random = Math.random) {
+  constructor(map, index, difficulty, endless, emit = () => {}, shuffle = false, random = Math.random, events = []) {
+    this.events = map.tutorial ? [] : events
+    this.rules = Object.fromEntries(this.events.map(id=>[id,true]))
+    const rules=this.rules
+    this.dashRecovery=rules.rush ? dashCooldown*.5 : dashCooldown
+    this.shotSpeed=boltSpeed*(rules.drifter ? .65 : 1)
+    this.restRate=rules.still ? .01 : rules.unrest ? .24 : idleRate
+    this.only=rules.scatter ? 'scatter' : rules.pistols ? 'pulse' : null
     this.map = map
     this.scenery = new Scenery(this)
     this.space = new Space(map, this.scenery.objects.filter(o => o.kind === 'core'))
@@ -61,17 +69,16 @@ export class Game {
     this.emit = emit
     this.endless = endless
     this.difficulty = difficulty
-    this.maxLife = this.life = [4, 2, 1][difficulty]
+    this.maxLife = this.life = [4, 2, 1][difficulty]+(rules.reserve ? 1 : 0)
     const [px,pz,py] = map.start || [0,map.bounds[1]-3.2,0]
     this.pos = vec(px,py,pz)
     this.yaw = this.pitch = this.vy = this.slide = this.air = 0
     // Rise from the low rooftop entrance stance on the first step.
     this.entry = index===0 && !map.stage && !shuffle && map.spawns.length>10 ? .28 : 0
-    this.item = armed(map.tutorial ? 'pulse' : loadouts[index])
-    if(map.tutorial) this.item.ammo=Infinity
+    this.item = this.equip(map.tutorial || rules.handsOff ? 'pulse' : rules.blades ? 'saber' : this.only ?? loadouts[index])
     this.real = this.time = this.beat = this.stop = this.focus = 0
     this.cool = this.invuln = this.dash = this.dashWait = this.turn = 0
-    this.scale = idleRate
+    this.scale = this.restRate
     this.score = this.combo = this.kills = this.bestCombo = this.catches = this.parries = 0
     this.lastKill = -10
     this.bolts = []
@@ -89,7 +96,9 @@ export class Game {
     for (const [x,z,kind,y=0,displayY,yaw] of map.items) {
       // Give the additional dressing its own IDs so it never changes patrol phases.
       const stock = displayY !== undefined && yaw === undefined
-      const obj = this.drop(armed(kind),vec(x,y+.24,z),vec(),false,stock ? --stockId : undefined)
+      if (this.only && !gear[kind].speed) continue
+      if ((rules.guns || rules.handsOff) && !gear[kind].speed && !gear[kind].range) continue
+      const obj = this.drop(armed(this.only ?? kind),vec(x,y+.24,z),vec(),false,stock ? --stockId : undefined)
       if (stock) obj.stock = true
       if (displayY!==undefined) obj.surfaceOffset=displayY-y
       obj.yaw=yaw ?? (obj.id*2.39996 % Math.PI)
@@ -97,6 +106,24 @@ export class Game {
       obj.grace = 0
     }
     this.spawnWave()
+  }
+
+  equip(kind,ammo=gear[kind].ammo ?? Infinity) {
+    if (this.map.tutorial || (gear[kind].speed && (this.rules.bottomless || this.rules.handsOff))) ammo=Infinity
+    return {kind,ammo}
+  }
+
+  canTake(kind) {
+    if (this.rules.handsOff) return false
+    if (this.rules.blades && gear[kind].speed) return false
+    if (this.rules.guns && !gear[kind].speed && !gear[kind].range) return false
+    return !this.only || this.only===kind
+  }
+
+  routePoint() {
+    // Route the player around intact props, even those agents can break.
+    this.playerRoutes ??= new Space(this.map,this.scenery.objects)
+    return this.playerRoutes.waypoint(this.pos,this.destination.point)
   }
 
   viewport(aspect) { this.aspect = aspect }
@@ -159,6 +186,15 @@ export class Game {
       const index=Math.floor((n+.5)*eligible.length/quota)
       eligible[index].deflector=true
     }
+    if (this.rules.pairs) this.pending=groupPairs(this.pending,spawns)
+    for (const slot of this.pending) {
+      if (this.rules.blackout || this.rules.blue) {
+        slot.armored=!!this.rules.blackout
+        slot.deflector=!!this.rules.blue
+      }
+      if(this.only) slot.kind=this.only
+      if(this.rules.brawl) slot.kind=slot.j%2 ? 'maul' : 'saber'
+    }
     this.next = null
     this.reinforce()
   }
@@ -186,10 +222,10 @@ export class Game {
     const runner=this.index===0 && !this.map.stage && !this.shuffle && this.wave===1 && spot===11
     const path=!flyby && !runner && this.map.patrols?.[spot]
     const facing=path ? this.space.waypoint(pos,this.entrances[path[0]]) : undefined
-    slot.warning={path,facing,id:++this.id,pos:pos.clone(),left:warningTime,kind,type,armored:slot.armored,deflector:!!slot.deflector}
+    slot.warning={path,facing,id:++this.id,pos:pos.clone(),left:this.rules.sudden ? 0 : warningTime,kind,type,armored:slot.armored,deflector:!!slot.deflector}
     const routes=this.map.entries
     const entry=routes?.[spot-this.entrances.length+routes.length]
-    if(entry && this.map.spawns[spot]===entry.to &&
+    if(!this.rules.sudden && entry && this.map.spawns[spot]===entry.to &&
         !this.entryCues.some(c=>c.entry===entry)) beginEntrance(this,slot.warning,entry)
     this.warnings.push(slot.warning)
   }
@@ -199,59 +235,84 @@ export class Game {
     // Offsets belong to world time after the first materialization. Once
     // announced each entrance gets five active seconds, even in slow motion.
     const elapsed=this.waveStart===null ? 0 : this.time-this.waveStart
-    for (let i=0; i<this.pending.length; i++) {
-      const slot=this.pending[i]
-      if (slot.at>elapsed+1e-9) break
-      if (slot.down>this.kills-this.waveKills) continue
-      const warning=slot.warning
-      if (!warning) {
-        this.warn(slot)
+    if (this.rules.sudden && !dt) return
+    const count=this.rules.pairs ? 2 : 1
+    for (let i=0; i<this.pending.length;) {
+      const first=this.pending[i]
+      if (first.at>elapsed+1e-9) break
+      if (first.down>this.kills-this.waveKills) { i+=count;continue }
+      // Announce, validate and commit a whole pair together. A camped
+      // marker sends both actors back through the same countdown.
+      const slots=this.pending.slice(i,i+count)
+      const fresh=!first.warning
+      if (fresh) this.announce(slots)
+      if (!first.warning || (fresh && !this.rules.sudden)) { i+=count;continue }
+      const left=dec(first.warning.left,dt)
+      for(const slot of slots) slot.warning.left=left
+      if (left>1e-9) { i+=count;continue }
+      const blocked=slots.some(({warning:{pos}})=>this.pos.distanceTo(pos)<1.6 ||
+        this.enemies.some(e=>!e.dead && e.pos.distanceTo(pos)<.8))
+      if (blocked) {
+        this.withdraw(slots)
+        this.announce(slots)
+        i+=count
         continue
       }
-      warning.left=dec(warning.left,dt)
-      if (warning.left>1e-9) continue
-      warning.left=0
-      this.warnings.splice(this.warnings.indexOf(warning),1)
-      const {id,pos,kind,type,armored}=warning
-      // Never move a marker during its countdown. If someone steps into the
-      // arrival point, replace the warning and restart its full countdown.
-      if (this.pos.distanceTo(pos)<1.6 ||
-          this.enemies.some(e=>!e.dead && e.pos.distanceTo(pos)<.8)) {
-        warning.cancelled=true
-        if(warning.cue) warning.cue.cancelled=true
-        slot.warning=null
-        this.warn(slot)
-        continue
-      }
-      this.pending.splice(i--,1)
-      if (this.waveStart===null) {
-        this.waveStart=this.time
-        if (this.wave>1) this.emit('wave')
-      }
-      const j=slot.j
-      const e = {
-        pos:pos.clone(), type, kind, id, armored, deflector:warning.deflector, guard:0, life:armored || type==='warden' ? 2 : 1,
-        phase:j*1.55, speed:0, strafe:0, side:j%2?-1:1, attack:0,
-        wait:(.45 + (j%4)*.205 + (this.wave>1?.14:0)) / this.threat, charge:0,
-        stun:0, dead:false, death:0, path:0, burst:0, aim:0, vy:0,
-      }
-      if (this.index===0 && !this.map.stage && !this.shuffle && this.wave===1 && slot.j===0)
-        e.advanceUntil=this.time+.32
-      if (warning.path) {
-        e.patrol={path:warning.path,index:0,goal:warning.facing,
-          left:(type==='ranger' ? 1.95 : 1.12)/this.threat}
-      }
-      if(warning.cue) {
-        e.arrived=warning.entry.key
-        // Keep planted boots through the preview-to-combat handoff.
-        e.gait=warning.entry.walkStart===undefined ?
-          new Gait(e,warning.cue.facing) : warning.cue.actor.gait
-      } else e.gait = new Gait(e,warning.facing || this.pos)
-      this.enemies.push(e)
-      this.emit('spawn',e)
-      if (this.wave===1 && this.index===0 && !this.shuffle && j===2 && kind==='pulse')
-        this.flyby(e)
+      this.pending.splice(i,count)
+      for(const slot of slots) this.arrive(slot)
     }
+  }
+
+  announce(slots) {
+    for(const slot of slots) {
+      this.warn(slot)
+      if (!slot.warning) { this.withdraw(slots);break }
+    }
+  }
+
+  withdraw(slots) {
+    for(const slot of slots) {
+      const w=slot.warning
+      if(!w) continue
+      w.cancelled=true
+      if(w.cue) w.cue.cancelled=true
+      this.warnings.splice(this.warnings.indexOf(w),1)
+      slot.warning=null
+    }
+  }
+
+  arrive(slot) {
+    const warning=slot.warning
+    warning.left=0
+    this.warnings.splice(this.warnings.indexOf(warning),1)
+    const {id,pos,kind,type,armored}=warning
+    if (this.waveStart===null) {
+      this.waveStart=this.time
+      if (this.wave>1) this.emit('wave')
+    }
+    const j=slot.j
+    const e = {
+      pos:pos.clone(), type, kind, id, armored, deflector:warning.deflector, guard:0, life:armored || type==='warden' ? 2 : 1,
+      phase:j*1.55, speed:0, strafe:0, side:j%2?-1:1, attack:0,
+      wait:(.45 + (j%4)*.205 + (this.wave>1?.14:0)) / this.threat, charge:0,
+      stun:0, dead:false, death:0, path:0, burst:0, aim:0, vy:0,
+    }
+    if (this.index===0 && !this.map.stage && !this.shuffle && this.wave===1 && slot.j===0)
+      e.advanceUntil=this.time+.32
+    if (warning.path) {
+      e.patrol={path:warning.path,index:0,goal:warning.facing,
+        left:(type==='ranger' ? 1.95 : 1.12)/this.threat}
+    }
+    if(warning.cue) {
+      e.arrived=warning.entry.key
+      // Keep planted boots through the preview-to-combat handoff.
+      e.gait=warning.entry.walkStart===undefined ?
+        new Gait(e,warning.cue.facing) : warning.cue.actor.gait
+    } else e.gait = new Gait(e,warning.facing || this.pos)
+    this.enemies.push(e)
+    this.emit('spawn',e)
+    if (this.wave===1 && this.index===0 && !this.shuffle && j===2 && kind==='pulse')
+      this.flyby(e)
   }
 
   flyby(enemy) {
@@ -366,7 +427,7 @@ export class Game {
   }
 
   hurt(origin,contact=up(this.pos,1.18)) {
-    if (this.invuln || this.dash || this.finished) return
+    if (this.map.tutorial || this.invuln || this.dash || this.finished) return
     this.invuln = 1.12
     this.combo = 0
     this.focus = .23
@@ -422,7 +483,7 @@ export class Game {
     const eye = this.eye, dir = this.dir
     let best, value = -Infinity
     for (const d of this.drops) {
-      if (d.grace || d.remove || (d.swapped && !d.ground)) continue
+      if (!this.canTake(d.kind) || d.grace || d.remove || (d.swapped && !d.ground)) continue
       // A throw cannot be caught on its way out. Once the other item is
       // caught, wait for the rebound to land before offering another swap.
       if (d.playerThrown && (d.thrown || (!d.ground && this.item.kind!=='fists'))) continue
@@ -474,14 +535,14 @@ export class Game {
       v.y = -.85
       this.drop(this.item, origin, v).swapped = true
     }
-    this.item = { kind:obj.kind, ammo:obj.ammo }
+    this.item = this.equip(obj.kind,obj.ammo)
     this.cool = .1
     if (!obj.ground && !obj.playerThrown) { this.catches++; this.score += 75; this.focus = .18 }
     this.emit('catch', obj)
   }
 
   toss() {
-    if (this.map.tutorial) return
+    if (this.map.tutorial || this.rules.handsOff || (this.rules.guns && !gear[this.item.kind].speed)) return
     if (this.item.kind === 'fists' || this.kicking || this.punching || this.windingBlade || this.throwing) return
     this.slicing=0
     const item=this.item, duration=throwTime(item.kind)
@@ -513,6 +574,7 @@ export class Game {
   }
 
   kick() {
+    if (this.rules.handsOff) return
     if (this.cool>.001 || this.meleeWait>.001 || this.throwing) return
     this.kicking=kickContact
     this.cool=this.meleeWait=kickDuration
@@ -562,7 +624,7 @@ export class Game {
   }
 
   bolt(pos, dir, kind, hostile = false, attackerId) {
-    const b = { pos, dir:dir.clone().normalize(), speed:boltSpeed, kind, hostile, attackerId, hit: new Set(), age: 0, source: pos.clone() }
+    const b = { pos, dir:dir.clone().normalize(), speed:this.shotSpeed, kind, hostile, attackerId, hit: new Set(), age: 0, source: pos.clone() }
     this.bolts.push(b)
     return b
   }
@@ -673,6 +735,8 @@ export class Game {
     if (this.cool > .001) return
     const kind = forceFist ? 'fists' : this.item.kind
     const g = gear[kind]
+    if (this.rules.handsOff && !g.speed) return
+    if (this.rules.blades && g.speed) return
     if (kind === 'disc' || kind === 'shard' || objectProfiles[kind]) return this.toss()
     if (kind==='fists') {
       if (this.meleeWait>.001) return
@@ -766,7 +830,7 @@ export class Game {
     const ease = this.threat
     const chase = !valid || distance > (melee ? 1.25 : this.time<e.advanceUntil ? 2.94 : 8)
     let speed = e.type === 'warden' ? 2.34 : melee ? 3.5 : 1.65
-    speed *= (1 - .85 * e.charge) * (1 - .62 * e.attack) * ease
+    speed *= (1 - .85 * e.charge) * (1 - .62 * e.attack) * ease * (this.rules.hurry ? 1.25 : 1)
     const stride = steerEnemy(this,e,delta,distance,ray.y,chase,melee,speed,dt)
     e.speed = clamp(stride.length() * speed / 3.1)
     e.phase += e.speed * dt * 10.2
@@ -781,7 +845,7 @@ export class Game {
     // Difficulty changes the warning. The flight time saved by starting at
     // the prop is constant, so compensate for it in world seconds.
     const windup = melee ? .48/ease : (e.kind === 'lance' ? 1.13 : .79)/ease +
-      (.06 - tips[e.kind][2]) / boltSpeed
+      (.06 - tips[e.kind][2]) / this.shotSpeed
     e.charge += dt / windup
     if (!melee && !e.lock && e.charge>=.72) {
       // Back out of contact range instead of spawning a bolt inside the
@@ -943,7 +1007,7 @@ export class Game {
       if (d.remove || !d.thrown) return
       delta.copy(d.vel)
     } else {
-      d.vel.y-=dt*throwGravity(d.kind)
+      d.vel.y-=dt*throwGravity(d.kind)*(this.rules.pitch ? .2 : 1)
       d.vel.clampLength(0,throwSpeed(d.kind))
       // Integrate the arc with the mean of the start and end velocity.
       delta.lerp(d.vel,.5)
@@ -1011,18 +1075,18 @@ export class Game {
   }
 
   evade(input) {
-    if (this.dashWait) return
+    if (this.rules.noDash || this.dashWait) return
     this.dashDir = this.moveDir(input)
     if (!this.dashDir.lengthSq()) this.dashDir.copy(forward(this.yaw))
     this.dash = .185
-    this.dashWait = dashCooldown
+    this.dashWait = this.dashRecovery
     this.emit('dash',{ pos:this.eye,dir:this.dashDir })
   }
 
   jump() {
     if (this.air) return
     this.air = 1
-    this.vy = 7.7
+    this.vy = 7.7*(this.rules.jump ? Math.sqrt(1.4) : 1)
     this.emit('jump')
   }
 
@@ -1066,7 +1130,7 @@ export class Game {
     const targetSlide = this.dash ? .68 : input.crouch ? 1 : 0
     this.slide += (targetSlide - this.slide) * (1 - Math.exp(-18 * dt))
     let rate = walking || this.air ? movingRate :
-      Math.max(idleRate,movingRate*Math.max(this.turn,Math.abs(targetSlide - this.slide)))
+      Math.max(this.restRate,movingRate*Math.max(this.turn,Math.abs(targetSlide - this.slide)))
     if (this.beat) rate = Math.max(rate, movingRate*.92)
     if (this.focus) rate *= .36
     if (this.dash) rate = .12
@@ -1125,6 +1189,7 @@ export class Game {
     } else if (!this.pending.length && !this.remaining && !this.finished) {
       this.bolts.forEach(b => { b.remove = true })
       this.beat = .47
+      if(this.rules.echo) this.life=Math.min(this.maxLife,this.life+1)
       this.emit('clear')
       if ((this.wave === 3 || this.map.tutorial) && !this.endless) {
         this.next = 1.32
