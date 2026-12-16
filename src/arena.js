@@ -3,8 +3,9 @@ import { flyover } from './airlift.js'
 import { reliefSource } from './relief.js'
 import { pigment } from './atmosphere.js'
 import { varnish } from './highlights.js'
-import { deckWear, exterior, furniture } from './exteriors.js'
+import { deckWear, exterior, furniture, frond } from './exteriors.js'
 import { drawTrain } from './maps/railcar.js'
+import { streetscape } from './streetscape.js'
 import { printSky, spire } from './skyline.js'
 import * as THREE from 'three/webgpu'
 import { attribute, cameraPosition, float, materialColor, mix, output, positionWorld, texture, uv, vec2, vec3, vec4 } from 'three/tsl'
@@ -1055,90 +1056,6 @@ function cable(b, width, h1, h2, sag, z, thickness) {
   }
 }
 
-// Each block gets a different slice of the curtain-wall atlas. Reflected
-// neighbouring towers sit beneath the mullions and the drawn office blinds.
-function officeAtlas(style,random) {
-  const c=paper(1024,1536)
-  const concrete=style===1
-  const row=64,col=32
-  c.fillStyle=wash(c,concrete ? ['#bcbcbc','#969696','#cacaca'] : ['#dddddd','#848484','#bcbcbc'])
-  c.fillRect(0,0,1024,1536)
-  for (let i=0;i<9;i++) {
-    const x=random()*1024, w=56+random()*173, y=176+random()*870
-    c.fillStyle=i%2 ? '#52688744' : '#35445d39'
-    c.fillRect(x,y,w,1536-y)
-    c.fillStyle='#59638548'
-    c.fillRect(x+w*.23,y-76,w*.66,76)
-    c.fillRect(x+w*.74,y-172,4,121)
-  }
-  for(let i=0;i<360;i++){
-    brush(c,random()*1324-294,random()*1636,54+random()*388,random()*33,
-      -.58+random()*.11,i%2 ? '#fffaee23' : '#41517612',random)
-  }
-  for(let j=0;j<24;j++) {
-    const y=j*row
-    for(let i=0;i<32;i++) {
-      const x=i*col
-      const r=random()
-      c.fillStyle=r<.11 ? '#ffffffda' : r<.51 ? '#16161678' : '#dedede55'
-      c.fillRect(x,y,col,row)
-      if (r>.74) {
-        c.fillStyle='#f2e6d755'
-        c.fillRect(x+1,y+6,col-3,random()*36)
-      } else if (r<.24) {
-        c.fillStyle='#faf7e688'
-        c.fillRect(x+4,y+35,col-9,2.5)
-      }
-      c.fillStyle=concrete ? '#292929bc' : '#171717de'
-      c.fillRect(x,y,3,row)
-      c.fillStyle=concrete ? '#e5e5e5' : '#ffffffbc'
-      c.fillRect(x+2,y,concrete ? 7 : 1.3,row)
-    }
-    c.fillStyle=concrete ? '#b2b2b2' : '#161616cf'
-    c.fillRect(0,y,1024,concrete ? 21 : 6)
-    c.fillStyle='#48536d96'
-    c.fillRect(0,y+5,1024,2)
-    c.fillStyle='#e5edf5bd'
-    c.fillRect(0,y,1024,1.7)
-  }
-  // Thin the ink on the skyline layer and reduce contrast toward street
-  // level. Openings in the foreground retain the stronger black borders.
-  c.fillStyle=wash(c,['#94949469','#aeaeae9b','#d5d5d5bd'])
-  c.fillRect(0,0,1024,1536)
-  const map=paint(c)
-  map.wrapS=map.wrapT=THREE.RepeatWrapping
-  return map
-}
-
-class Facades {
-  positions=[]
-  uv=[]
-  values=[]
-  paint(b,w,d,h,offset,tint) {
-    for(let i=0;i<4;i++) b.at(0,0,0,i*PI*.5,()=>{
-      const width=i%2 ? d : w, z=(i%2 ? w : d)*.5
-      const [,,,c,s]=b.frame
-      const brightness=.84-.21*s+.04*c
-      for(const k of [0,1,2,0,2,3]) {
-        const u=k===1||k===2 ? 1 : 0, v=k<2 ? 0 : 1
-        const pt=b.world([(u-.5)*width,v*h,z])
-        this.positions.push(...pt)
-        this.uv.push(offset+u*Math.round(width/.73)/32,1+(v-1)*Math.round(h/1.56)/24)
-        const fade=brightness*(v ? .96 : 1.52)
-        this.values.push(tint.r*fade,tint.g*fade,tint.b*fade)
-      }
-    })
-  }
-  add(parent,style,rand) {
-    const g=new THREE.BufferGeometry()
-    g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3))
-    g.setAttribute('color',new THREE.Float32BufferAttribute(this.values,3))
-    g.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2))
-    const mat=new THREE.MeshBasicMaterial({map:officeAtlas(style,rand),vertexColors:true,side:THREE.DoubleSide,fog:false})
-    parent.add(new THREE.Mesh(g,mat))
-  }
-}
-
 function tank(b,x,y,z) {
   b.at(x,y,z,0,()=>{
     for(const s of [-1,1]) {
@@ -1163,7 +1080,6 @@ function tank(b,x,y,z) {
 }
 
 function rooftops(b,pal,index,rand,glows,parent) {
-  const cladding=[new Facades(),new Facades()]
   const [X,Z]=maps[index].bounds
   // Streets under the viaduct and roof edges, visible when looking
   // over the parapet. Extend every facade down to the same datum.
@@ -1205,36 +1121,6 @@ function rooftops(b,pal,index,rand,glows,parent) {
     }
   }
 
-  const tower=(x,z,w,d,h,a,style,top=0)=>{
-    const tint=new THREE.Color(['#e3e7f0','#eff4f8','#f6f0f0','#ccd6e4'][Math.floor(rand()*4)])
-    if (index===1) {
-      const clearance=(Math.abs(cos(a))*d+Math.abs(sin(a))*w)/2+3.45
-      if (Math.abs(z+20.61)<clearance) z=-20.61+(z<-20.61 ? -clearance : clearance)
-    }
-    b.at(x,h,z,a,()=>{
-      const section=(u,v,height,y)=>{
-        if (parent) b.at(0,y-height,0,0,()=>cladding[style].paint(b,u,v,height,rand(),tint))
-        else b.box(0,y-height*.5,0,u,height,v,pal.city)
-        b.box(0,y,0,u+.13,.18,v+.13,silver)
-        // Keep the corners solid without blanking an entire side of
-        // the neighbouring building. All four facades have window bays.
-        for (const side of [-1,1]) for(const end of [-1,1]) {
-          b.box(side*(u/2-.056),y-height/2,end*(v/2-.043),.15,height,.159,'#8d9eb0')
-        }
-      }
-      section(w,d,h+28,0)
-      b.box(0,.65,0,w*.44,1.3,d*.55,'#9aadb9')
-      if (top===2) tank(b,-w*.19,0,0)
-      else {
-        b.box(0,1.49,0,w*.41,.38,d*.46,steel)
-        for(let i=0;i<4;i++) b.box(w*(-.27+.14*i),.474,d*.36,w*.115,.87,.79,'#8796a4')
-        if (rand()>.43) {
-          b.box(w*.29,2.61,0,.092,5.22,.092,steel)
-          b.box(w*.29,4.22,0,.88,.091,.083,steel)
-        }
-      }
-    })
-  }
   // Keep this crown in front of the eclipse at the three entrances.
   const landmark=parent ? new Masonry() : b
   const crownX=[10.2,20.8,-11][index],crownY=[16.28,14.1,12.42][index]
@@ -1245,30 +1131,7 @@ function rooftops(b,pal,index,rand,glows,parent) {
     b.box(0,(crownY-48)/2,0,8.5,crownY+8,8.5,pal.city)
   })
   if(parent) landmark.mesh(parent).material.fog=false
-  tower(30.5,-30,8.23,9.04,12.6,-.42,0)
-  tower(35.45,index===1 ? -32 : -18,11.7,14.8,33.8,-.16,1)
-  tower(-29.5,-31.8,5.3,9.7,6.1,.31,0,2)
-  tower(-37.9,-32,8.8,9.3,18.8,.28,0)
-  tower(-9,-42,5.6,9.05,9.3,.42,1)
-  tower(3.8,-32,7.2,8,3.8,.3,0)
-  tower(-8.6,-66.6,3.7,6,22.61,.14,0)
-  tower(-18.35,-53.5,4.9,6.3,13.26,.24,1)
-  tower(37.4,-49.4,6.82,9.52,22.48,-.3,0)
-  tower(15.3,-46.1,9.2,10,8.6,.21,1)
-  for(let side of [-1,1]) {
-    for(let i=-1;i<=2;i++) {
-      const x=side*(22.7+rand()*6.15)
-      tower(x,i*10.2+2,8.9+rand()*2,7.7+rand()*.52,4+rand()*18,rand()*.31,+(i%2===0),i===2 ? 2 : 0)
-    }
-    for(let j=0;j<8;j++) {
-      tower(side*(37+rand()*12),j*9.4-(index===1 ? 10 : 17),8+rand()*7,8+rand()*5,8+rand()*28,.35*rand(),j%2)
-    }
-  }
-  for(let j=-2;j<=2;j++) {
-    tower(j*10.36,31+rand()*9,9.4,10,rand()*18,.21,j%2===0 ? 0 : 1,j===1 ? 2 : 0)
-    tower(j*12.12,48.81+rand()*10,11.7,12,8+rand()*35,-.11,j%2===0 ? 1 : 0)
-  }
-  if (parent) cladding.forEach((f,i)=>f.add(parent,i,rand))
+  streetscape(parent,b,new Masonry(),index,randomGenerator(1143+index),tank)
 }
 
 // Off the traversable roof, an enclosed platform and a transit poster
@@ -1345,11 +1208,91 @@ function utilityRoom(parent,b,map,index) {
     b.box(0,3.36,2.87,13.11,.18,.32,steel)
     b.box(0,3.46,2.89,13.16,.056,.39,ice)
     for(let j=-3;j<=3;j++) b.panel(1.89*j,2.41,2.816,.024,5.75,steel)
+    // Return the shadow course around both corners. Side walls are seen
+    // close to edge-on when looking back toward the access roof.
+    for(const s of [-1,1]) b.at(s*6.55,0,0,s*PI/2,()=>{
+      for(let j=-1;j<=1;j++) {
+        b.panel(j*1.84,2.709,.012,1.817,5.417,'#9da4a5',.66)
+        b.panel(j*1.84-.857,2.709,.019,.063,5.417,steel)
+      }
+      b.box(0,3.38,.079,5.66,.132,.291,steel)
+      b.box(0,3.46,.093,5.71,.056,.334,ice)
+      b.box(0,.116,.048,5.617,.23,.132,steel)
+      for(const y of [2.14,4.43]) {
+        louvres(b,.42*s,y,.044,2.01,.952,8)
+        b.box(.42*s,y+.502,.152,2.24,.079,.32,steel)
+      }
+      b.box(-1.94*s,2.671,.161,.131,5.342,.145,steel,.034)
+      for(const h of [.24,1.69,3.23,4.77]) b.box(-1.94*s,h,.164,.178,.085,.19,silver)
+    })
     b.box(0,1.31,2.833,2.55,2.62,.086,ink)
     for (const s of [-1,1]) {
       b.panel(s*.612,1.29,2.887,1.166,2.52,steel)
       b.panel(s*.62,1.87,2.902,.46,.82,ink)
       b.box(s*.186,1.3,2.93,.049,.44,.058,silver)
+    }
+    // Deep returns, kick plates and a rain hood cast their own dark cuts.
+    for(const s of [-1,1]) {
+      b.box(1.299*s,1.33,2.907,.094,2.66,.123,steel)
+      b.panel(.61*s,.184,2.909,1.127,.247,'#87929c')
+      for(const y of [.42,1.46,2.31]) b.box(1.177*s,y,2.922,.066,.122,.044,silver)
+      b.box(.62*s,1.435,2.93,.53,.048,.071,silver)
+    }
+    b.box(0,2.647,2.941,2.7,.092,.294,steel)
+    b.box(0,3.18,3.162,3.54,.099,.752,steel)
+    b.box(0,3.204,3.519,3.62,.056,.104,silver)
+    for(const x of [-1.58,1.58]) b.at(x,0,2.87,-PI/2,()=>{
+      b.bar(.01,2.688,.546,3.141,0,.049,.078,steel)
+    })
+    // Each enclosure serves a different tenant. Keep all the upper vents,
+    // pipe straps and conduits on the outside of the actual wall.
+    for(const s of [-1,1]) b.box(s*3.93,.113,2.84,5.233,.225,.083,steel)
+    for(const x of [-6.1,6.11]) {
+      b.box(x,2.695,2.93,.117,5.39,.134,steel,.039)
+      for(const y of [.29,1.88,3.15,5.16]) b.box(x,y,2.938,.194,.063,.186,silver)
+    }
+    if(index===1) {
+      // Factory sash strip above the elevated station entrance.
+      for(let j=-3;j<=3;j++) {
+        const x=1.68*j
+        b.box(x,4.425,2.84,1.652,1.195,.12,ink)
+        for(let k=-2;k<=2;k++) {
+          b.panel(x+k*.306,4.425,2.907,.278,1.069,(k+j)%3?'#84929a':'#adb9be')
+          b.panel(x+k*.306,4.909,2.91,.278,.106,steel)
+        }
+        b.box(x,4.597,2.933,1.63,.044,.047,steel)
+        b.box(x,3.823,2.956,1.681,.085,.33,silver)
+      }
+    } else {
+      for(const x of (index===2 ? [-2.26,1.78,4.47] : [-4.11,-1.67,3.28])) {
+        louvres(b,x,4.437,2.855,1.88,.932,8)
+        b.box(x,4.961,2.997,2.076,.082,.405,steel)
+      }
+      if(index===0) {
+        // Ribbed planter trough and rail at the planted end of the roof.
+        b.box(4.92,.32,3.085,1.595,.64,.548,steel,.045)
+        for(let j=0;j<12;j++) b.box(4.229+j*.126,.35,3.371,.076,.539,.067,'#839384')
+        b.box(4.92,.651,3.085,1.651,.082,.629,silver)
+        for(let i=0;i<32;i++) {
+          const reach=.21+.086*sin(i*.7)
+          frond(b,4.29+i%8*.177,.69,3.147,i*2.38,reach,.81+.22*cos(i),.649,.068,'#7a8278')
+        }
+        b.panel(4.92,1.61,2.849,1.54,1.689,'#768382')
+        for(let j=-4;j<=4;j++) b.box(4.92+j*.163,1.61,2.935,.082,1.692,.129,'#a0988b')
+      } else {
+        for(let i=0;i<3;i++) {
+          const x=4.21+i*.486,y=1.519+i*.089
+          b.box(x,y,2.96,.43,.77,.241,steel,.029)
+          b.panel(x,y,3.086,.37,.683,silver)
+          b.ring(x,y+.119,3.097,.137,.133,ink,16)
+          b.ring(x,y+.119,3.101,.109,.106,ice,16)
+          b.panel(x,y+.119,3.104,.123,.038,steel)
+          b.box(x,.63,2.956,.078,1.26,.087,steel)
+          b.box(x,(y+3.66+i*.119)/2,2.971,.069,3.66+i*.119-y,.067,steel)
+          b.box((x+5.76)/2,3.66+i*.119,2.952,5.76-x,.069,.063,steel)
+        }
+        b.box(5.755,4.58,2.961,.23,1.964,.199,steel)
+      }
     }
     b.panel(0,2.86,2.84,.77,.24,steel)
     label(parent,b,'EXIT',0,2.87,2.858,.66,.22,PI,true)
@@ -1372,7 +1315,6 @@ function utilityRoom(parent,b,map,index) {
       }
     }
     louvres(b,-3.77,1.64,2.842,2.28,1.71,9)
-    b.box(-4,3.87,2.93,.12,7.75,.12,steel)
   })
   if (index===1) {
     platform(parent,b,X)
