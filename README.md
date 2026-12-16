@@ -255,6 +255,8 @@ Open [localhost on port 3000](http://localhost:3000/).
 
 | Command | Check |
 | --- | --- |
+| `node tools/duel-check.mjs` | Try 324 opening sequences against the nine minibosses on Standard |
+| `node tools/portraits.mjs` and `node tools/gear-art.mjs` | Render the compendium artwork from game models. Requires Playwright and Chromium |
 | `node tools/layout.mjs` | Inspect floors and regenerate the sightline plans |
 | `node tools/pursuit.mjs` | Simulate pursuit at 30 Hz and report failed routes and abrupt turns |
 | `node tools/materials.mjs` | Validate triangle area, UVs and metal tags across all nine locations. Requires `@napi-rs/canvas` |
