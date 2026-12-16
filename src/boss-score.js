@@ -6,6 +6,10 @@ const themes={
   twins:   {root:33, hook:[0,3,7,10], drums:[0,3,8,11], bpm:132},
   ghost:   {root:32, hook:[12,7,11,0], drums:[0,6,11], bpm:152},
   king:    {root:26, hook:[0,7,12,11], drums:[0,4,8,12,15], bpm:144},
+  vault:   {root:28, hook:[0,3,10,15], drums:[0,3,8,14], bpm:126},
+  breaker: {root:30, hook:[7,6,3,0], drums:[0,5,6,10,13], bpm:108},
+  duet:    {root:34, hook:[0,12,3,7], drums:[0,3,6,8,11,14], bpm:138},
+  drummer: {root:27, hook:[0,7,5,2], drums:[0,2,5,8,10], bpm:162},
 }
 const hz=note=>440*2**((note-69)/12)
 
@@ -115,6 +119,9 @@ export class BossScore {
       if(bar && [6,10,12,13,14].includes(step)) kick()
       return
     }
+    // A full beat of silence after each snare roll. Keep it clear
+    // even when a scheduled update straddles the start of the rest.
+    if(this.id==='drummer' && step>=12) return
     if(drums.includes(step)) kick()
     if(ghost ? step===8 : step%8===4) {
       a.tone(out,t,216,145,.31,.16,'triangle')
@@ -122,6 +129,41 @@ export class BossScore {
       a.rush(out,t+.021,5300,1510,.41,.21)
     }
     if(i%2 || step%4===2) a.rush(this.stereo[i%2],t,8700,4500,.098,i%2 ? .1 : .22)
+    switch(this.id) {
+      case 'vault':
+        // A rising arpeggio crests just before the second downbeat.
+        if(step===0) {
+          stab(bar%2 ? 3 : 0,1.4)
+          a.rush(out,t,320,3700,1.25,.13,.79)
+        }
+        if(step<8 && step%2===0) bell(step/2,.096)
+        if(step===8) a.tone(out,t,low*4,low,1.08,.32,'triangle')
+        return
+      case 'breaker':
+        // Sliding bass with a quieter octave echo on the far side.
+        if(step%8===0) stab(bar%2 ? -2 : 0,1.45)
+        if(step%4===2) {
+          const f=hz(root+hook[(step-2)/4])
+          a.tone(out,t,f*2,low,.66,.24,'triangle')
+          a.tone(this.stereo[bar%2],t+this.interval,f*4,f,.46,.07,'sawtooth')
+        }
+        return
+      case 'duet':
+        // Two voices trade eighth notes and swap sides every bar.
+        if(step%2===0) {
+          const index=step/2, side=(index+bar)%2
+          const degree=hook[(index+Math.floor(index/4))%4]
+          a.chime(this.stereo[side],t,root+degree+24+side*12,.102,.82)
+          if(step%4===0) a.tone(out,t,low,low,.79,.255,'triangle')
+        }
+        return
+      case 'drummer':
+        if(step===0) stab(hook[bar%4],1.03)
+        a.rush(this.stereo[step%2],t,3600,1260,.14,step%3 ? .17 : .34)
+        a.tone(out,t,step%3 ? 190 : 251,118,.17,step%3 ? .095 : .17,'triangle')
+        if(step>=8) a.rush(out,t+.5*this.interval,5100,610,.079,.22)
+        return
+    }
     const index=[0,3,6,11].indexOf(step)
     if(index>=0) {
       const degree=hook[(index+bar)%4]

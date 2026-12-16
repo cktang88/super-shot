@@ -518,6 +518,34 @@ export class Soundscape {
         rush(970, 120, .25, .37, 0, .052)
         tone(126, 66, .23, .23, .048)
         break
+      case 'trophy':
+        // A short bright arpeggio and a thin ringing coin edge.
+        ring(76,.126,0,.68)
+        ring(83,.114,.058,.7)
+        ring(88,.116,.116,.94)
+        tone(3950,3850,.19,.043,.12)
+        break
+      case 'leap':
+        rush(290,3260,.54,.29,0,.11)
+        tone(96,444,.48,.177,0,'triangle',.038)
+        tone(268,886,.32,.062,.074)
+        break
+      case 'slam':
+        slam(.56)
+        rush(570,72,.81,.4,.05,.048)
+        tone(79,36,1.13,.35,.032)
+        for(const at of [.08,.123,.19,.28]) rush(2390,210,.21,.16,at)
+        break
+      case 'inkBurst':
+        // Low, wet thump followed by a scatter of short droplets.
+        tone(248,68,.34,.237,0,'triangle')
+        rush(1240,165,.27,.43,0,.009)
+        for(let i=0;i<6;i++) {
+          const f=360+Math.random()*680
+          tone(f*.6,f,.087,.073,.016+i*.025)
+          rush(f*2.8,f,.069,.125,.02+i*.025)
+        }
+        break
       case 'jump':
         rush(185, 920, .32, .22, 0, .034)
         break

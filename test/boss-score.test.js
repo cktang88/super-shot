@@ -10,6 +10,7 @@ function studio() {
   const ctx=sound.ctx={currentTime:0,state:'running',createGain:()=>({
     gain:{value:1,setTargetAtTime(v){this.value=v}},connect(){},
   })}
+  ctx.createStereoPanner=()=>({pan:{},connect(){}})
   sound.fx={context:ctx}
   sound.track=sound.output=sound.orchestra=ctx.createGain()
   sound.filter={frequency:{setTargetAtTime(){}}}
@@ -27,7 +28,7 @@ function studio() {
 
 test('the reveal lands at 2.5 seconds and each boss has a different fight tempo',()=>{
   const tempos=new Set()
-  for(const boss of ['tank','counter','twins','ghost','king']){
+  for(const boss of ['tank','counter','twins','ghost','king','vault','breaker','duet','drummer']){
     const {sound,cue,bed,notes,at}=studio()
     sound.play('bossIntro',boss)
     assert.equal(bed.gain.value,0)
@@ -44,7 +45,7 @@ test('the reveal lands at 2.5 seconds and each boss has a different fight tempo'
     assert.equal(cue.bus,null)
     assert.equal(bed.gain.value,1)
   }
-  assert.equal(tempos.size,5)
+  assert.equal(tempos.size,9)
 })
 
 test('pause holds the entrance, skip discards its tail, and leaving play restores the score',()=>{
@@ -83,4 +84,39 @@ test('music and master mute suppress notes but preserve the phase without a back
     at(14)
     assert.equal(cue.bus,null)
   }
+})
+
+
+test('duet voices alternate channels while the drummer leaves a full beat of silence',()=>{
+  const {sound,cue,at,notes}=studio()
+  sound.play('bossFight','duet')
+  for(let i=1;i<=17;i++) at(i*cue.interval)
+  const voices=notes.filter(n=>n.out!==cue.bus)
+  const sides=voices.filter((_,i)=>i%3===0).map(n=>n.out.pan.value)
+  assert.deepEqual(sides.slice(0,10),[-.54,.54,-.54,.54,-.54,.54,-.54,.54,.54,-.54])
+
+  notes.length=0
+  sound.play('bossFight','drummer')
+  for(let i=1;i<16;i++) at(cue.start+i*cue.interval)
+  const steps=notes.map(n=>Math.round((n.t-cue.start)/cue.interval))
+  for(let i=0;i<12;i++) assert.ok(steps.includes(i))
+  assert.ok(steps.every(step=>step<12 || step>=16))
+  assert.ok(steps.includes(16))
+})
+
+test('trophy, leap, slam and ink burst are distinct short effects on the master bus',()=>{
+  const signatures=new Set()
+  for(const event of ['trophy','leap','slam','inkBurst']) {
+    const {sound,notes,at}=studio()
+    sound.volume(0,1)
+    sound.play(event)
+    assert.equal(notes.length,0)
+    at(1)
+    sound.volume(1,0)
+    sound.play(event)
+    assert.ok(notes.length>0)
+    assert.ok(notes.every(n=>n.out===sound.fx && n.t>=1 && n.t<1.3))
+    signatures.add(Math.floor(notes[0].hz/50))
+  }
+  assert.equal(signatures.size,4)
 })
