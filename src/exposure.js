@@ -37,7 +37,9 @@ function sample(game,p) {
   const sun=visible(game,p,-h*dx,h,-h*dz)
   const fill=above ? .24 : .14
   const key=i===3 ? .59 : game.raining ? .49 : .76
-  return fill + (sun ? key : 0)
+  // Under the edge of a canopy a narrow grazing ray can get in from
+  // the side. Keep it a reflected accent while the overhead sky is cut off.
+  return fill + (sun ? key*(above ? 1 : .27) : 0)
 }
 
 // A short penumbra softens narrow rail and pillar edges. A lower tap ties
@@ -94,7 +96,24 @@ export class ForegroundLight {
     const reach=vec(.14,-.17,-.55).applyQuaternion(camera.quaternion)
     let t=1
     for (const box of game.space.solids) t=Math.min(t,clip(p,reach.x,reach.y,reach.z,box))
-    const hand=illumination(game,p.addScaledVector(reach,Math.max(0,t-.04)))
+    const palm=illumination(game,p.addScaledVector(reach,Math.max(0,t-.04)))
+    // At the edge of an awning the wrist should still read as shaded when
+    // the tip just clears the lip. Include the bounce from the visible deck
+    // below and just beyond the hand. Stop before crossing a nearby wall.
+    let hand=palm*.33+Math.min(palm,player)*.67
+    if (game.index<3 && hand>.3 && t===1) {
+      const floor=vec(camera.position.x,game.pos.y+.08,camera.position.z)
+      const forward=vec(0,0,-.55).applyQuaternion(camera.quaternion)
+      const side=vec(.16,0,0).applyQuaternion(camera.quaternion)
+      forward.set(p.x+forward.x-floor.x,0,p.z+forward.z-floor.z)
+      let span=1
+      for (const box of game.space.solids) span=Math.min(span,clip(floor,forward.x,0,forward.z,box))
+      floor.addScaledVector(forward,Math.max(0,span-.03))
+      const a=sample(game,floor.clone().add(side))
+      const b=sample(game,floor.sub(side))
+      const bounce=(a+b)*.5
+      hand-=Math.max(0,hand-bounce)*.79
+    }
     const weight=this.game===game ? 1-Math.exp(-dt*19) : 1
     this.game=game
     const light=this.light.value

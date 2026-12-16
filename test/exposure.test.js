@@ -65,3 +65,16 @@ test('shade eases at doorways, resets on restart and never darkens shared world 
   assert.equal(lighting.light.value.z,0)
   assert.equal(makeRelic('pulse').children[0].material,world)
 })
+
+test('the platform canopy lip and the projected concrete pier shadow soften foreground highlights',()=>{
+  const camera=new PerspectiveCamera(), hands=createHands()
+  const lighting=new ForegroundLight(hands)
+  for (const [index,x,z,yaw,pitch] of [[1,0,7.8,0,-.16],[2,10,-6,1.67,-.17]]) {
+    const game=scene(index,x,z)
+    camera.position.set(x,1.62,z)
+    camera.rotation.set(pitch,yaw,0,'YXZ')
+    camera.updateMatrixWorld()
+    lighting.update(game,camera,hands.item,.02,0)
+    assert.ok(lighting.light.value.y<.41)
+  }
+})
