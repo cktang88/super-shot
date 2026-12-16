@@ -55,7 +55,7 @@ Heavy throws arc down sooner. A brick drops faster than a can. A bottle can stag
 
 The **Blade** travels farther than the **Disc**. The Disc turns at the first enemy or wall, or after 0.95 world seconds. It flies straight toward your position at that moment and can hit another opponent on the way back. Step aside and it will fly past. Step back into its path with empty hands to catch it automatically. With full hands, it drops at your feet.
 
-**Black suits** appear from Level 2 or during Black Tie. Their armor is permanent. Only the head and the exposed white shirt take damage. The shirt moves as the jacket opens and disappears from view when the wearer turns away. A blocked hit throws white sparks and makes a metallic ping. Every pellet in a spread resolves separately. Blunt throws, punches and kicks can still stagger or knock down a black suit. Finishers also need an exposed area.
+[Black and blue suits](#difficulty-and-suit-types) have different defenses. White sparks mark a blocked hit on permanent armor. A blue flash means a timed deflection.
 
 </details>
 
@@ -128,7 +128,7 @@ Each cell shows **chance of any event / chance of a second event given the first
 
 </details>
 
-### Difficulty and blue suits
+### Difficulty and suit types
 
 Choose **Settings → Difficulty** from the main or pause menu. A change during play takes effect on restart or the next run. The Locations screen tracks clears and best scores separately by mode and difficulty.
 
@@ -138,7 +138,9 @@ Choose **Settings → Difficulty** from the main or pause menu. A change during 
 | Standard | 2 | One per wave after the opening wave of Level 1 |
 | Expert | 1 | Present from the first wave, with more in larger groups |
 
-![Three suit types in a staged rooftop gameplay view. A cobalt defender stands between a red and an armored black suit.](docs/defender.webp)
+![Three suit types in a staged rooftop gameplay view. A black suit with a white shirt stands between a red suit and a cobalt defender.](docs/defender.webp)
+
+**Black suits** appear from Level 2 or during Black Tie. Their armor is permanent. Only the head and the exposed white shirt take damage. The shirt moves as the jacket opens and disappears from view when the wearer turns away. A blocked hit throws white sparks and makes a metallic ping. Every pellet in a spread resolves separately. Blunt throws, punches and kicks can still stagger or knock down a black suit. Finishers also need an exposed area.
 
 **Blue suits** turn toward an incoming projectile or thrown item. Watch the ivory cuff rise or dip to meet it. The suit can deflect one contact at a time. Their ivory cuff markings darken and the blue bar refills over **1.65 world seconds**. A spread or a quick follow-up can get past the guard. Melee bypasses it, and a staggering opponent cannot deflect. Blue suits never have black-suit armor.
 
