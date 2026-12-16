@@ -1,4 +1,5 @@
 import { Score } from './score.js'
+import { BossScore } from './boss-score.js'
 const clamp = n => Math.min(1, Math.max(0, n))
 const hz = note => 440 * 2 ** ((note - 69) / 12)
 const vary = () => .97 + Math.random() * .06
@@ -168,7 +169,9 @@ export class Soundscape {
       this.filter.frequency.value = 12500
       this.filter.Q.value = .2
       this.filter.connect(this.orchestra)
-      this.score = new Score(ctx,this.filter)
+      const bed=gain(ctx,this.filter,1)
+      this.score = new Score(ctx,bed)
+      this.bossScore = new BossScore(this,bed)
       this.then = ctx.currentTime
     }
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {})
@@ -263,6 +266,7 @@ export class Soundscape {
     const cutoff=mode==='pause' ? 1350 : mode==='play' ? 8250+11600*this.motion : 12500
     this.filter.frequency.setTargetAtTime(cutoff,now,.07)
     this.score.update(this.master*this.music>0)
+    this.bossScore.update(mode)
     this.weather(raining && mode==='play' && this.master>0,now)
   }
 
@@ -305,7 +309,12 @@ export class Soundscape {
   }
 
   play(name, kind, pan = 0) {
-    if (!this.ctx || !this.master) return
+    if (!this.ctx) return
+    if (name==='bossIntro' || name==='bossFight' || name==='bossClear')
+      return this.bossScore.cue(name,kind)
+    if ((name==='start' || name==='win' || name==='lose') && this.bossScore?.theme)
+      this.bossScore.cue('bossClear')
+    if (!this.master) return
     const now = this.ctx.currentTime
     // Multi-hit volleys should land as a single accent.
     if (now - this.last[name] < (name === 'hover' || name === 'dry' ? .085 : .035)) return
