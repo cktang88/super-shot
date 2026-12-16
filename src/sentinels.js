@@ -374,7 +374,8 @@ export function createSentinel(kind = 'ranger') {
     }
     if(knockdown) {
       if(down?.state!==knockdown) down=new Knockdown(knockdown,hip,torso,head,
-        [joints[BOOT],joints[BOOT+SIDE]],[joints[HAND],joints[HAND+SIDE]])
+        [joints[BOOT],joints[BOOT+SIDE]],[joints[HAND],joints[HAND+SIDE]],
+        [joints[WRIST],joints[WRIST+SIDE]])
       down.sample(pos,gait?.yaw ?? root.rotation.y)
       pose=down.pose
       collapse=down
@@ -684,8 +685,9 @@ export function createSentinel(kind = 'ranger') {
         .108*bendFocus+.385*reachUp+.12*dip
       pole.set(side*out,-max(.21,offset.z),min(-.06,offset.y))
       pole.applyQuaternion(torso.quaternion)
-      collapse?.arm(pole,i)
+      collapse?.arm(pole,i,arm,hand,torso)
       solve(arm,wrist,hand,pole,false)
+      down?.palm(i,wrist,hand)
       // The sleeve head follows the shoulder but not the axial twist of
       // the arm, preventing it from rolling over during the support gesture.
       const cap = joints[CAP + i]

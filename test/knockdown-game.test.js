@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
-import { fallTime, floorTime, knockdownTime } from '../src/knockdown.js'
+import { fallTime, knockdownTime } from '../src/knockdown.js'
 import { vec, up } from '../src/space.js'
 import { skipOpening } from '../tools/fixture.js'
 
@@ -66,7 +66,7 @@ test('a wall or intact pane redirects a fall along the available floor',()=>{
   }
 })
 
-test('a low silhouette replaces the standing hit volume through the floor hold',()=>{
+test('a low silhouette replaces the standing hit volume at the start of the rise',()=>{
   const {g,e}=scene()
   g.strikeImpact('punch')
   g.strikeImpact('kick')
@@ -81,8 +81,8 @@ test('a low silhouette replaces the standing hit volume through the floor hold',
   assert.equal(g.kills,1)
 })
 
-test('the 1.3 world second floor hold cannot be reset, and the actor resumes after rising',()=>{
-  assert.equal(floorTime,1.3)
+test('the rise starts on landing and later hits cannot prolong it',()=>{
+  assert.equal(knockdownTime,fallTime+1.04)
   for(const hz of [30,60,144]) {
     const {g,e}=scene()
     g.strikeImpact('kick')
@@ -91,7 +91,7 @@ test('the 1.3 world second floor hold cannot be reset, and the actor resumes aft
     for(let i=1;i<knockdownTime*hz;i++) {
       g.stepEnemy(e,1/hz,1/hz)
       assert.ok(!e.seek && !e.pickup && !e.attack && e.kind==='fists')
-      if(i/hz>fallTime && i/hz<fallTime+floorTime) {
+      if(i/hz>fallTime && i/hz<fallTime+.45) {
         g.strikeImpact('kick')
         g.stagger(e,vec(1,0,0),'brick',e.pos)
       }

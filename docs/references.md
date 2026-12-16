@@ -126,7 +126,23 @@ The [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) provide
 
 [The game animation](../src/fall.js) uses those timings to drive the hips and upper body. The rig solves for the elbows and knees from separate hand and foot targets. The final contact point changes which foot steps out and how early the knees fold. The direction of travel and nearby walls determine which way the character turns and lands. The sequence runs at 79% of the studied speed, independently of the play clock.
 
-The [opponent knockdown](../src/knockdown.js) uses the hip and shoulder sequence from 90_18 for a backward fall and the staggered hand contacts from 90_16 for a forward fall. The [landing check](../src/landing.js) turns the fall along a wall or shortens the pose in tight spaces. The 1.3-second hold and hand-assisted rise are authored for the game. The rise blends into a planted stance before locomotion resumes.
+The [opponent knockdown](../src/knockdown.js) uses the hip and shoulder sequence from 90_18 for a backward fall and the staggered hand contacts from 90_16 for a forward fall. The [landing check](../src/landing.js) turns the fall along a wall or shortens the pose in tight spaces. The hand-assisted rise starts as soon as the body settles. The rise blends into a planted stance before locomotion resumes.
+
+### Arm support and getting up
+
+We reconstructed the CMU joint positions from the [subject 90](http://mocap.cs.cmu.edu/subjects/90/90.asf) and [subject 140](http://mocap.cs.cmu.edu/subjects/140/140.asf) skeletons. Frame numbers start at zero and advance at 120 Hz. Elbow angles below are the inside angle from shoulder to elbow to wrist, with 180° fully extended. Trunk inclination measures the line from pelvis to shoulder midpoint against vertical. Shoulder tilt measures the line across the shoulders against horizontal. Wrist height minima help estimate contact timing. The recordings contain no contact force measurements.
+
+| Motion study | Observation for animation review |
+| --- | --- |
+| [Forward landing, 90_16](http://mocap.cs.cmu.edu/subjects/90/90_16.amc) | The right wrist reaches its first low point at frame 438, the left at 445, about 58 ms later. As the chest drops, the right elbow folds from 124° to 54° and the left from 102° to 60° between frames 436 and 452. |
+| [Backward landing, 90_18](http://mocap.cs.cmu.edu/subjects/90/90_18.amc) | The pelvis bottoms out at frame 131. The trunk continues tipping from 57° there to 84° by frame 158. Both elbows stay low as the wrists rebound above them. |
+| [Side landing after a twist, 90_13](http://mocap.cs.cmu.edu/subjects/90/90_13.amc) | From frames 606 to 666 the left shoulder stays lower and the shoulder tilt increases from 52° to 79°. The lower elbow remains bent at 70–74° at these two samples. |
+| [Oblique slip, 90_17](http://mocap.cs.cmu.edu/subjects/90/90_17.amc) | The right wrist dips first at frame 406 and the left follows at 422. The shoulders roll from right side lower by 43° at frame 390 to left side lower by 18° at 430. |
+| [Face-down rise, 140_01](http://mocap.cs.cmu.edu/subjects/140/140_01.amc) | From frames 168 to 296 the left elbow opens from 57° to 120° and the right from 64° to 111° while both wrists stay low. By frame 360 one knee is 27 cm higher than the other. |
+| [Side rise, 140_03](http://mocap.cs.cmu.edu/subjects/140/140_03.amc) | The shoulders roll from 83° of tilt at frame 60 to 23° at 240 before the torso comes upright. At frame 540 the left wrist is 29 cm above the right. |
+| [Face-up rise, 140_08](http://mocap.cs.cmu.edu/subjects/140/140_08.amc) | From frames 335 to 425 the pelvis lifts 11 cm as the left and right elbows open from 104° and 91° to 151° and 153°. At frame 470 the left wrist has lifted 32 cm above the supporting right wrist. |
+
+These are samples from individual performances. The game adapts the sequence to its own timing and available floor space. For the twisting and airborne takes, only the landing and recovery phases inform the pose.
 
 ### Backward balance recovery
 

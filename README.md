@@ -37,7 +37,7 @@ Choose **Play** to start on Rooftop or **Locations** to jump into any of the **1
 
 **Punch** connects after 0.13 seconds and **Kick** after 0.19. The next unarmed strike is available 0.55 seconds after starting a punch or 0.80 seconds after starting a kick. Both run on your clock. Switching between them or grabbing another item cannot skip recovery. The target must be within 30° of center when the strike lands. A punch reaches 1.75 game units and a kick reaches 1.95. Cover blocks both.
 
-**Knockdown** gives you time to catch the dropped item or turn to another opponent. Land a punch or kick while a suit is stumbling. The suit falls in the direction of the hit, stays down for 1.3 world seconds, then pushes back up. Slow motion stretches that pause. Further punches, kicks and blunt throws cannot restart it.
+**Knockdown** gives you time to catch the dropped item or turn to another opponent. Land a punch or kick while a suit is stumbling. The suit falls in the direction of the hit, then pushes back up immediately. The fall takes 0.74 world seconds and the rise takes 1.04. Further punches, kicks and blunt throws cannot restart it.
 
 **Blade parries** connect 0.115 seconds into the swing. A level, chest-high shot gives you about one second to start the swing while standing still. Moving shortens that window. The shot must be approaching and within 0.97 game units at contact. Face both the shooter and the incoming path within 7° for a return along the original path. Wider blocks send the shot harmlessly aside. Each swing takes 0.72 seconds, including the follow-through and recovery.
 
