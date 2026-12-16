@@ -40,6 +40,9 @@ export class Take {
   }
 
   record(game,dt,input) {
+    // A frame can finish the entrance and run combat substeps. The live
+    // handoff releases held keys, so keep those keys off the tape too.
+    if(game.intro) input={...input,x:0,z:0,fire:false,crouch:false}
     // Stop retaining input for exceptionally long survival runs.
     if (this.frames && this.frames.length<60000) {
       this.frames.push({dt,input:{...input},commands:this.commands})
@@ -61,11 +64,18 @@ export class Take {
         while (budget>0 && index<frames.length && index<limit) {
           const frame=frames[index++]
           for (const [method,args] of frame.commands) game[method](...args)
+          // A deliberate skip has already run. Charge only the part of
+          // the entrance that actually played on its real-time clock.
+          const intro=game.intro, before=intro?.age ?? 0
           const passed=game.update(frame.dt,frame.input)
+          const reveal=((intro ?? game.intro)?.age ?? 0)-before
           world+=passed
           // Collapse planning time, retain readable anticipation on a catch.
-          budget-=Math.max(frame.dt*.16,passed)
+          budget-=Math.max(frame.dt*.16,passed,reveal)
         }
+        // At high recording rates the work cap can prevent catch-up.
+        // Discard the excess instead of fast-forwarding later actions.
+        if(index===limit) budget=Math.min(0,budget)
         return {world,input:frames[Math.max(index-1,0)].input,complete:index===frames.length}
       }
     }

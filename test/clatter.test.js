@@ -69,3 +69,39 @@ test('a burst of quiet contacts leaves room for a nearby landing', () => {
   sound.clatter(hit, listener)
   assert.equal(levels.length, 2)
 })
+
+test('live and replay route swings, cancellations and clatter through the active listener',()=>{
+  const {sound,hit,listener,tones,pans}=fixture()
+  listener.pos={x:0,z:0}
+  listener.scale=.07
+  sound.event('clatter',hit,listener)
+  const slow=tones[0].duration
+  sound.ctx.currentTime+=.4
+  tones.length=0
+  sound.event('clatter',hit,listener,1)
+  assert.ok(tones[0].duration<slow)
+  for(const rate of [undefined,1]) {
+    sound.ctx.currentTime+=.5
+    tones.length=pans.length=0
+    listener.yaw=0
+    sound.event('enemySwing',{...hit,kind:'maul'},listener,rate)
+    assert.ok(tones.length>0)
+    tones.length=0
+    listener.yaw=Math.PI
+    sound.event('cancel',hit,listener,rate)
+    assert.ok(tones.length>0)
+    assert.deepEqual(pans.map(p=>p.value),[.25,-.25])
+  }
+})
+
+test('startup events tolerate locked audio and an unassigned game',()=>{
+  const sound=new Soundscape()
+  sound.event('wave')
+  sound.event('clatter')
+  const {sound:ready,hit,tones,pans}=fixture()
+  ready.event('clatter',hit)
+  assert.equal(tones.length,0)
+  ready.event('enemySwing',{...hit,kind:'maul'})
+  assert.ok(tones.length)
+  assert.equal(pans.length,0)
+})

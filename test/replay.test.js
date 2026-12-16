@@ -74,3 +74,55 @@ test('entrance countdown uses active seconds even when long frames cap the physi
   while (!replay.advance(1/30).complete) {}
   assert.deepEqual(replay.game.enemies.map(e=>e.pos),game.enemies.map(e=>e.pos))
 })
+
+function finale() {
+  const tape=new Take(3,1,false,false)
+  tape.options[0]={...tape.options[0],checkpoints:null,waves:[[],[],[]]}
+  return tape
+}
+
+test('a slow recording replays the five-second reveal in sync with its music',()=>{
+  const tape=finale(), game=tape.create()
+  const idle={x:0,z:0,activeSeconds:.2}
+  for(let i=0;i<27;i++) tape.record(game,.085,idle)
+  assert.ok(game.boss && !game.intro)
+  const copy=tape.playback()
+  for(let i=0;i<25;i++) copy.advance(.1)
+  assert.ok(copy.game.intro)
+  assert.ok(Math.abs(copy.game.intro.age-2.5)<.21)
+  for(let i=0;i<28;i++) copy.advance(.1)
+  assert.equal(copy.game.intro,null)
+  assert.deepEqual(copy.game.enemies.map(e=>e.pos),game.enemies.map(e=>e.pos))
+})
+
+test('an input pressed during the reveal cannot leak into the first post-cut replay substep',()=>{
+  const tape=finale()
+  const input={x:0,z:0,fire:false,crouch:false}
+  const game=tape.create(event=>{
+    // Live controls release their held state on the handoff.
+    if(event==='bossFight') Object.assign(input,{x:0,z:0,fire:false,crouch:false})
+  })
+  tape.record(game,.02,input)
+  const start=game.pos.clone()
+  input.z=1
+  input.crouch=true
+  for(let i=0;i<60;i++) tape.record(game,.085,input)
+  assert.equal(game.intro,null)
+  assert.deepEqual(game.pos,start)
+  const copy=tape.playback()
+  while(!copy.advance(.1).complete) {}
+  assert.deepEqual(copy.game.pos,game.pos)
+  assert.equal(copy.game.slide,game.slide)
+  assert.equal(copy.game.time,game.time)
+})
+
+test('a replay frame limit does not carry planning-time debt into the reveal',()=>{
+  const tape=finale(), game=tape.create()
+  const idle={x:0,z:0}
+  for(let i=0;i<180;i++) tape.record(game,1/120,idle)
+  const copy=tape.playback()
+  copy.advance(1)
+  const before=copy.game.intro.age
+  copy.advance(1/60)
+  assert.ok(copy.game.intro.age-before<.03)
+})

@@ -47,6 +47,10 @@ const difficulties = [
 ]
 const settings = { quality:'auto', optics:true, master:84, music:58, sensitivity:50, shake:true, difficulty:1,
   events:true, muted:false, scores:{}, clears:{}, ...load() }
+for(const key of ['scores','clears']) {
+  const table=settings[key]
+  if(!table || typeof table!=='object' || Array.isArray(table)) settings[key]={}
+}
 restoreCampaign(settings)
 if (!Number.isInteger(settings.difficulty) || !difficulties[settings.difficulty]) settings.difficulty=1
 const save = () => {
@@ -64,10 +68,12 @@ let tape, playback, endHold=0,cutTime=0
 let game,title,last = 0, focus = -1, locked = false
 let blueHintEnd = 0, messageEnd = 0, noticeEnd = 0, damage = 0, hit = 0
 const keys = new Set()
+const touches = new Map()
 const input = { x:0,z:0,fire:false,crouch:false }
 let dragX=0,dragZ=0
 const resetInput = () => {
   keys.clear()
+  touches.clear()
   dragX = dragZ = input.x = input.z = 0
   input.fire = input.crouch = false
   $('#stick div').style.translate = '0 0'
@@ -112,8 +118,11 @@ function show(name) {
   focus = -1
   $('#overlay').hidden = !name
   body.dataset.mode = mode
-  $('#intro').hidden=true
-  $('#hud').hidden = mode !== 'play'
+  // Resuming a paused entrance restores the paused camera and title
+  // together, even before the next animation frame can be drawn.
+  const revealing=mode==='play' && game?.intro
+  $('#intro').hidden=!revealing
+  $('#hud').hidden=mode!=='play' || !!revealing
   if (!name) { panel.replaceChildren(); delete body.dataset.panel; return }
   body.dataset.panel = name
   let html
@@ -210,6 +219,7 @@ function lock() {
 function pause() {
   if (mode !== 'play') return
   mode = 'pause'
+  audio.update('pause',0)
   release()
   show('pause')
 }
@@ -284,8 +294,7 @@ function act(id,el) {
     case 'replay':
       playback=tape.playback((name,data) => {
         view.event(name,data,playback.game)
-        if (name==='clatter') audio.clatter(data,playback.game,1)
-        else audio.play(name,data?.kind)
+        audio.event(name,data,playback.game,1)
       })
       mode='replay'
       endHold=0
@@ -337,14 +346,10 @@ function notice(text) {
 }
 function event(name,data) {
   view.event(name,data,game)
-  if (name==='clatter') return audio.clatter(data,game)
-  const pos = data?.pos
-  const pan = pos ? clamp(((pos.x-game.pos.x)*Math.cos(game.yaw)-(pos.z-game.pos.z)*Math.sin(game.yaw))/8,-1,1) : 0
-  audio.play(name==='cancel'?'parry':name==='enemySwing'?'swing':name,data?.kind,pan)
+  audio.event(name,data,game)
   switch(name) {
     case 'bossIntro':
       resetInput()
-      touches.clear()
       damage=hit=noticeEnd=messageEnd=0
       break
     case 'bossFight': resetInput(); break
@@ -427,7 +432,7 @@ function start(retry=false,repeat=false) {
       if(touch) {
         for (const id of ['kick','punch','throw','dash','take','jump']) {
           const hide=game.map.tutorial || (id==="dash" ? game.rules.noDash :
-            id==="take" || id==="jump" ? false : game.rules.handsOff)
+            id==="jump" ? false : game.rules.handsOff)
           $('[data-touch='+id+']').hidden=!!hide
         }
       }
@@ -447,6 +452,7 @@ function start(retry=false,repeat=false) {
 function returnToResults() {
   playback=null
   mode=game.finished
+  audio.update(mode,0)
   show(mode)
 }
 function finish() {
@@ -746,7 +752,6 @@ document.addEventListener('mousemove',e=>{
 $('#intro button').addEventListener('click',()=>{
   if(mode==='play' && game.intro) tape.apply(game,'skipIntro')
 })
-const touches = new Map()
 const controls = $('#touch')
 controls.addEventListener('pointerdown',e=>{
   e.preventDefault()
@@ -769,7 +774,7 @@ controls.addEventListener('pointermove',e=>{
     $('#stick div').style.translate = dragX*30+'px '+-dragZ*30+'px'
   }
 })
-for (const kind of ['pointerup','pointercancel']) controls.addEventListener(kind,e=>{
+for (const kind of ['pointerup','pointercancel','lostpointercapture']) controls.addEventListener(kind,e=>{
   const point=touches.get(e.pointerId)
   if (point?.action==='fire') input.fire=false
   if (point?.action==='move') { dragX=dragZ=0;$('#stick div').style.translate='0 0' }
@@ -794,7 +799,7 @@ function frame(now) {
   if (mode==='replay') {
     const g=playback.game
     if (!endHold) {
-      const clip=playback.advance(dt)
+      const clip=playback.advance(Math.min(elapsed,.25))
       view.render(g,dt,clip.world,clip.input,settings)
       if (clip.complete) {
         endHold=dt

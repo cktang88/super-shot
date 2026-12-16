@@ -270,6 +270,24 @@ export class Soundscape {
     this.weather(raining && mode==='play' && this.master>0,now)
   }
 
+  // Live play and the input tape use the same listener-relative stereo
+  // field and alias the same game events to their sound effects.
+  event(name,data,listener,timeScale) {
+    if(!this.ctx) return
+    if(name==='clatter') {
+      if(listener && data) this.clatter(data,listener,timeScale)
+      return
+    }
+    const source=data?.pos
+    let pan=0
+    if(source && listener?.pos) {
+      const {pos,yaw}=listener
+      pan=((source.x-pos.x)*Math.cos(yaw)-(source.z-pos.z)*Math.sin(yaw))/8
+    }
+    const effect=name==='cancel' ? 'parry' : name==='enemySwing' ? 'swing' : name
+    this.play(effect,data?.kind,pan)
+  }
+
   clatter({ kind, pos, speed, normal }, listener, timeScale = listener.scale) {
     if (!this.ctx || !this.master || !(speed > 0)) return
     const { eye, yaw } = listener

@@ -371,3 +371,10 @@ body[data-mode=replay] #intro .credit{display:none}
 @media(pointer:coarse) and (min-width:481px){
   #hud:has(#duel:not([hidden])) #touch [data-touch=pause]{left:calc(68% - 24px)}
 }
+/* Reserve the lower right for the thumb cluster on portrait screens. */
+@media(pointer:coarse) and (orientation:portrait){
+  #dodge{left:21%;top:40%}
+}
+@media(max-width:480px){
+  #duel{bottom:calc(var(--edge) + 48px)}
+}
