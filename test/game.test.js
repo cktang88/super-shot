@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maps, arenas } from '../src/levels.js'
 import { Game, gear, waveSize, bladeReach } from '../src/game.js'
+import { suitPose } from '../src/armor.js'
 import { bosses } from '../src/bosses.js'
 import { up, vec } from '../src/space.js'
 
@@ -260,14 +261,19 @@ function playFrame(game, dt) {
   }
   const eye = game.eye
   const enemy = active.find(e => game.space.clear(eye, up(e.pos, 1.3))) ?? active[0]
-  const target = up(enemy.pos, 1.32)
+  // Follow the visible face through a stagger. A fixed chest-height
+  // point gets covered by the sleeves as the Tank raises his arms.
+  const target = enemy.boss && enemy.armored
+    ? suitPose(game,enemy).head.position.clone().applyAxisAngle(vec(0,1,0),enemy.shieldYaw ?? enemy.gait.yaw).add(enemy.pos)
+    : up(enemy.pos, 1.32)
   const range = distance(enemy)
   // Estimate screen motion for the test player. Slow bolts give a
   // sidestepping character time to leave the original line of sight.
   const speed = gear[game.item.kind].speed
   const lead = speed ? Math.min(.6, Math.max(0,range-.9)/speed) : 0
   const yaw = Math.atan2(eye.x - target.x - enemy.gait.vx*lead, eye.z - target.z - enemy.gait.vz*lead)
-  const pitch = Math.atan2(target.y - eye.y, range)
+  const depth=enemy.boss && enemy.armored ? Math.hypot(target.x-eye.x,target.z-eye.z) : range
+  const pitch = Math.atan2(target.y - eye.y, depth)
   const turn = angle => Math.max(-dt * 9, Math.min(dt * 9, angle))
   game.look(turn(wrap(game.yaw - yaw)), turn(game.pitch - pitch))
 
