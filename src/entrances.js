@@ -41,7 +41,7 @@ export function beginEntrance(game,w,entry) {
   const start=point(entry.from)
   const delta=w.pos.clone().sub(start)
   const facing=w.pos.clone().add(delta)
-  const actor={approaching:true,pos:start.clone(),id:w.id,type:w.type,kind:w.kind,armored:w.armored,
+  const actor={approaching:true,age:0,pos:start.clone(),id:w.id,type:w.type,kind:w.kind,armored:w.armored,
     deflector:w.deflector,attack:0,charge:0,death:0,stun:0,guard:0,strafe:0}
   actor.gait=new Gait(actor,facing)
   const cue={entry,age:0,id:w.id,actor,start,delta,facing}
@@ -89,7 +89,7 @@ export function advanceEntrances(game,dt) {
     if(age<at && next>=at) game.emit('entry',{kind:entry.key,pos:cue.actor.pos.clone()})
     if(entry.key==='heli' && Math.floor(age*4)!==Math.floor(next*4))
       game.emit('rotor',{pos:cue.actor.pos.clone(),kind:Math.min(1,next/2,(exitTime-next)/2)})
-    cue.age=next
+    cue.actor.age=cue.age=next
     if(next>=exitTime) game.entryCues.splice(i,1)
   }
 }

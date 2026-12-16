@@ -15,7 +15,7 @@ import { createSentinel } from './sentinels.js'
 import { createHands, makeRelic } from './relics.js'
 import { Fall, resetCamera, resetDuration } from './fall.js'
 import { contactShadow } from './contact.js'
-import { Arrivals, preview, sparkLayer } from './arrival.js'
+import { Arrivals, preview, sparkLayer, entryInk } from './arrival.js'
 import { Brass } from './brass.js'
 import { Effects } from './fx.js'
 import { boltSprite, makeBolt, tickBolts } from './bolt.js'
@@ -164,13 +164,15 @@ function actor(e,releases) {
   const group = sentinel.root
   let item = makeRelic(e.kind)
   sentinel.socket.add(item)
+  const sketch=e.approaching ? entryInk(group.children[0],item) : null
   const shade = contactShadow(sentinel), light = boltSprite(true)
   const prints = sentinel.feet.map(shadow)
   group.add(shade.mesh,...prints)
   sentinel.socket.add(light)
-  return {root:group, get item(){ return item }, dispose(){ group.children[0].material.dispose(); shade.mesh.material.dispose() }, update(time, target, g) {
+  return {root:group, get item(){ return item }, dispose(){ sketch?.dispose(); group.children[0].material.dispose(); shade.mesh.material.dispose() }, update(time, target, g) {
     group.visible=e.entryPose?.visible!==false
     if(!group.visible) return
+    sketch?.update(e)
     group.position.copy(e.pos)
     group.rotation.y = e.gait.yaw
     const armed = e.kind !== 'fists'
@@ -207,7 +209,7 @@ function actor(e,releases) {
     light.visible = focus > .16 && !e.dead && !gear[e.kind].range
     if (light.visible) light.position.fromArray(tips[e.kind])
     light.scale.setScalar(focus * (e.lock && !e.attack ? 1.46 : 1.12))
-    const planted=!e.entryPose || Math.abs(e.pos.y-g.space.floor(e.pos))<.1
+    const planted=!(e.age>5.15) && (!e.entryPose || Math.abs(e.pos.y-g.space.floor(e.pos))<.1)
     shade.mesh.visible=planted
     if(planted) shade.update(e,g)
     for (let i=0; i<prints.length; i++) {
@@ -427,6 +429,9 @@ export class View {
     for (const w of game.warnings) {
       if(w.cue) sync(w.cue.actor,o=>actor(o,this.releases))
       else sync(w,o=>preview(o,this.arrivals.tex))
+    }
+    for(const cue of game.entryCues) {
+      if(cue.cancelled && cue.age<5.36) sync(cue.actor,o=>actor(o,this.releases))
     }
     for (const e of game.enemies) sync(e,o=>actor(o,this.releases))
     for (const d of game.drops) if (!d.remove) sync(d,makeDrop)

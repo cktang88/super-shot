@@ -79,7 +79,10 @@ export class Gait {
     // At contact the animated frame and simulation share exactly one axis.
     const change=step+(delta-step)*(1-(1-lock)**(30*dt))
     this.yaw+=change
-    this.look=clamp(wrap(bearing-this.yaw),-1.16,1.16)
+    const gaze=clamp(wrap(bearing-this.yaw),-1.16,1.16)
+    // At a threshold the target changes from the exit axis to the
+    // player. Let the eyes lead the turn without snapping the neck.
+    this.look=actor.arrived ? this.look+clamp(gaze-this.look,-6*dt,6*dt) : gaze
     this.turn+=(clamp(change/(5*dt),-1,1)-this.turn)*damp(14,dt)
   }
 

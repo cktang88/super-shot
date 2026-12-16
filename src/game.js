@@ -208,6 +208,7 @@ export class Game {
       if (this.pos.distanceTo(pos)<1.6 ||
           this.enemies.some(e=>!e.dead && e.pos.distanceTo(pos)<.8)) {
         warning.cancelled=true
+        if(warning.cue) warning.cue.cancelled=true
         slot.warning=null
         this.warn(slot)
         continue

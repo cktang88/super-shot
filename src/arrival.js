@@ -199,6 +199,39 @@ export function preview(w,tex) {
   }}
 }
 
+// Physical arrivals start as an ink drawing. Register the spot color up
+// the moving silhouette as combat approaches. A blocked landing wipes the
+// drawing away instead of making a fully solid figure disappear in a frame.
+export function entryInk(body,item) {
+  const phase=uniform(new T.Vector3())
+  const height=positionWorld.y.sub(phase.y)
+  const slash=positionWorld.x.sub(positionWorld.z).mul(.45).add(height)
+  const tooth=slash.mul(73).sin().mul(.029).add(slash.mul(31).cos().mul(.047))
+  const edge=height.add(tooth)
+  const color=smoothstep(-.08,.08,phase.x.sub(edge))
+  const paper=smoothstep(-.2,.3,slash.mul(116).sin()).mul(.102).add(.05)
+  const materials=[]
+  item.traverse(m=>{
+    if(!m.isMesh) return
+    m.material=m.material.clone()
+    materials.push(m.material)
+  })
+  for(const mat of [body.material,...materials]) {
+    const original=mat.colorNode.rgb
+    const wash=original.dot(vec3(.42,.5,.08)).mul(.55).add(paper)
+    mat.colorNode=mix(vec3(wash),original,color)
+    mat.maskNode=edge.lessThan(phase.z)
+  }
+  return {
+    update(e) {
+      const {age}=e
+      const tint=T.MathUtils.smoothstep(age,3.54,warningTime)
+      phase.value.set(tint*2.3-.18,e.pos.y,2.27-2.65*T.MathUtils.smoothstep(age,5,5.36))
+    },
+    dispose(){ for(const mat of materials) mat.dispose() },
+  }
+}
+
 const capacity=32
 const sparks=46
 // Subpixel embers should not become large reflected dots when a single

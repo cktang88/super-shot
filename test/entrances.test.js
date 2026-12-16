@@ -59,8 +59,26 @@ test('camping the landing cancels activation and grants another full warning',()
   g.reinforce(.1)
   assert.equal(g.remaining,0)
   assert.equal(w.cancelled,true)
+  assert.equal(w.cue.cancelled,true)
   assert.equal(g.warnings[0].left,warningTime)
   assert.ok(g.warnings[0].pos.distanceTo(g.pos)>3.3)
   g.reinforce(5)
   assert.equal(g.remaining,1)
+})
+
+test('an arrival acquires a side target without a one-frame head turn',()=>{
+  const map=maps[2]
+  const g=new Game({...map,waves:[[[map.spawns.length-1,'pulse',0]]]},2,1,false)
+  g.reinforce(5)
+  const [e]=g.enemies
+  const heading=()=>e.gait.yaw+e.gait.look
+  const initial=heading()
+  g.pos.copy(e.pos)
+  g.pos.z+=4
+  for(let i=0;i<14;i++) {
+    const before=heading()
+    g.update(1/60,{x:0,z:0})
+    assert.ok(Math.abs(heading()-before)<.04)
+  }
+  assert.ok(Math.abs(heading()-initial)>.08)
 })
