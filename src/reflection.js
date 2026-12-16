@@ -56,12 +56,14 @@ export function floorMirror(scene,quality,keep,format) {
       .add(read(offset.negate())).mul(.25).toVar()
     // Drag a little wet vermilion through the reflected dark folds. The
     // overscan lets us follow the suit just beyond the bottom of the frame.
-    const pigment=c=>smoothstep(.018,.32,c.r.sub(max(c.g,c.b).mul(2)))
-    const stride=vec2(0,grain.mul(.009).add(.019).negate())
-    const trace=max(pigment(reflected.sample(coord.add(stride)).rgb),
-      pigment(reflected.sample(coord.add(stride.mul(2))).rgb))
-    const stroke=trace.mul(.78).mul(smoothstep(.034,.37,luma(mirror)).oneMinus())
-    const red=max(pigment(mirror),stroke)
+    const vermilion=c=>smoothstep(.035,.33,c.r.sub(max(c.g,c.b).mul(2)))
+    // Extend broad strokes only. Isolated texels previously repeated at
+    // two distant offsets, leaving a dotted trail behind a moving glint.
+    const stride=vec2(0,grain.mul(.006).add(.009).negate())
+    const reach=vec2(step.x.mul(1.6),0)
+    const adjacent=read(stride.add(reach)).add(read(stride.sub(reach))).mul(.5)
+    const stroke=vermilion(adjacent).mul(.64).mul(smoothstep(.034,.37,luma(mirror)).oneMinus())
+    const red=max(vermilion(mirror),stroke)
     mirror.assign(mix(mirror,vec3(.82,.012,.002),red.mul(.74)))
     const fleck=smoothstep(.30,.61,scratch).mul(.14).add(.86)
     // A dark sole or the foot of a wall touches its reflected image. As

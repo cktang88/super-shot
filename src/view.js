@@ -11,7 +11,7 @@ import { createSentinel } from './sentinels.js'
 import { createHands, makeRelic } from './relics.js'
 import { Fall, resetCamera, resetDuration } from './fall.js'
 import { contactShadow } from './contact.js'
-import { Arrivals, preview } from './arrival.js'
+import { Arrivals, preview, sparkLayer } from './arrival.js'
 import { Brass } from './brass.js'
 import { Effects } from './fx.js'
 import { boltSprite, makeBolt, tickBolts } from './bolt.js'
@@ -182,6 +182,7 @@ export class View {
     this.scene = new T.Scene()
     this.front = new T.Scene()
     this.camera = new T.PerspectiveCamera(verticalFov, 1,.045,180)
+    this.camera.layers.enable(sparkLayer)
     this.lens = new T.PerspectiveCamera(verticalFov,1,.01,6)
     this.front.add(this.lens)
     this.hands = createHands()

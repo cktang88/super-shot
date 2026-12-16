@@ -50,6 +50,7 @@ const base = () => new T.MeshBasicNodeMaterial({
 // stays fixed in world space while the colour builds from ember to flash.
 function ground(tex) {
   const material=base()
+  material.side=T.FrontSide
   material.polygonOffset=true
   material.polygonOffsetFactor=-1
   material.polygonOffsetUnits=-1
@@ -199,12 +200,17 @@ export function preview(w,tex) {
 
 const capacity=32
 const sparks=46
+// Subpixel embers should not become large reflected dots when a single
+// spark crosses the reduced resolution mirror. The heat haze still reflects.
+export const sparkLayer=2
+
 export class Arrivals {
   constructor(scene) {
     this.tex=turbulence()
     this.floor=new Batch(scene,ground(this.tex),0,capacity)
     this.cloud=new Batch(scene,air(this.tex),1,capacity)
     this.sparks=new Batch(scene,pigment(),2,capacity*sparks)
+    this.sparks.mesh.layers.set(sparkLayer)
     this.batches=[this.floor,this.cloud,this.sparks]
     this.active=new Map()
   }
