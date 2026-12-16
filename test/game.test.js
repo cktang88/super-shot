@@ -280,7 +280,10 @@ function playFrame(game, dt) {
   // Only turn once per frame. Tracking an opponent and a floor pickup
   // at the same time can leave the camera stuck between the two.
   const needSpare=game.boss && (!reach || item.kind==='fists')
-  const spare=needSpare && game.drops.filter(d=>d.ground && gear[d.kind].range)
+  // A nearby drop can be underneath the stairs. Prefer spares the
+  // navigation graph can approach at their actual height.
+  const spare=needSpare && game.drops.filter(d=>d.ground && gear[d.kind].range &&
+    game.space.walkable(d.pos,d.pos,.365))
     .sort((a,b)=>distance(a)-distance(b))[0]
   if(!spare) game.look(turn(wrap(game.yaw - yaw)), turn(game.pitch - pitch))
 
@@ -359,7 +362,14 @@ function playFrame(game, dt) {
     // Give ground faster when outranged by a melee suit. Keep moving
     // across the lane at full speed when tracking a ranged threat.
     const strafe=reach < gear[enemy.kind].range ? .5 : 1
-    return game.update(dt,{x:closed?-strafe:0,z:range>desired?1:range<desired-.4?-1:0})
+    const stride={x:closed?-strafe:0,z:range>desired?1:range<desired-.4?-1:0}
+    // Under crossfire a retreat into a wall leaves the second lane
+    // exposed. Reverse the sidestep before the next volley arrives.
+    if(active.length>1 && stride.x) {
+      const probe=game.pos.clone().addScaledVector(game.moveDir(stride),1.4)
+      if(!game.space.walkable(game.pos,probe,.33)) stride.x*=-1
+    }
+    return game.update(dt,stride)
   }
   const keepDistance = ranged ? 6 : item.kind === 'fists' ? 1.6 : reach - .45
   if (clear && range <= keepDistance) return game.update(dt, idle)
