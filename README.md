@@ -37,6 +37,10 @@ Choose **Play** to start on Rooftop or **Locations** to jump into any of the **1
 
 Shots travel 7.5 units per world second. That works out to 0.525 units per real second at rest and 5.55 at full movement speed. Most throws travel at up to 6.6 units per world second. Bricks travel at 5.8, and the disc travels at 7.2 outbound and 7.4 on return.
 
+The **Scatter** sends a round cone of trails around a center shot. You see nine trails when you fire and five coming toward you. The pattern rotates with each volley.
+
+Loose items tumble, clatter and settle in world time. They can slide off a ledge, bounce down stairs or fall again when the object underneath breaks. Listen for the first impact and the quieter taps that follow.
+
 Heavy throws arc down sooner. A brick drops faster than a can. A bottle can stagger a group. Walls and intact glass block midair catches.
 
 The **Blade** travels farther than the **Disc**. The Disc turns back after 0.95 world seconds or on contact with a wall. It can hit a different opponent on the way back. An empty hand catches it automatically. If you already picked something up, it drops at your feet.
@@ -116,7 +120,7 @@ Open [localhost on port 3000](http://localhost:3000/).
 - **Materials and light** — [Scanned textures](docs/textures.md) supply roughness and height data for concrete, marble, paint and steel. [Surface lighting](src/highlights.js) uses height gradients to shade fine relief. [Planar floor reflections](src/reflection.js) can show offscreen objects. Screen-space reflections only see what the main camera sees.
 - **Atmosphere** — [Rain](src/rain.js), [haze and wear](src/atmosphere.js), [indoor shafts](src/shafts.js) and [daylight](src/sunlight.js) share the ink palette. See the [weather studies](docs/references.md#weather-wear-and-light).
 - **Characters** — [Footwork](src/gait.js), [tailoring](src/suiting.js), [wind and fabric motion](src/drape.js), [portraits](src/portrait.js) and [hands](src/relics.js) shape each pose. The [live title scene](docs/title.webp) uses the gameplay rig.
-- **Simulation** — [Player and world clocks](src/game.js), [encounter scripts](src/encounters.js), [collision](src/space.js), [pursuit](src/navigation.js), [item recovery](src/rearm.js) and [replay](src/replay.js) govern each run.
+- **Simulation** — [Player and world clocks](src/game.js), [encounter scripts](src/encounters.js), [collision](src/space.js), [loose item physics](src/loose.js) with [cannon-es](https://github.com/pmndrs/cannon-es), [pursuit](src/navigation.js), [item recovery](src/rearm.js) and [replay](src/replay.js) govern each run.
 
 </details>
 
