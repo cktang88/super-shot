@@ -1,12 +1,14 @@
 # Last Shot
 
-**[Play in your browser](https://cktang88.github.io/super-shot/)** · [Controls](#controls) · [Locations and modes](#locations-and-modes) · [Graphics and sound](#graphics-and-sound) · [Run locally](#run-locally)
+**[Play in your browser](https://cktang88.github.io/super-shot/)** · [Controls](#controls) · [Locations and modes](#locations-and-modes) · [Global events](#global-events) · [Graphics and sound](#graphics-and-sound) · [Run locally](#run-locally)
 
-A first-person city thriller drawn in black ink, vermilion and cobalt. Stand still and the world slows to **7% speed**. A shot is still coming your way. Step aside, toss a mug and catch what your opponent drops before it hits the floor.
+A first-person city thriller drawn in black ink, vermilion and cobalt. Stand still and the world normally slows to **7% speed**. A shot is still coming your way. Step aside, toss a mug and catch what your opponent drops before it hits the floor.
 
 [![Rooftop, Level 1 on High graphics. Two red suits approach across a reflective roof beside shattered glass.](docs/gameplay.webp)](https://cktang88.github.io/super-shot/)
 
-Choose **Play** to start on Rooftop or **Locations** to jump into any of the **18 levels**. You need a browser with WebGPU or WebGL2 and graphics acceleration enabled.
+Choose **Play** for [Rehearsal](docs/studio.md), a short tutorial with one stationary red suit, unlimited ammo and no damage or global events. Fire once, then move and stop to see how time affects the shot. Pause and choose **Skip tutorial** to go straight to Rooftop.
+
+After you finish or skip Rehearsal, **Play** starts on Rooftop. Open **Locations** to replay the tutorial or jump into any of the **27 campaign levels**. You need a browser with WebGPU or WebGL2 and graphics acceleration enabled.
 
 ## Controls
 
@@ -25,7 +27,9 @@ Choose **Play** to start on Rooftop or **Locations** to jump into any of the **1
 | Pause | Esc or P | Pause |
 | Retry | R | Pause → Restart |
 
-### Your first wave
+### Your first campaign wave
+
+These are the base rules. Check the pause menu for any [global events](#global-events) in your run.
 
 1. **Watch the entrances.** Doors open, lifts arrive and suits step out of trains or descend from the helicopter. Heat and sparks still mark other arrivals. Each entrance gives five seconds of active play before combat, even in slow motion. White arrows point to entrances out of sight. Blocking a spot moves the entrance and restarts the warning.
 2. **Read the trails.** Moving brings the world up to 74% speed. Turning and attacking also speed it up. Your shots travel at the same speed as incoming shots. A bright flash marks the spot an opponent has targeted.
@@ -57,22 +61,72 @@ From level two onward, **black suits** with ivory lapels and red armbands resist
 
 ## Locations and modes
 
-Each location has three levels, each with three waves. The table shows totals across those waves on Standard and Expert. Rookie keeps about 60% of each wave, including in Shuffle and Endless. For example, the first Rooftop level has six opponents on Rookie. Clear a level to advance or select any level from **Locations**.
+Play **Level 1 across all nine locations** in the order below, then return to Rooftop for Level 2. The third circuit ends at Backstage, where you can continue into Endless.
+
+[![Four gameplay views. Rehearsal and Night Mail on top, Steam House and Backstage below.](docs/new-locations.webp)](docs/new-locations.webp)
+
+Each level has three waves. The table shows total opponents on Standard and Expert before events. Rookie keeps about 60% of each wave in every mode, giving you six opponents on Rooftop Level 1.
 
 | Location | Level 1 | Level 2 | Level 3 | Physical entrances |
 | --- | ---: | ---: | ---: | --- |
 | Rooftop | 11 | 15 | 18 | Helicopter descent and stairwell doors |
-| High Line | 14 | 18 | 21 | Street lift and concourse gates |
-| The Works | 18 | 21 | 24 | Construction hoist and loading shutter |
+| [Night Mail](docs/sleeper.md) | 7 | 10 | 13 | Sleeper cabin and mail car door |
 | Headquarters | 18 | 21 | 24 | Executive lift and west studio |
+| High Line | 14 | 18 | 21 | Street lift and concourse gates |
+| [Steam House](docs/baths.md) | 10 | 13 | 14 | Laundry and boiler room doors |
+| The Works | 18 | 21 | 24 | Construction hoist and loading shutter |
 | Northbank | 19 | 22 | 25 | Gallery lift and private banking office |
 | Canal Street | 18 | 21 | 25 | West local train and upper express train |
+| [Backstage](docs/theatre.md) | 10 | 12 | 14 | Scene dock and goods lift |
 
-[See all six opening views](docs/locations.webp) · [Explore the floor plans and sightlines](docs/sightlines.svg)
+[Opening views of the original six locations](docs/locations.webp) · [Floor plans and sightlines](docs/sightlines.svg)
 
-- **Scripted** schedules both physical routes in each level, including on Rookie. The opening Rooftop tutorial keeps its original cast. Watch for the helicopter in wave two and the stairwell in wave three. Later groups may wait for you to clear part of the wave.
-- **Shuffle** varies entrances, roles and timing while keeping the level’s wave sizes.
-- **Endless** adds escalating waves and restores one life every three waves, up to your starting total.
+- **Scripted** follows a set sequence of arrivals. On Night Mail, Steam House and Backstage, clear each section and follow the arrow to the next marker. The routes take you through connected train cars, around the bathhouse wash stations and up into the theater rigging.
+- **Shuffle** varies entrances, roles and timing while keeping the level’s base wave sizes. Waves advance without markers.
+- **Endless** starts with Level 1, adds escalating waves without markers and restores one life every three waves, up to your starting total.
+
+### Global events
+
+**Settings → Global events** is on by default. A run can have up to two compatible events. Pause to read their effects. Retrying keeps the same seed and events if your settings stay the same. Choosing the location again rolls a new seed.
+
+Each cell shows **chance of any event / chance of a second event given the first**. Endless uses Level 1 odds. On Expert Level 3, 82% of runs have an event and 32% of those have two, or about 26% of all runs.
+
+| Difficulty | Level 1 | Level 2 | Level 3 |
+| --- | ---: | ---: | ---: |
+| Rookie | 12% / 0% | 22% / 0% | 34% / 5% |
+| Standard | 27% / 0% | 44% / 8% | 60% / 18% |
+| Expert | 48% / 8% | 65% / 19% | 82% / 32% |
+
+<details>
+<summary>All 21 events</summary>
+
+| Event | Effect |
+| --- | --- |
+| Second chance | Start with one extra life. |
+| Encore | Recover one life after each wave, up to your starting total. |
+| Quickstep | Dash recharges twice as fast. |
+| On foot | Dash is disabled. |
+| Hang time | Jump 40% higher. |
+| Hot pursuit | Enemies move 25% faster. |
+| Slow burn | All shots travel 35% slower. |
+| Freeze frame | Time slows to 1% at rest. |
+| Restless | Time runs at 24% at rest. |
+| Flat arc | Thrown items drop 80% less. |
+| Travel light | Only guns can be thrown. |
+| Bottomless | Your guns have unlimited ammo. |
+| Hands off | Keep a pistol with unlimited ammo. Melee is disabled. |
+| Street fight | Enemies carry bats and blades. |
+| Pistols only | Everyone gets pistols. |
+| Shotguns only | Everyone gets shotguns. |
+| Gun ban | Start with a blade. You cannot use guns. |
+| Double act | Enemies arrive in pairs. Waves with an odd number of opponents gain one more. |
+| Cold open | Enemies appear without warning. |
+| Black tie | Every enemy wears armor. |
+| Blue hour | Every enemy can deflect. |
+
+[Event weights and pairing rules](src/events.js)
+
+</details>
 
 ### Difficulty and blue suits
 
@@ -92,7 +146,7 @@ Choose **Settings → Difficulty** from the main or pause menu. A change during 
 
 On your last hit, the camera pulls overhead. Press **R** during the fall to retry, or **Enter**, **Space** or **Esc** to skip to results. Your system’s reduced-motion setting skips the fall and return camera moves.
 
-Choose **Watch replay** on the results screen to see your last run with quiet moments compressed. The replay preserves your inputs, entrances and weather for runs up to 60,000 recorded frames. Press **Space**, **Enter** or **Esc** to exit.
+Choose **Watch replay** on the results screen to see your last run with quiet moments compressed. The replay preserves your inputs, entrances, events and weather for runs up to 60,000 recorded frames. Press **Space**, **Enter** or **Esc** to exit.
 
 ## Graphics and sound
 
@@ -138,7 +192,7 @@ Open [localhost on port 3000](http://localhost:3000/).
 - **Materials and light** — [Scanned textures](docs/textures.md) supply roughness and height data for concrete, marble, paint and steel. [Surface lighting](src/highlights.js) uses height gradients to shade fine relief. [Planar floor reflections](src/reflection.js) can show offscreen objects. Screen-space reflections only see what the main camera sees.
 - **Atmosphere** — [Rain](src/rain.js), [haze and wear](src/atmosphere.js), [indoor shafts](src/shafts.js) and [daylight](src/sunlight.js) share the ink palette. See the [weather studies](docs/references.md#weather-wear-and-light).
 - **Characters** — [Footwork](src/gait.js), [tailoring](src/suiting.js), [wind and fabric motion](src/drape.js), [portraits](src/portrait.js) and [hands](src/relics.js) shape each pose. The [live title scene](docs/title.webp) uses the gameplay rig.
-- **Simulation** — [Player and world clocks](src/game.js), [encounter scripts](src/encounters.js), [collision](src/space.js), [loose item physics](src/loose.js) with [cannon-es](https://github.com/pmndrs/cannon-es), [pursuit](src/navigation.js), [item recovery](src/rearm.js) and [replay](src/replay.js) govern each run.
+- **Simulation** — [Player and world clocks](src/game.js), [encounter scripts](src/encounters.js), [section scripts](src/districts.js), [collision](src/space.js), [loose item physics](src/loose.js) with [cannon-es](https://github.com/pmndrs/cannon-es), [pursuit](src/navigation.js), [item recovery](src/rearm.js) and [replay](src/replay.js) govern each run.
 
 </details>
 
@@ -149,9 +203,9 @@ Open [localhost on port 3000](http://localhost:3000/).
 | --- | --- |
 | `node tools/layout.mjs` | Inspect floors and regenerate the sightline plans |
 | `node tools/pursuit.mjs` | Simulate pursuit at 30 Hz and report failed routes and abrupt turns |
-| `node tools/materials.mjs` | Validate triangle area, UVs and metal tags across all six locations. Requires `@napi-rs/canvas` |
+| `node tools/materials.mjs` | Validate triangle area, UVs and metal tags across all nine locations. Requires `@napi-rs/canvas` |
 | `node tools/coplanar.mjs` | Check both storeys for overlapping horizontal surfaces that can flicker. Requires `@napi-rs/canvas` |
-| `node tools/tour.mjs` | Capture fixed views across all six locations. Add `--only 0-5,0-6,0-7` for the slow rooftop pan. Requires Playwright and Chromium |
+| `node tools/tour.mjs` | Capture fixed views of the original six locations. Add `--only 0-5,0-6,0-7` for the slow rooftop pan. Requires Playwright and Chromium |
 | `node tools/compare-art.mjs --quality high` | Capture live Rooftop gameplay beside the [original ink reference](docs/art/rooftop-red-ink.png). Requires Playwright and Chromium |
 
 For a local comparison, run `npm run package` first and add `--local` to the comparison command. Open `side-by-side.png` for the full frames and `detail-sheet.png` for matching close-ups.
