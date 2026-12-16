@@ -22,9 +22,9 @@ export const fabricClock=(time,real)=>.56*time+.44*real
 export class Drape {
   constructor(kind) {
     this.path=tiePattern(kind)
-    this.tail=this.path.map(()=>new Vector4())
-    this.air=new Vector4()
-    this.drive=new Vector4()
+    this.tail=this.path.map(()=>new Vector4(0,0,0,0))
+    this.air=new Vector4(0,0,0,0)
+    this.drive=new Vector4(0,0,0,0)
     this.heft=kind==='warden' ? .72 : kind==='runner' ? 1.15 : kind==='player' ? .25 : 1
   }
   update(clock,id,wind,yaw,pos,move,strafe,turn,stun) {
