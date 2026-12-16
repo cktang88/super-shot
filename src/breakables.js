@@ -65,7 +65,12 @@ function materials() {
 
   const shade = new T.MeshBasicNodeMaterial({...translucent, color:0x282039})
   shade.opacityNode = smoothstep(.13,.5,uv().sub(.5).length()).oneMinus().mul(.4)
-  return {solid, fragment, pane, shade}
+  // Keep a dark contact patch below the rim on pale upper floors. Exclude
+  // this transparent footprint from the underside of the planar mirror.
+  const contact=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,color:0x100c09})
+  const radial=uv().sub(.5).length()
+  contact.opacityNode=smoothstep(.22,.49,radial).oneMinus().mul(.88)
+  return {solid, fragment, pane, shade, contact}
 }
 
 // A chunk is a contiguous range of triangles with its own pivot. Every
@@ -399,10 +404,11 @@ export class Breakables {
         mesh.position.y=h*.5
         mesh.scale.set(w,h,1)
       }
-      const shade=new T.Mesh(this.quad,mat.shade)
+      const shade=new T.Mesh(this.quad,glass ? mat.shade : mat.contact)
       shade.rotation.x=-PI/2
       shade.position.y=.012
-      shade.scale.set(w*1.68,glass ? .35 : depth*1.5,1)
+      shade.scale.set(w*(glass ? 1.68 : 1.96),glass ? .35 : depth*1.86,1)
+      if (!glass) { shade.position.x=w*.06; shade.position.z=depth*.055 }
       root.add(mesh,shade)
       this.scene.add(root)
       const part={root,mesh,model,shade,w,h,kind}

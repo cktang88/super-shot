@@ -1,3 +1,5 @@
+import { roofs } from './rain.js'
+
 // Outdoor details are anchored to existing structures or beyond the rail.
 // Leave the aisles, pickup silhouettes and entry points open.
 const { PI, sin, cos } = Math
@@ -7,20 +9,23 @@ const leaf=['#426968','#557868','#739375','#739280','#9aa764','#b1b776']
 // Paint the wear directly into the deck's albedo so it catches the same
 // reflections and shadows as the slabs beneath it.
 export function deckWear(ctx,index,rand) {
-  // Bake canopy shadows into the painted deck. These stay behind
-  // when individual panes fracture.
+  // Project the same solid canopies sampled by the rain and light probes.
+  // The open nursery casts only narrow mullion and hanging basket shadows.
   ctx.fillStyle='#27335344'
+  for(const [x,z,w,d,,height] of roofs[index]){
+    const dx=height*(index===1 ? .31 : .76), dz=height*.59
+    ctx.fillRect(x+dx-w/2,z+dz-d/2,w,d)
+  }
   if(index===0) {
-    for(let j=-9;j<=9;j++) {
-      const x=j*.421,y=4.296-Math.abs(x)*.286
-      ctx.fillRect(x+.82*y-.091,-9.18+.37*y,.182,3.97)
+    const dx=.76*2.02,dz=.59*2.02
+    ctx.fillRect(-3.82+dx,-5.58+dz,7.64,.16)
+    for(const side of [-1,1]){
+      ctx.fillRect(3.76*side+dx-.08,-8.9+dz,.16,3.44)
+      for(let i=0;i<3;i++) {
+        const x=side*(.36+i*1.35), y=1.64+.092*sin(i*11+side)
+        ctx.fillRect(x+.76*y-.19,-5.39+.59*y-.16,.38,.32)
+      }
     }
-    for(const z of [-5.5,-7.2,-8.9]) ctx.fillRect(-1.32,z+1.1,7.66,.177)
-  } else if(index===1) {
-    for(const s of [-1,1]) ctx.fillRect(.74+3.32*s,5.12,3.78,2.32)
-  } else {
-    ctx.fillStyle='#27335359'
-    ctx.fillRect(-2.61,-9.31,10.59,4.92)
   }
   const marks=index===0 ? [[-6,6],[-3,-2],[4,-2],[7,-9],[-6,0],[6,0]] :
     index===1 ? [[-4,8],[4,8],[-6,2],[6,2],[2,-3],[-3,-3],[0,11],[6,-8],[-6,-8]] :
@@ -55,8 +60,6 @@ export function deckWear(ctx,index,rand) {
         ctx.fillRect(x-.008,z-.008,.036,.029)
       }
     }
-    ctx.fillStyle='#69779466'
-    ctx.fillRect(-6.5,7.08,13,1.8)
   }
   if(index===2) {
     for(const s of [-1,1]){
@@ -226,11 +229,13 @@ function servicePad(b,x,z,w) {
 // Low parapet glazing keeps wind off the hanging planters while the
 // skyline remains visible from the entrance.
 function nursery(b) {
-  const green='#4d6b68'
   for (const s of [-1,1]) {
     for(let i=0;i<3;i++) {
       const x=s*(.36+i*1.35),y=1.64+.092*sin(i*11+s)
-      for(const t of [-1,1]) b.bar(x+t*.107,y+.11,x,2.02,-5.402,.011,.012,ink)
+      // Saddle clips wrap each header. Twin cords meet the rolled pot lip.
+      b.box(x,1.994,-5.419,.093,.141,.139,steel)
+      b.box(x,1.945,-5.367,.061,.068,.103,ink)
+      for(const t of [-1,1]) b.bar(x+t*.136,y+.095,x,1.943,-5.36,.027,.029,ink)
       b.box(x,y,-5.386,.284,.177,.256,'#b47956',.086,1.26)
       b.box(x,y+.095,-5.386,.37,.049,.338,'#db9c67',.104)
       for(let k=0;k<17;k++) {
@@ -430,6 +435,7 @@ function platforms(b) {
       for(let k=-3;k<=3;k++) b.panel(x+.075*k,.584,.415,.017,.421,'#3c5862')
     }
     // A neighborhood street grid behind glass, inside a steel frame.
+    for(const support of [.2,1.66]) b.box(support,.47,0,.097,.482,.116,ink)
     b.box(.93,1.61,0,2.196,1.989,.24,steel)
     b.panel(.93,1.62,.126,2.063,1.82,'#dde0d1')
     b.panel(.93,2.41,.133,2.063,.231,'#3e5364')
@@ -533,6 +539,7 @@ function station(b,rand) {
       for(let j=0;j<14;j++) b.box(.675,.09+j*.21,z+.04,.062,.035,.042,zinc,.013)
     })
     b.at(s*2.4,0,-3,0,()=>{
+      if(s<0) return
       b.box(0,1.1,.716,1.13,.661,.07,green)
       b.panel(0,1.1,.754,1.034,.569,chalk)
       for(let j=0;j<7;j++) b.bar(-.45+j*.133,.87,-.29+j*.133,1.31,.761,.037,0,j%2 ? green : amber)
@@ -584,19 +591,24 @@ function works(b,rand) {
   // the aisle are still standing. There is a folded work light opposite.
   b.at(4.7,0,4.2,-PI/2,()=>{
     for(let i=0;i<4;i++) b.box(.633+i*.076,1.77,.972,.042,3.54,.049,steel)
-    b.box(-.17,2.98,1.014,1.08,.875,.148,'#3f4752',.037)
-    b.panel(-.17,2.98,1.095,1.028,.825,'#f3bc56')
-    b.panel(-.17,2.98,1.099,.876,.704,'#eae2d0')
-    for(let i=0;i<4;i++) {
-      const x=-.427+i*.176
-      b.box(x,2.98,1.109,.153,.641,.019,'#fff2d9')
+    b.box(0,2.98,1.014,1.08,.875,.148,'#3f4752',.037)
+    b.panel(0,2.98,1.095,1.028,.825,'#f3bc56')
+    b.panel(0,2.98,1.099,.876,.704,'#eae2d0')
+    // Recessed reflector and louvres keep the work lamp legible
+    // against bright concrete even when its lamp face clips to paper.
+    for(let i=0;i<5;i++){
+      const x=(i-2)*.174
+      b.box(x,2.98,1.115,.119,.586,.029,'#fff2d9')
+      b.box(x-.077,2.98,1.135,.039,.656,.088,steel)
     }
-    b.bar(-.57,2.542,-.56,.334,1.013,.048,.057,ink)
+    for(const y of [2.64,3.02,3.32]) b.box(-.02,y,1.19,.93,.036,.062,ink)
+    for(const side of [-1,1]) b.box(side*.468,2.98,1.088,.058,.882,.244,steel)
+    b.bar(-.41,2.542,-.56,.334,1.013,.048,.057,ink)
     b.bar(-.56,.334,-.142,.184,1.013,.043,.057,ink)
     b.bar(-.142,.184,.68,.446,1.013,.043,.057,ink)
   })
   // Tied lengths of steel on timber spacers.
-  for (const x of [-3.96,3.96]) b.at(x,0,-2.53,PI/2,()=>{
+  for (const x of [-2.8,2.8]) b.at(x,0,-3.048,PI/2,()=>{
     for(let j=0;j<6;j++) b.box((j-2.5)*.053,1.144,0,.05,.05,1.12,steel,.015)
     for (const y of [-.394,.394]) {
       b.box(0,1.091,y,.47,.076,.082,'#c09972')
@@ -638,10 +650,32 @@ function works(b,rand) {
       b.bar(-.75,.32,.73,2.1,1.09,.121,.065,wood)
       b.bar(.73,2.24,-.75,4.17,1.09,.121,.065,wood)
     })
+    // Interleave access bays with timber hoarding. A waist-height
+    // opening lets the player see the delivery pallets behind the rail.
     for(const z of [-8,-3,2,7]) b.at(s*13.34,.32,z,-s*PI/2,()=>{
-      for(let i=-2;i<=2;i++) b.box(i,1.05,0,.98,2.12,.086,i%2 ? '#758b9e' : '#8195a4')
-      for(const x of [-2.51,2.51]) b.box(x,1.12,0,.08,2.24,.14,steel)
-      b.box(0,2.12,.02,5.03,.093,.12,amber)
+      const open=z===7 || (z===-3 && s<0)
+      const h=open ? .67 : 2.087
+      for(let i=-2;i<=2;i++) {
+        b.box(i,h*.5,0,.976,h,.086,i%2 ? '#947f6b' : '#a08b74')
+        for(const x of [i-.408,i+.408]) for(const y of [.143,h-.197])
+          b.panel(x,y,.053,.034,.034,ink)
+      }
+      b.box(-2.48,1.12,0,.08,2.24,.14,steel)
+      if(z===7) b.box(2.48,1.12,0,.08,2.24,.14,steel)
+      b.box(0,2.12,.02,5,.093,.12,amber)
+      b.box(0,h-.097,.064,4.96,.098,.072,steel)
+      if(!open){
+        b.bar(-2.38,.149,2.38,h-.143,.128,.128,.066,wood)
+        if(z===-8 && s<0) {
+          b.box(-.86,1.298,.118,1.317,.945,.082,steel)
+          b.panel(-.86,1.298,.172,1.217,.852,chalk)
+          b.panel(-.86,1.56,.181,1.217,.217,amber)
+          for(let i=0;i<3;i++){
+            b.ring(-1.244+i*.389,1.207,.19,.137,.073,ink,12)
+            b.panel(-1.244+i*.389,.977,.19,.302,.029,steel)
+          }
+        }
+      }
     })
     for (let i=0;i<2;i++) b.at(s*(3.3+i*6.29),.31,-12.72,0,()=>{
       for(let j=0;j<7;j++) {
@@ -726,7 +760,7 @@ function shelterSign(parent,b,drawSign) {
   ctx.fillText('C',58,88)
   ctx.font='bold 63px monospace'
   ctx.fillStyle='#ffce87'
-  ctx.fillText('Canal St Local',185,86)
+  ctx.fillText('Brooklyn Local',185,86)
   ctx.fillText('3 min',863,86)
   b.box(0,3.389,7.84,3.1,.389,.17,ink)
   drawSign(parent,ctx,0,3.389,7.929,3.05,.356)

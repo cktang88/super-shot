@@ -1,6 +1,7 @@
 import { reliefSource } from './relief.js'
 import { varnish } from './highlights.js'
 import { deckWear, exterior, furniture } from './exteriors.js'
+import { drawTrain } from './maps/railcar.js'
 import { printSky, spire } from './skyline.js'
 import * as THREE from 'three/webgpu'
 import { attribute, cameraPosition, float, materialColor, mix, output, positionWorld, texture, uv, vec3, vec4 } from 'three/tsl'
@@ -760,31 +761,52 @@ function screen(b,[x,z,w,d,h],index,parent) {
   const frame=[ink,green,'#827365'][index]
   const kiosk=index===1 && depth>1
   b.at(x,0,z,yaw,()=>{
-    b.box(0,h/2,0,long-.022,h-.04,depth-.066,[ink,'#85969f','#c6b497'][index],.016)
+    b.box(0,h/2,0,long-.022,h-.176,depth-.066,[ink,'#85969f','#c6b497'][index],.016)
     b.metal.box(0,.076,0,long,.152,depth,frame,.014)
-    b.metal.box(0,h-.044,0,long,.088,depth,frame,.012)
+    b.metal.box(0,h-.056,0,long,.064,depth,frame,.012)
     b.metal.box(0,h-.012,0,long,.024,depth,ice,.009)
-    for(const s of [-1,1]) b.metal.box(s*(long*.5-.045),h*.5,0,.09,h-.091,depth,frame)
+    for(const s of [-1,1]) b.metal.box(s*(long*.5-.045),h*.5+.032,0,.09,h-.24,depth,frame)
+    // Service panels on both ends of each kiosk. Housing vents and
+    // exposed conduit finish the narrow elevations down the side aisles.
+    if(kiosk) for(const end of [-1,1]) b.at(end*long/2,0,0,end*PI/2,()=>{
+      b.metal.box(0,1.13,.008,depth*.73,1.82,.041,steel,.013)
+      b.metal.panel(0,1.13,.034,depth*.68,1.74,silver)
+      louvres(b,0,1.61,.04,depth*.49,.48,6)
+      b.metal.panel(0,.579,.041,depth*.65,.023,steel)
+      b.metal.box(-depth*.281,1.074,.066,.044,.284,.059,ink,.009)
+      b.metal.box(depth*.412,1.072,.041,.063,2.03,.073,green)
+      for(const y of [.453,1.703]) b.metal.box(depth*.412,y,.075,.091,.044,.048,silver)
+    })
     for(const side of [0,PI]) b.at(0,0,0,side,()=>{
       const face=depth*.5, width=long-.18
       if(index===0) {
-        // Cedar slats over an opaque acoustic barrier.
+        // Cedar slats over an opaque acoustic barrier. The grain varies
+        // with each board and stays on the face of its own plank.
         const count=Math.ceil(width/.15), step=width/count
         const rings=randomGenerator(481+Math.floor((x+21)*222+z*351))
         for(let i=0;i<count;i++) {
           const u=(i+.5)*step-width*.5
-          b.box(u,h*.5,face-.018,step-.007,h-.22,.031,i%3 ? '#b79c88' : timber,.003)
+          b.box(u,h*.5,face-.018,step-.008,h-.22,.031,['#af9481','#b9a28d',timber,'#baa08a'][i%4],.003)
+          b.panel(u-step*.5+.01,(h+.044)*.5,face+.001,.009,h-.24,'#d9bd9f')
+          b.panel(u+step*.5-.011,(h+.044)*.5,face+.001,.011,h-.24,'#775b49')
           // Long tapered fibres, with short ivory cuts and dry brush ends.
-          for(let j=0;j<12;j++){
+          for(let j=0;j<3;j++){
             const t=u+step*(rings()-.5)*.81, a=.17+rings()*.7*h
             const length=Math.min(h-.15-a,rings()*.86+.08)
-            const inkWidth=.001+rings()*.005
-            const taper=(rings()-.5)*.014
+            const inkWidth=.004+rings()*.009
+            const taper=(rings()-.5)*.008
             b.face([[t,a,face],[t+inkWidth,a+length*.26,face],
-              [t+taper,a+length,face]],j%4 ? '#171511' : '#eee6cf')
+              [t+taper,a+length,face]],j%3 ? '#8b684f' : '#d2b28e')
           }
         }
         for(const v of [.38,h-.25]) b.metal.panel(0,v,face+.002,width,.057,ink)
+      } else if(kiosk && side===PI) {
+        for(const sign of [-1,1]) {
+          const x=sign*width*.25
+          b.metal.box(x,h*.5,face-.024,width*.49,h-.21,.037,steel,.023)
+          louvres(b,x,.55,face-.001,width*.35,.41,5)
+          b.metal.box(sign*.12,1.12,face+.008,.048,.26,.056,silver,.011)
+        }
       } else if(kiosk) {
         b.metal.panel(0,h-.325,face-.02,width,.474,ink)
         b.panel(0,h-.56,face-.017,width,.051,orange)
@@ -806,7 +828,7 @@ function screen(b,[x,z,w,d,h],index,parent) {
             b.metal.panel(u,.575,face+.004,.741,.041,silver)
           }
         }
-        if(parent) label(parent,b,z<0?'NEWS':'Tickets',0,h-.327,face,1.27,.329,yaw+side,true)
+        if(parent && side===0) label(parent,b,z<0?'NEWS':'Tickets',0,h-.327,face,1.27,.329,yaw+side,true)
       } else if(index===1) {
         b.metal.panel(0,1.64,face-.019,width,.32,green)
         b.metal.panel(0,1.44,face-.016,width,.034,ice)
@@ -877,25 +899,20 @@ function cover(b,map,pal,index,parent) {
       } else if (index===1) {
         // Box-section steel support with bolted flange plates.
         b.metal.box(0,.285,0,w,.57,d,steel,.035)
-        b.metal.box(0,h*.5,0,w-.27,h,d-.25,steel,.014)
+        b.metal.box(0,h*.5+.102,0,w-.27,h-.936,d-.25,steel,.014)
         for(const s of [-1,1]) {
-          b.metal.box(0,h*.5,s*(d*.5-.063),w-.046,h,.096,silver)
-          for (const t of [-1,1]) b.metal.box(t*(w*.5-.086),h*.5,s*(d*.5-.08),.112,h,.13,steel)
+          b.metal.box(0,h*.5+.102,s*(d*.5-.063),w-.046,h-.936,.096,silver)
+          for (const t of [-1,1]) b.metal.box(t*(w*.5-.086),h*.5+.102,s*(d*.5-.08),.112,h-.936,.13,steel)
         }
         b.metal.box(0,h-.183,0,w,.366,d,silver)
         b.metal.box(0,2.008,0,w+.012,.91,d+.012,ink)
         b.box(0,2.485,0,w+.016,.069,d+.016,orange)
-        if (parent) {
-          const ctx=paper(512,256)
-          ctx.fillStyle='#f5f6ed'
-          ctx.font='bold 141px sans-serif'
-          ctx.textAlign='center'
-          ctx.fillText(z<0 ? (x>0 ? 'S' : 'N') : '23 St',256,179)
-          if (z>0) {
-            const yaw=x<0 ? PI/2 : -PI/2
-            decal(parent,ctx,x-Math.sign(x)*(w*.5+.017),2.02,z,w*.84,.7,yaw)
-          }
-          decal(parent,ctx,x,2.02,z+d*.5+.017,w*.85,.7)
+        // A single station identifier facing the entrance. The slimmer
+        // inner supports carry enamel bands and bolt heads instead.
+        if (parent && x<0 && z>0) label(parent,b,'23 St',0,2.02,d*.5+.017,1.04,.39,0,true)
+        else for(const s of [-1,1]) {
+          b.metal.panel(s*(w*.5-.075),2.008,d*.5+.012,.073,.834,steel)
+          for(const y of [1.721,2.008,2.295]) b.metal.box(s*(w*.5-.075),y,d*.5+.019,.047,.047,.033,silver,.01)
         }
       } else {
         // Unfinished reinforced concrete, with formwork seams and tie holes.
@@ -917,7 +934,7 @@ function cover(b,map,pal,index,parent) {
             for (let j=-2;j<3;j++) b.bar(j*.203-.061,.653,j*.203+.039,.764,edge+.01,.071,0,ink)
           }
         })
-        if (tall && parent && w<3) label(parent,b,'B'+(++id),-w*.185,1.746,d*.5+.015,.75,.32)
+        if (tall && parent && z<1) label(parent,b,'B'+(++id),-w*.185,1.746,d*.5+.015,.75,.32)
       }
     })
   }
@@ -928,20 +945,34 @@ function balustrade(b,map,glows,index=0) {
   for(let i=0;i<4;i++) {
     const outer=i%2 ? X : Z
     const half=i%2 ? Z : X
-    const count=Math.ceil(.72*half)
-    b.at(0,0,0,i*PI/2,()=>b.at(0,0,-outer-.15,0,()=>{
-      b.box(0,-.27,0,half*2+.4,1.09,.37,steel)
-      b.metal.box(0,.271,0,half*2+.5,.098,.42,silver)
-      b.metal.box(0,.687,0,half*2+.42,.061,.063,steel)
-      b.metal.box(0,1.107,0,half*2+.42,.086,.091,index===2 ? orange : steel)
-      for(let j=0;j<count;j++) {
-        const x=-half+j*half*2/count
+    const run=(start,end)=>{
+      const count=Math.ceil((end-start)/2.71),length=end-start
+      const mid=(end+start)/2
+      b.box(mid,-.27,0,length,1.09,.37,steel)
+      b.metal.box(mid,.271,0,length+.022,.098,.42,silver)
+      b.metal.box(mid,.687,0,length,.061,.063,steel)
+      b.metal.box(mid,1.107,0,length,.086,.091,index===2 ? orange : steel)
+      for(let j=0;j<=count;j++) {
+        const x=start+.05+j*(length-.1)/count
         b.metal.box(x,.734,0,.08,.846,.081,index===2 ? orange : steel)
         if (j%4===2) {
           b.metal.box(x,.349,0,.283,.274,.228,steel)
           b.panel(x,.36,.119,.18,.078,ice)
         }
       }
+    }
+    b.at(0,0,0,i*PI/2,()=>b.at(0,0,-outer-.15,0,()=>{
+      if (i===2) {
+        // Door centre at world X=3. The short landing meets the apron.
+        run(-half-.34,-4.41)
+        run(-1.59,half+.34)
+        b.metal.box(-3,-.061,-.092,2.82,.122,.3,steel)
+        for(let k=0;k<4;k++) b.metal.box(-3,.007,k*.054-.108,2.76,.013,.021,silver)
+      } else if (index===1 && i===1) {
+        // Integrated seat backs enclose the west side of the platform.
+        run(-half,-12.82)
+        run(-5.42,half)
+      } else run(-half-(i%2 ? 0 : .34),half+(i%2 ? 0 : .34))
     }))
   }
 }
@@ -1064,18 +1095,53 @@ function tank(b,x,y,z) {
 
 function rooftops(b,pal,index,rand,glows,parent) {
   const cladding=[new Facades(),new Facades()]
+  const [X,Z]=maps[index].bounds
+  // Streets under the viaduct and roof edges, visible when looking
+  // over the parapet. Extend every facade down to the same datum.
+  b.box(0,-28.24,0,162,.52,164,'#838f96')
+  for (const side of [-1,1]) {
+    b.box(0,-27.89,side*(Z+1),2*X+6,.2,2,silver)
+    for(let j=-6;j<=6;j++) {
+      b.box(side*(X+3.82),-27.944,j*3.77,.11,.07,1.76,ice)
+      b.box(j*3.77,-27.941,side*(Z+4.06),1.76,.07,.11,ice)
+    }
+  }
+  // A perimeter foundation leaves the mirror camera under the centre
+  // of the playable deck free to see the reflected characters.
+  for (const side of [-1,1]) {
+    b.box(side*(X+.151),-14.18,0,.33,27.8,2*Z+.33,steel)
+    b.box(0,-14.18,side*(Z+.151),2*X,27.8,.33,steel)
+  }
+  b.box(3,-14.5,Z+3,13.1,27.3,5.62,steel)
+  if(index===0) {
+    b.box(0,-.21,-Z-1.127,2*X+.88,1.034,2.04,steel)
+    b.box(0,-14.27,-Z-.59,2*X,27.52,.74,steel)
+  }
+  if(index===2) {
+    b.box(0,-.21,-Z-.86,2*X+.76,1.046,1.54,steel)
+    for (const s of [-1,1]) b.box(s*(X+.79),-.336,0,1.28,1.238,2*Z,steel)
+  }
+  for(const s of [-1,1]){
+    if(index===0) b.box(s*(X+.486),-.277,0,.938,1.21,2*Z,steel)
+    if(index===1) b.box(s*(X+.395),-.424,0,.762,.848,2*Z,steel)
+    for(let j=-2;j<=2;j++) b.box(s*(X+.45),-14.07,j*5.25,.49,27.66,.62,silver)
+  }
+
   const tower=(x,z,w,d,h,a,style,top=0)=>{
     const tint=new THREE.Color(['#e3e7f0','#eff4f8','#f6f0f0','#ccd6e4'][Math.floor(rand()*4)])
-    if (index===1 && Math.abs(z+20.61)<d*.5+3.2) {
-      z=-20.61+Math.sign(z+20.61)*(d*.5+4.1)
+    if (index===1) {
+      const clearance=(Math.abs(cos(a))*d+Math.abs(sin(a))*w)/2+3.45
+      if (Math.abs(z+20.61)<clearance) z=-20.61+(z<-20.61 ? -clearance : clearance)
     }
     b.at(x,h,z,a,()=>{
       const section=(u,v,height,y)=>{
         if (parent) b.at(0,y-height,0,0,()=>cladding[style].paint(b,u,v,height,rand(),tint))
         else b.box(0,y-height*.5,0,u,height,v,pal.city)
         b.box(0,y,0,u+.13,.18,v+.13,silver)
-        for (const side of [-1,1]) {
-          b.box(side*(u/2-.081),y-height/2,0,.15,height,v+.078,'#8d9eb0')
+        // Keep the corners solid without blanking an entire side of
+        // the neighbouring building. All four facades have window bays.
+        for (const side of [-1,1]) for(const end of [-1,1]) {
+          b.box(side*(u/2-.056),y-height/2,end*(v/2-.043),.15,height,.159,'#8d9eb0')
         }
       }
       section(w,d,h+28,0)
@@ -1093,7 +1159,13 @@ function rooftops(b,pal,index,rand,glows,parent) {
   }
   // Keep this crown in front of the eclipse at the three entrances.
   const landmark=parent ? new Masonry() : b
-  landmark.at([10.2,20.8,-11][index],[16.28,14.1,12.42][index],-55,.17,()=>spire(landmark))
+  const crownX=[10.2,20.8,-11][index],crownY=[16.28,14.1,12.42][index]
+  landmark.at(crownX,crownY,-55,.17,()=>spire(landmark))
+  // The spire used to stop just below eye height, showing sky below
+  // its plinth when viewed from a jump or the rail.
+  b.at(crownX,0,-55,.17,()=>{
+    b.box(0,(crownY-48)/2,0,8.5,crownY+8,8.5,pal.city)
+  })
   if(parent) landmark.mesh(parent).material.fog=false
   tower(30.5,-30,8.23,9.04,12.6,-.42,0)
   tower(35.45,index===1 ? -32 : -18,11.7,14.8,33.8,-.16,1)
@@ -1155,7 +1227,7 @@ function platform(parent,b,X) {
     b.box(0,4.21,0,17.4,.148,3.5,steel)
     b.box(0,4.11,1.32,16.91,.069,.168,ice)
     for(let i=-2;i<=2;i++) {
-      b.box(i*4.1,2.1,-1.09,.27,4.21,.43,steel)
+      b.box(i*4.1,2.1,-1.57,.27,4.21,.43,steel)
       b.box(i*4.1,3.84,0,.26,.5,3.32,steel)
     }
     for(let i=-1;i<=1;i++) b.at(i*4.54,.53,0,0,()=>{
@@ -1203,19 +1275,47 @@ function utilityRoom(parent,b,map,index) {
     }
     b.panel(0,2.86,2.84,.77,.24,steel)
     label(parent,b,'EXIT',0,2.87,2.858,.66,.22,PI,true)
-    label(parent,b,['47','23','09'][index],2.66,1.85,2.844,1.42,.89,PI)
+    if (index===0) {
+      label(parent,b,'47',2.66,1.85,2.844,1.42,.89,PI)
+      for (const x of [1.87,3.5]) b.box(x,1.068,2.866,.054,2.12,.071,steel)
+    } else if(index===1) {
+      // Two inset illuminated strips at the exit.
+      for(const s of [-1,1]) {
+        b.box(s*1.47,1.89,2.88,.116,1.048,.123,steel)
+        b.panel(s*1.47,1.89,2.954,.085,.926,ice)
+      }
+    } else {
+      b.box(2.6,1.49,2.878,1.73,1.22,.132,steel)
+      b.panel(2.6,1.49,2.951,1.659,1.146,'#b39c82')
+      for(let i=0;i<3;i++) {
+        b.panel(2.13+i*.483,1.553,2.973,.408,.73,ice)
+        b.panel(2.13+i*.483,1.804,2.984,.337,.136,i===0 ? orange : ink)
+        for(let j=0;j<6;j++) b.panel(2.13+i*.483,1.65-j*.071,2.985,j===5 ? .169 : .337,.024,steel)
+      }
+    }
     louvres(b,-3.77,1.64,2.842,2.28,1.71,9)
     b.box(-4,3.87,2.93,.12,7.75,.12,steel)
   })
   if (index===1) {
     platform(parent,b,X)
+    // The station sits over a solid podium. The waiting area and the
+    // billboard share that structure, with continuous fascia and piers.
     b.box(-X-1.84,-1,-2.3,3.32,2.56,10.14,steel)
+    b.box(-X-1.77,-14.982,-2.3,2.94,26.17,9.93,steel)
+    b.box(X+1.77,-14.982,-2.3,2.94,26.17,17.31,steel)
+    for(let j=0;j<5;j++) {
+      b.box(X+1.88,-14.2,-10.5+j*4.1,3.46,27.69,.43,ink)
+      b.box(X+1.88,-.211,-10.5+j*4.1,3.5,.458,.454,silver)
+    }
     b.box(X+1.84,-1,-2.3,3.32,2.56,17.44,silver)
     return
   }
   if (index===2) {
     stockpile(b,X)
-    for (const s of [-1,1]) b.box(s*(X+1.69),-1,-3,2.93,2.55,12,steel)
+    for (const s of [-1,1]) {
+      b.box(s*(X+1.69),-1,-3,2.93,2.55,12,steel)
+      for(const z of [-8,-3,2]) b.box(s*(X+2.13),-14.5,z,.83,27.36,.83,steel)
+    }
     return
   }
   for(const s of [-1,1]) b.at(s*(X+1.11),0,-3,-s*PI/2,()=>{
@@ -1362,10 +1462,10 @@ function elevatedRail(parent,b,animate) {
   const z=-20.61
   viaduct(b,0,4,z,0,184)
   b.at(0,4,z,0,()=>{
-    for (let i=-3;i<=3;i++) {
+    for (let i=-6;i<=5;i++) {
       const x=(i+.5)*15
       for(const s of [-1,1]) {
-        b.box(x+s*.48,-4.35,0,.53,8.2,3.78,steel)
+        b.box(x+s*.48,-16.17,0,.53,31.86,3.78,steel)
         b.bar(x,-3.64,x+3*s,-.54,2.09,.33,4.13,steel)
         b.bar(x,-3.78,x+3*s,-.68,2.14,.09,.078,silver)
         b.box(x,-.48,s*1.87,7.24,.28,.58,ink)
@@ -1373,9 +1473,9 @@ function elevatedRail(parent,b,animate) {
       b.box(x,-.98,0,3.29,.76,4.77,silver)
       b.box(x,2.99,-2.14,.181,6.14,.223,steel)
       b.box(x,5.81,-1.07,.074,.141,3.64,steel)
-      b.at(x,0,0,0,()=>{
-        cable(b,15,5.94,5.94,.51,-1.93,.054)
-        cable(b,15,5.57,5.57,.72,-1.9,.029)
+      if (i<5) b.at(x,0,0,0,()=>{
+        cable(b,15,5.94,5.94,.51,-2.14,.054)
+        cable(b,15,5.57,5.57,.72,-2.14,.029)
       })
     }
     b.box(0,-.273,2.44,145,.103,.183,silver)
@@ -1402,41 +1502,49 @@ function elevatedRail(parent,b,animate) {
   ctx.fillText('C',593,149)
   stroke(ctx,'#f2f6fa',16,807,112,956,112,907,63)
   stroke(ctx,'#f2f6fa',16,956,112,907,161)
-  decal(parent,ctx,0,3.61,z+2.62,6.08,1.21)
-  b.box(0,3.62,z+2.543,6.11,1.24,.12,ink)
+  decal(parent,ctx,0,3.72,z+2.68,4.82,.96)
+  b.box(0,3.72,z+2.606,4.86,1,.124,ink)
+
+  // A flight from the side concourse climbs to the boarding platform.
+  // Keep the stair, side screens and footings beyond the playable rail.
+  b.at(11.82,.28,-8.045,PI/2,()=>{
+    const rise=5.2/29,run=.266
+    for(let i=0;i<29;i++) {
+      const height=rise*(i+1),x=(i+.5)*run
+      b.box(x,height-.125,0,run,.25,2.36,steel)
+      b.box(x-.107,height,0,.058,.027,2.352,ice)
+    }
+    for(const sign of [-1,1]) {
+      const side=sign*1.184
+      b.bar(0,-.022,7.72,5.185,side,.352,.156,steel)
+      b.bar(0,1.112,7.72,6.293,side,.09,.111,silver)
+      b.bar(0,.68,7.72,5.861,side,.052,.071,steel)
+      for(let i=0;i<8;i++) b.box(i*1.085,i*.728+.568,side,.058,1.171,.064,steel)
+    }
+    for(let j=1;j<=2;j++) b.box(j*2.52,-14.24+j*.832,0,.47,28.48+j*1.675,2.24,steel)
+  })
+  // Offset the platform east of the concourse so the passing local
+  // stays visible from the western and central bays below.
+  b.box(17.28,5.26,z+3.24,17.44,.43,3.248,steel)
+  b.box(17.28,5.478,z+1.96,17.43,.044,.63,orange)
+  for(const [a,end] of [[8.56,10.57],[13.07,26]]){
+    for(const y of [5.98,6.47]) b.box((a+end)/2,y,z+4.79,end-a,.065,.079,silver)
+    const count=Math.ceil((end-a)/1.63)
+    for(let k=0;k<=count;k++) b.box(a+k*(end-a)/count,5.962,z+4.79,.073,1.04,.081,steel)
+  }
+  for(const x of [8.56,26]) for(const y of [5.98,6.47]) b.box(x,y,z+3.5,.067,.069,2.58,silver)
+  for(let i=0;i<5;i++) {
+    const x=9.5+i*3.94
+    b.box(x,4.856,z+3.18,.311,.411,3.44,steel)
+    b.at(x,0,z,PI/2,()=>b.bar(-2.03,3.82,-4.31,4.784,.159,.3,.318,steel))
+  }
 
   const cars=new Masonry()
-  for (let i=0;i<5;i++) cars.at(-i*12.43,0,0,0,()=>{
-    const stainless='#becad1',glass='#38485e'
-    cars.box(0,.3,0,11.87,.54,2.41,ink,.09)
-    cars.box(0,2.01,0,12.12,2.95,2.96,stainless,.11)
-    cars.box(0,3.59,0,12.08,.31,2.98,silver,.113,.983)
-    cars.box(0,3.84,0,6.32,.31,1.88,steel,.053)
-    cars.panel(0,2.39,1.482,11.92,1.43,glass)
-    cars.panel(0,1.48,1.49,12.06,.216,'#355381')
-    for(let k=0;k<4;k++) cars.panel(0,.77+k*.129,1.49,12.04,.031,steel)
-    for(const s of [-1,1]) {
-      const door=s*3
-      cars.box(door,1.86,1.495,1.67,2.68,.054,ink)
-      for(const t of [-1,1]) {
-        cars.panel(door+t*.401,1.88,1.53,.771,2.59,stainless)
-        cars.panel(door+t*.4,2.41,1.54,.61,1.11,glass)
-      }
-      for(const x of [.56,1.61,4.39,5.4]) {
-        cars.panel(s*x,2.4,1.51,.884,1.1,'#879aa8',.44)
-        cars.panel(s*x,2.84,1.516,.82,.076,'#ffe5b3')
-      }
-      cars.box(s*4.1,.128,0,2.32,.26,2.57,ink)
-    }
-    if (i===0) {
-      cars.box(6.07,1.98,0,.164,2.78,2.75,ink,.071)
-      for(const s of [-1,1]) cars.box(6.172,1.05,s*1.08,.104,.184,.271,ice)
-    } else cars.box(6.228,1.82,0,.429,2.52,2.3,ink)
-  })
+  drawTrain(cars,4)
   daylight(cars,'#b8c8dd',.15)
   const train=cars.mesh(parent)
-  train.position.set(5,4.712,z)
-  animate.push(t=>{ train.position.x=(t*10.4+105)%261-100 })
+  train.position.set(11.1,4.68,z)
+  animate.push(t=>{ train.position.x=(t*10.4+111.1)%272-100 })
 }
 
 // Exposed slabs and temporary safety rails sit beyond the finished deck.
@@ -1463,13 +1571,15 @@ function construction(parent,b,animate) {
         for(let j=-1;j<=1;j++) b.box(s*5.51,y+.78,j*3.94,.11,1.19,.081,orange)
       }
     }
-    b.box(-1.5,3.44,0,4.22,22.48,4.8,'#b4b7be')
+    b.box(-1.5,-6.74,0,4.22,42.84,4.8,'#b4b7be')
+    for(const s of [-1,1]) for (let j=-1;j<=1;j++) b.box(j*4.96,-15.52,s*3.7,.63,25.1,.72,silver)
     for (let i=0;i<11;i++) b.box(-3.29+.31*i,14.91,2.33,.061,1.49,.057,steel)
     b.box(1.94,5.24,-1.52,2.85,1.38,2.96,steel)
   })
 
   // Lattice tower crane, with stays, enclosed cab and concrete ballast.
   b.at(10,0,z,0,()=>{
+    b.box(0,-18.05,0,2.44,20.06,2.44,steel)
     const level=14.4
     for(let i=0;i<4;i++) b.at(0,0,0,i*PI/2,()=>{
       b.box(-.92,level-11.4,.92,.204,22.8,.204,ochre)
@@ -1504,12 +1614,18 @@ function construction(parent,b,animate) {
   rig.box(0,0,0,1.89,.54,1.88,steel)
   rig.box(0,-3.75,0,.61,.74,.45,ochre)
   for (const s of [-1,1]) {
-    rig.bar(s*.35,0,s*.2,-3.72,0,.054,.064,ink)
-    rig.bar(0,-3.98,s*2.87,-6.1,.044,.069,.075,ink)
+    rig.bar(s*.42,0,s*.2,-3.72,.06,.095,.114,ink)
+    rig.bar(s*.42,0,s*.2,-3.72,.125,.027,.027,ice)
+    rig.bar(0,-3.98,s*2.87,-6.1,.11,.117,.109,ink)
+    rig.bar(0,-3.98,s*2.87,-6.1,.181,.033,.028,ice)
     rig.box(0,-6.43+s*.314,0,8.41,.14,.78,steel)
     rig.box(s*2.87,-6.43,0,.14,.8,.83,ochre)
   }
   rig.box(0,-6.43,0,8.38,.51,.14,ink)
+  for (let j=-4;j<=4;j++) {
+    rig.box(j*.871,-6.43,0,.065,.517,.75,steel)
+    for (const side of [-1,1]) rig.box(j*.871,-6.43,side*.391,.06,.516,.032,yellow)
+  }
   const sling=rig.mesh(parent)
   sling.position.set(-3.8,14.84,z)
   animate.push(time=>{
