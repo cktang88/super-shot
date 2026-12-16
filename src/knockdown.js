@@ -9,20 +9,18 @@ const ease=(t,a,b)=>{
   const k=Math.min(1,max(0,(t-a)/(b-a)))
   return k*k*(3-2*k)
 }
-// The player can punch again after .55s. Get the hips down before
-// that contact, then ease into a slower rise. The same clock moves the
-// root, skeleton and hit volume. Projectiles and bystanders stay in sync
-// with world time, as do staggers from thrown objects.
+// Ease out of hit-stop on the struck actor only. A kick leaves .74s to
+// the earliest follow-up, a punch .55s. Use that extra time for a slower
+// fall. Root, pose and hit volume advance by the same amount throughout.
 export function reactionStep(e,world,elapsed) {
-  if(e.knockdown) {
-    const settle=ease(e.knockdown.time,fallTime-.22,fallTime+.17)
-    return Math.max(world,elapsed*mix(1.55,.34,settle))
-  }
-  if(e.reel?.melee) {
-    const settle=ease(1-e.stun,.15,.63)
-    return Math.max(world,elapsed*mix(1,.28,settle))
-  }
-  return world
+  const fall=e.knockdown
+  if(!fall && !e.reel?.melee) return world
+  const motion=fall || e.reel
+  motion.elapsed=(motion.elapsed ?? 0)+elapsed
+  const rate=fall
+    ? mix(fall.kind==='kick' ? .9 : 1.2,.38,ease(fall.time,fallTime-.3,fallTime+.32))
+    : mix(.58,.36,ease(1-e.stun,.12,.88))
+  return mix(world,max(world,elapsed*rate),ease(motion.elapsed,0,.10))
 }
 
 const pulse=(t,a,b,c)=>ease(t,a,b)*(1-ease(t,b,c))

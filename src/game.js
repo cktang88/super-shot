@@ -422,7 +422,7 @@ export class Game {
     }
     const duration=kind==='kick' ? .85 : kind==='punch' ? .69 : .56+.24*force
     if(topple) {
-      Object.assign(e.knockdown,{back,lateral,turn})
+      Object.assign(e.knockdown,{back,lateral,turn,kind})
       // Blend the rise into a planted stance, never the interrupted step.
       e.gait=new Gait(e,e.pos.clone().add(vec(s,0,c)))
     }

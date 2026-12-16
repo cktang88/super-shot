@@ -203,33 +203,78 @@ test('a kick started during recovery checks the last frame at contact',()=>{
   assert.ok(!b.e.knockdown && !b.e.dead)
 })
 
+function meleeScene(hz) {
+  const {g,e}=scene()
+  g.pos.z=.86
+  const step=()=>g.update(1/hz,{x:0,z:0})
+  const strike=kind=>{
+    while(g.meleeWait>0) step()
+    if(kind==='kick') g.kick()
+    else g.attack(true)
+  }
+  return {g,e,step,strike}
+}
+
+test('single and chained reactions ease out of hit-stop and through recovery',()=>{
+  for(const hz of [30,60,144]) for(const kind of ['punch','kick']) for(const chain of [false,true]) {
+    const {g,e,step,strike}=meleeScene(hz)
+    if(chain) strike(kind)
+    strike(kind)
+    const clock=()=>chain ? e.knockdown.time : (1-e.stun)*e.reel.duration
+    for(let i=0;i<hz && !(chain ? e.knockdown : e.reel);i++) step()
+    const label=kind+' '+(chain ? 'fall' : 'reel')+' at '+hz
+    const peak=!chain ? .59 : kind==='kick' ? .91 : 1.21
+    const start=g.real, world=g.time
+    let t=clock(), previous, landed
+    for(let i=0;i<4*hz;i++) {
+      step()
+      if(!e.stun) break
+      const next=clock(), rate=(next-t)*hz
+      assert.ok(rate>0 && rate<=peak,label)
+      if(previous!==undefined) {
+        const acceleration=(rate-previous)*hz
+        assert.ok(acceleration<(chain ? 17 : 9),label+' jumps out of hit-stop')
+        if(g.real-start>.2) assert.ok(acceleration>-2,label+' brakes abruptly')
+      }
+      if(chain && next>=.52 && !landed) {
+        landed=g.real-start
+        assert.ok(g.time-world<.15,'the rest of the world stays slow')
+      }
+      previous=rate
+      t=next
+    }
+    assert.ok(!e.stun && !e.dead,label)
+    if(chain) {
+      const [early,late]=kind==='kick' ? [.60,.71] : [.45,.53]
+      assert.ok(landed>=early && landed<=late,label+' landed at '+landed)
+    } else assert.ok(g.real-start>1.45 && g.real-start<2.1,label)
+  }
+})
+
 test('the next legal melee contact can finish a fall even in deep slow motion',()=>{
-  for (const hz of [30,60,144]) for (const kind of ['punch','kick']) {
-    const {g,e}=scene()
+  const moves=['punch','kick']
+  for(const hz of [30,60,144]) for(const first of moves) for(const second of moves) for(const finish of moves) {
+    const {g,e,step,strike}=meleeScene(hz)
     const events=[]
     g.emit=name=>events.push(name)
-    const strike=()=>kind==='kick' ? g.kick() : g.attack(true)
-    // Start in close. Step in again and look down for the finishing hit.
-    g.pos.z=.86
-    strike()
-    const step=()=>g.update(1/hz,{x:0,z:0})
-    while(g.meleeWait>0) step()
-    assert.ok(e.stun>0 && e.reel,kind)
-    strike()
+    const label=[first,second,finish,hz].join(' ')
+    strike(first)
+    // The kick can push the opponent past the shorter punch range.
+    if(first==='kick' && second==='punch') {
+      while(g.meleeWait>0) step()
+      g.pos.z=e.pos.z+1.3
+    }
+    strike(second)
+    assert.ok(e.stun>0 && e.reel,label)
     for(let i=0;i<hz && !e.knockdown;i++) step()
-    assert.ok(e.knockdown,kind)
-    const time=g.time
-    for(let i=0;i<Math.ceil(.46*hz);i++) step()
-    assert.ok(e.knockdown.time>=.52,kind)
-    assert.ok(g.time-time<.15,'the rest of the world stays slow')
-    const landed=e.knockdown.time
+    assert.ok(e.knockdown,label)
+    // Step in again and look down for the finishing hit.
     while(g.meleeWait>0) step()
-    assert.ok(e.knockdown.time<landed+.45)
     g.pos.z=e.pos.z+1.1
     g.pitch=-.87
-    strike()
+    strike(finish)
     for(let i=0;i<Math.ceil(.22*hz);i++) step()
-    assert.equal(e.dead,true,kind+' at '+hz)
+    assert.equal(e.dead,true,label)
     assert.equal(events.filter(n=>n==='kill').length,1)
   }
 })
