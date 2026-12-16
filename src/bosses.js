@@ -55,7 +55,9 @@ export function startBoss(g) {
   g.scale=g.restRate
   const {entry,end,side}=path
   const actors=profile.cast.map((base,i)=>{
-    const kind=g.only ?? (g.rules.brawl ? (i?'maul':'saber') : base)
+    // These attacks require their own props even during Street Fight.
+    const signature=['duet','breaker','drummer'].includes(id)
+    const kind=signature ? base : g.only ?? (g.rules.brawl ? (i?'maul':'saber') : base)
     const type=kind==='maul'?'warden':kind==='saber'?'runner':'ranger'
     const lane=id==='twins' ? (i===0?-1:1) : 0
     const w={id:++g.id,pos:end.clone().addScaledVector(side,lane*.61),type,kind,

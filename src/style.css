@@ -356,3 +356,14 @@ body[data-mode=replay] #intro .credit{display:none}
 #stages .finale{position:absolute;top:.48em;right:0;font:800 .92em/1.36 'Barlow Condensed',sans-serif;
   background:var(--vermillion);color:var(--ivory);letter-spacing:.06em;padding:0 .44em 0 .7em;transform:rotate(-3deg)}
 @media(max-width:660px){#stages .finale{top:auto;bottom:.25em;right:72%;font-size:.8em}}
+.roster,.prize small{font:500 max(11px,.71em) var(--mono);text-transform:uppercase;letter-spacing:.06em}
+.roster{margin:0 0 .8em;color:var(--vermillion)}
+#panel .prize{background:var(--ink);color:#ffd372;margin:.55em 0;padding:.54em .78em;text-transform:uppercase}
+#panel .prize button{font-weight:800;text-transform:uppercase;letter-spacing:.03em}
+#panel .prize button:hover{color:var(--ivory)}
+#panel .prize small{display:block;color:var(--ivory);margin-top:.38em}
+#panel .prize p{font-size:.71em;letter-spacing:.01em;color:var(--paper);text-transform:none;margin:.35em 0 0}
+#relic.gold strong{color:#ffd268}
+#dodge{left:50%;top:68%;translate:-50% -50%;rotate:-4deg;background:var(--ink);mask:var(--brush);
+  padding:.29em 1.2em .41em;letter-spacing:.1em;font-weight:800;font-size:clamp(16px,3.2vh,31px)}
+#dodge:after{content:"";background:var(--fire);height:.19em;display:block;transform:scaleX(var(--left));margin-top:.13em}

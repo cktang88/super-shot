@@ -1,3 +1,5 @@
+import { placeGold } from './campaign.js'
+import { bossFor } from './bosses.js'
 import { rollEvents } from './events.js'
 import { Game } from './game.js'
 import { tutorial } from './itinerary.js'
@@ -24,6 +26,8 @@ export class Take {
     const [map,,difficulty]=this.options
     const events=this.eventsEnabled ? rollEvents(this.seed,map.stage ?? 0,difficulty) : []
     const game=new Game(...this.options,emit,this.shuffle,random,events)
+    if(game.finale) game.finale=bossFor(game.index,map.stage,this.order)
+    placeGold(game,this.prizes,this.seed)
     // Roll once per exterior visit. No draw from the encounter RNG, so
     // switching to a rainy replay never changes patrols or spawns.
     game.raining=game.index<3 && this.seed<0x40000000

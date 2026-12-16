@@ -60,10 +60,10 @@ export function print(display,high,data,effects=high) {
     const spot=mix(indigo,ink,edge.mul(.94))
     const print=mix(mix(mix(ink,stock,tone),red,plate),spot,cobalt).toVar()
 
-    // Warm metallic spot ink for the collectible editions. Separate the
-    // ochre midtones from vermilion trails and the neutral page.
-    const gold=smoothstep(.068,.185,c.g.sub(c.b)).mul(smoothstep(.01,.07,c.r.sub(c.g)))
-    const foil=mix(vec3(.41,.212,.031),vec3(1,.78,.225),smoothstep(.29,.92,c.r))
+    // Only collectible surfaces encode this green signature. Keep
+    // yellow paint on hoists and scaffolding on the paper plate.
+    const gold=smoothstep(.068,.185,c.g.sub(c.b)).mul(smoothstep(.021,.090,c.g.sub(c.r)))
+    const foil=mix(vec3(.41,.212,.031),vec3(1,.78,.225),smoothstep(.29,.92,c.g))
     print.assign(mix(print,mix(foil,ink,edge),gold))
     plate.assign(plate.max(cobalt).max(gold))
 

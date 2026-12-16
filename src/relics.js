@@ -15,8 +15,9 @@ function surfaceMaterial(drop,gold=false) {
   const mat = new THREE.MeshBasicNodeMaterial({ toneMapped: false, fog: !drop })
   const ink=propInk(drop ? .84 : 1)
   // Keep engraved shadows black and the sharpest glints unprinted.
+  // Reserve a green-dominant channel signature for the gold print pass.
   const foil=ink.r.sqrt()
-  mat.colorNode = gold ? mix(vec3(1,.55,.012).mul(foil.mul(.87).add(.085)),ink,smoothstep(.77,.97,foil)) : ink
+  mat.colorNode = gold ? mix(vec3(.39,1,.012).mul(foil.mul(.87).add(.085)),ink,smoothstep(.77,.97,foil)) : ink
   return mat
 }
 const material = surfaceMaterial(false)

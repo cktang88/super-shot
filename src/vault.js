@@ -128,10 +128,10 @@ export function vaultMarker(e) {
       const a=i*Math.PI/12
       const seed=.5+.5*Math.sin(127*i)
       if(teeth) {
-        const high=.5+.58*seed
+        const high=.68+.62*seed
         const apex=dot(a+.095,1.92,high)
-        triangle(dot(a,1.98),dot(a+.09,1.98),apex,ink)
-        triangle(dot(a+.012,1.98),dot(a+.068,1.98),apex,fire)
+        triangle(dot(a,1.98),dot(a+.12,1.98),apex,ink)
+        triangle(dot(a+.012,1.98),dot(a+.09,1.98),apex,fire)
         triangle(dot(a-.06,2.04),dot(a-.038,2.04),dot(a+.01,2.01,high*.66),white)
       } else {
         const w=.08+seed*.12

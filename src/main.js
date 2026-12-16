@@ -1,3 +1,4 @@
+import { restoreCampaign, recordWin, collect, rewards, newRun, nextMission } from './campaign.js'
 import { bosses, bossFor } from './bosses.js'
 import { drawIntro } from './intro.js'
 const $ = selector => document.querySelector(selector)
@@ -23,7 +24,7 @@ import { Take } from './replay.js'
 import { objectProfiles } from './objects.js'
 import { events, eventOdds } from './events.js'
 import { gear, guardCooldown, waveSize } from './game.js'
-import { itinerary, tutorial, nextStop } from './itinerary.js'
+import { itinerary, tutorial } from './itinerary.js'
 import { arenas, loadouts, campaign } from './levels.js'
 import { fallDuration,resetDuration } from './fall.js'
 import { View } from './view.js'
@@ -46,6 +47,7 @@ const difficulties = [
 ]
 const settings = { quality:'auto', optics:true, master:84, music:58, sensitivity:50, shake:true, difficulty:1,
   events:true, muted:false, scores:{}, clears:{}, ...load() }
+restoreCampaign(settings)
 if (!Number.isInteger(settings.difficulty) || !difficulties[settings.difficulty]) settings.difficulty=1
 const save = () => {
   try { localStorage.setItem('last-shot',JSON.stringify(settings)) } catch {}
@@ -76,7 +78,19 @@ const rankKey = (id,loop,diff) => [id,shuffle ? 2 : +loop,diff].join('.') +
 const roundName = g => g.map.checkpoints && !g.endless && !g.shuffle ? 'Section' : 'Wave'
 const roundLabel = g => g.boss ? bosses[g.boss.id].name : roundName(g)+' '+g.wave
 const stageLabel = () => level===tutorial ? 'Tutorial' : endless ? 'Endless' : 'Level '+(stage+1)
-const next = () => nextStop(level,stage,campaign[0].length)
+const next = () => nextMission(level,stage,settings.run,game?.campaignClear)
+const collectionCount=()=>Object.keys(settings.gold).length
+const progress=()=>settings.run.beaten.length+' / 9 defeated  ·  '+collectionCount()+' gold'
+const rewardName=id=>'Gold '+gear[bosses[id].cast[0]].name
+function rewardCard() {
+  const id=game.boss?.id
+  if(!id) return ''
+  const earned=rewards(settings,level,stage).includes(id)
+  const label=rewardName(id)+'  /  '+bosses[id].name
+  return '<div class="prize">'+(earned ? '<strong>✓ '+label+'</strong>' :
+    '<button data-act="collect">Collect '+label+' ›</button>')+
+    '<small>'+progress()+'</small><p>12% chance of gold gear on replays here and in earlier missions.</p></div>'
+}
 const locationName=()=>level===tutorial?'Rehearsal':arenas[level]
 const primary = (id,text) => `<button class="action primary" data-act="${id}">${icon('play')}${text}${icon('go')}</button>`
 const action = (id,text) => `<button class="action" data-act="${id}">${text}</button>`
@@ -117,13 +131,13 @@ function show(name) {
         <button data-act="endless" aria-pressed="${endless}">Endless</button></div>`
       const levels = endless ? '' : '<div class="row levels" aria-label="Level">'+campaign[0].map((_,i)=>
         `<button data-act="stage" data-stage="${i}" aria-pressed="${stage===i}">Level ${i+1}</button>`).join('')+'</div>'
-      html = heading('Locations')+'<button class="practice" data-act="tutorial">↻ Tutorial</button>'+`<div class="options">${modes}${levels}</div><div id="stages">${itinerary.map((i,n)=>{
-        const a=arenas[i], boss=!endless && bossFor(i,stage)
+      html = heading('Locations')+'<button class="practice" data-act="tutorial">↻ Tutorial</button>'+`<div class="options">${modes}${levels}</div>${endless?"":"<div class=roster>"+progress()+"</div>"}<div id="stages">${itinerary.map((i,n)=>{
+        const a=arenas[i], boss=!endless && bossFor(i,stage,settings.run.order)
         const key = rankKey(i,endless,settings.difficulty)
         const best = settings.scores[key]
         const count = campaign[i][endless?0:stage].waves.reduce((n,w)=>n+waveSize(w.length,settings.difficulty),0)
         const caption = endless ? gear[loadouts[i]].name : count+(settings.events?' base enemies':' enemies')
-        return `<button data-act="level" data-level="${i}"><img src="${posters[i]}" alt="">${boss?`<em class="finale">${bosses[boss].name}</em>`:""}<span><small>0${n+1}</small>${a}${settings.clears[key]?'<b aria-label="Cleared">✓</b>':''}</span><small>${caption}${best?'  /  Best '+fmt(best):endless?'  /  Start':'  /  '+gear[loadouts[i]].name}</small></button>`
+        return `<button data-act="level" data-level="${i}"><img src="${posters[i]}" alt="">${boss?`<em class="finale">${settings.run.beaten.includes(boss)?"✓ ":""}${bosses[boss].name}</em>`:""}<span><small>0${n+1}</small>${a}${settings.clears[key]?'<b aria-label="Cleared">✓</b>':''}</span><small>${caption}${best?'  /  Best '+fmt(best):endless?'  /  Start':'  /  '+gear[loadouts[i]].name}</small></button>`
       }).join('')}</div><p>${settings.events?eventOdds(endless?0:stage,settings.difficulty)[0]+'% chance of a global event. ':''}${endless?'Survive escalating waves. Recover one life every three waves.':(shuffle?'Random entrances, roles and timing. ':'Three waves per level. ')+(stage?'Black suits have permanent armor. Only the head and exposed white shirt are vulnerable.':'Visit every location before the next level begins.')}</p>`
       break
     }
@@ -174,6 +188,7 @@ function show(name) {
         <h2>${won?(stop?'Location clear':'Campaign clear'):'Run over'}</h2><div class="total">${fmt(game.score)} <small>PTS &nbsp; / &nbsp; Best ${fmt(best)}</small></div>
         <div id="stats"><div>${game.kills}<small>Eliminations</small></div><div>×${game.bestCombo}<small>Best chain</small></div>
         <div>${game.catches}<small>Catches</small></div><div>${game.parries}<small>Parries</small></div></div>`+
+        (won?rewardCard():'')+
         (won?primary('next',stop?arenas[stop.level]+' · Level '+(stop.stage+1):'Endless')+action('retry','Play again'):primary('retry','Try again'))+
         (tape.frames?.length?action('replay','Watch replay'):'')+action('home','Main menu')
       break
@@ -240,10 +255,22 @@ function act(id,el) {
       break
     case 'level': level = +el.dataset.level; start(); break
     case 'tutorial': case 'play':
+      if(id==='play' && settings.run.beaten.length===9) {
+        settings.run=newRun()
+        save()
+      }
       level=id==='tutorial'||!settings.tutorialComplete ? tutorial : itinerary[0]
       stage=0
       endless=shuffle=false
       start()
+      break
+    case 'collect':
+      if(mode==='won' && game.boss) {
+        collect(settings,game.boss.id,level,stage)
+        save()
+        audio.play('trophy')
+        show('won')
+      }
       break
     case 'retry': start(mode==='lost',true); break
     case 'next': {
@@ -378,9 +405,15 @@ function start(retry=false,repeat=false) {
       await ready
       const previous=tape
       tape = new Take(level,settings.difficulty,endless,shuffle,stage,settings.events)
-      if(repeat && previous) tape.seed=previous.seed
+      tape.order=settings.run.order.slice()
+      tape.prizes=rewards(settings,level,stage)
+      if(repeat && previous) {
+        tape.seed=previous.seed
+        tape.prizes=previous.prizes
+      }
       game = tape.create(event)
       view.start(game,settings)
+      if(game.prize) toast(rewardName(game.prize)+' in this location',3.5)
       if (reset) view.resetTime=0
       tape.apply(game,'viewport',view.camera.aspect)
       view.render(game,.47,0,input,settings)
@@ -421,7 +454,12 @@ function finish() {
   const key = rankKey(level,endless,game.difficulty)
   if(level===tutorial) settings.tutorialComplete=true
   else {
-    if (mode==='won') settings.clears[key]=true
+    if (mode==='won') {
+      settings.clears[key]=true
+      game.campaignClear=recordWin(settings,game)
+      const id=game.boss?.id
+      if(id && game.item.gold===id) collect(settings,id,level,stage)
+    }
     settings.scores[key] = Math.max(settings.scores[key]||0,game.score)
   }
   save()
@@ -471,14 +509,20 @@ function updateHud(dt,target) {
   $('#hitmark').style.opacity=clamp(hit*8)
   $('#reticle').style.setProperty('--space',Math.min(g.cool*15,6)+'px')
   $('#notice').style.opacity=clamp((noticeEnd-g.real)*4)
-  $('#toast').style.opacity=clamp((messageEnd-g.real)*5)
+  const jump=g.boss?.actors[0]?.leap
+  const warning=jump && jump.time<jump.windup+jump.air &&
+    Math.hypot(g.pos.x-jump.to.x,g.pos.z-jump.to.z)<=2 && Math.abs(g.pos.y-jump.to.y)<.55
+  const dodge=$('#dodge')
+  dodge.hidden=!warning
+  if(warning) dodge.style.setProperty('--left',1-jump.time/(jump.windup+jump.air))
+  $('#toast').style.opacity=warning ? 0 : clamp((messageEnd-g.real)*5)
   updateRoute(g)
   const duel=$('#duel')
   duel.hidden=!g.boss || !!g.next
   if(g.boss) {
     const {id,actors}=g.boss
     duel.dataset.id=id
-    change(duel.firstElementChild,bosses[id].name)
+    change(duel.firstElementChild,actors[0].recovery>0?'Recovering':bosses[id].name)
     bars(duel.lastElementChild,actors.reduce((n,e)=>n+Math.max(0,e.life),0),bosses[id].life ?? actors.length)
   }
   change($('#wave'),g.boss?'Miniboss  /  '+g.remaining+' left':g.map.tutorial?'Practice  /  No damage':g.destination?'Move to the marker':roundLabel(g)+(endless?'  ∞':' / 3')+'   ·   '+(g.remaining+g.pending.length)+' left')
@@ -489,7 +533,8 @@ function updateHud(dt,target) {
   $('#dash').classList.toggle('charging', g.dashWait>0)
   const {kind,ammo} = g.throwing?.item ?? g.item, relic = gear[kind]
   const throwable=objectProfiles[kind] || kind==='shard' || kind==='disc'
-  change($('#relic strong'),relic.name)
+  $('#relic').classList.toggle('gold',!!(g.throwing?.item ?? g.item).gold)
+  change($('#relic strong'),((g.throwing?.item ?? g.item).gold?'Gold ':'')+relic.name)
   change($('#relic span'),throwable?'':ammo===Infinity?'∞':String(ammo).padStart(2,'0'))
   bars($('#relic div'),ammo,throwable?0:relic.ammo || 0)
   const prompt = $('#prompt')
@@ -523,7 +568,7 @@ function updateHud(dt,target) {
     } else if (target.obj.ground && !touch) x += Math.sign(el.x)*54
     prompt.style.left = clamp(x,margin,right)+'px'
     prompt.style.top = y+'px'
-    const name = gear[target.obj.kind].name
+    const name = (target.obj.gold?'Gold ':'')+gear[target.obj.kind].name
     const label = touch ? name : `<kbd>E</kbd>${target.action}  ${name}`
     const node = visible ? label : ''
     if (prompt.innerHTML!==node) prompt.innerHTML=node
