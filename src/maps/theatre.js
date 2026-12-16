@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { Masonry, paint, paper, patina, randomGenerator, stroke } from './kit.js'
+import { Masonry, paint, paper, patina, randomGenerator, stroke, brush, wash } from './kit.js'
 import { glazing } from './glazing.js'
 import { foyer } from './foyer.js'
 
@@ -146,47 +146,148 @@ function plaque(group,text,x,y,z,w,h,yaw=0) {
   print(group,c,x,y,z,w,h,yaw)
 }
 
-// A moonlit port is the painted set. Repeat the artwork at playbill scale
-// in the call corridor and at full scale on the upstage cyclorama.
+// The playbill and upper drop show the moon behind a dry dock crane. The
+// much wider lower drop is another view across the water, at quay height.
 function harbour(group,x,y,z,w,h,poster=false) {
-  const rand=randomGenerator(39), c=paper(poster?720:2048,poster?1100:800)
+  const lower=h<4 && !poster, rand=randomGenerator(lower?321:39)
+  const c=paper(poster?720:2048,poster?1100:Math.round(2048*h/w))
   const {width:W,height:H}=c.canvas
-  const horizon=H*.74, diameter=poster?480:580
-  c.fillStyle=poster?ink:plaster
+  const horizon=H*(poster?.79:.76)
+  c.fillStyle=poster?ink:wash(c,['#7a7980','#dad3c9','#ece2bf'])
   c.fillRect(0,0,W,H)
-  c.fillStyle=poster?light:'#fbf2d0'
-  c.beginPath()
-  c.arc(W*.56,horizon-diameter*.48,diameter/2,0,2*PI)
-  c.fill()
-  for(let i=0;i<56;i++){
-    const u=rand()*W,v=rand()*horizon
-    stroke(c,'#efe4cd36',rand()*5,u,v,u+rand()*260,v-21)
+  if(!lower) {
+    c.fillStyle=poster?light:'#fff5da'
+    c.beginPath()
+    c.arc(W*.56,horizon-305,poster?246:302,0,2*PI)
+    c.fill()
   }
+  for(let i=0;i<95;i++){
+    const u=rand()*W,v=rand()*horizon
+    brush(c,u,v,67+rand()*398,2+rand()*9,-.067,i%3?'#efe4cd5b':'#62555f1f',rand)
+  }
+  // Print each row of rooftops in progressively heavier ink. Lit edges,
+  // setbacks and roof tanks interrupt the regular rhythms of factory bays.
   for(let i=0;i<3;i++) {
-    let u=-1
+    const dark=['#93918d','#737173','#484342'][i]
+    const body=['#aaa59c','#8b8884','#65605d'][i]
+    let u=-52
     while(u<W) {
-      const size=23+rand()*97
-      const roof=horizon-42-rand()*260/(1+i*.5)
-      c.fillStyle=['#918775','#5d5c58','#302a30'][i]
-      c.fillRect(u,roof,size+1,H-roof)
-      c.fillRect(u+3,roof-8,size*.52,10)
-      c.fillRect(u+15,roof-37,3,39)
-      c.fillStyle=light
-      for(let k=12;k<size-7;k+=13)for(let j=17;j<horizon-roof-6;j+=17)if(rand()<.24)c.fillRect(u+k,roof+j,6,9)
+      const bays=3+Math.floor(rand()*7)
+      const unit=8+i*4
+      const size=unit*(bays+1)
+      const roof=horizon-(.25+.7*rand())*horizon/(1.83+.96*i)
+      c.fillStyle=dark
+      c.fillRect(u,roof,size+1,horizon-roof)
+      c.fillRect(u+3,roof-8,size*.52,11)
+      c.fillRect(u-3,roof-1,size+6,4)
+      const middle=u+size*.5, cap=rand()
+      if(!i && cap<.35) {
+        // Stepped crown and tapering aerial above the older warehouses.
+        const rise=lower?14:26
+        for(let n=1;n<=3;n++){
+          const half=size*(.55-.128*n),top=roof-n*rise
+          c.fillStyle=dark
+          c.fillRect(middle-half,top,half*2,rise+1)
+          c.fillStyle=body
+          c.fillRect(middle-half*.53,top,half*1.49,rise-2)
+          for(let k=0;k<3;k++){
+            c.fillStyle='#dedaca'
+            c.fillRect(middle+half*(k-1)*.38,top+2,1.9,rise-5)
+          }
+        }
+        stroke(c,dark,3,middle,roof-3*rise,middle,roof-5*rise)
+      }else if(i && cap<.32) {
+        // Riveted roof tank on an open timber stand.
+        const x=u+.61*size
+        c.fillRect(x-14,roof-46,28,29)
+        stroke(c,dark,4,x-16,roof-46,x,roof-55,x+16,roof-46)
+        for(const sign of sides) {
+          c.fillRect(x+sign*11-1,roof-17,3,19)
+          stroke(c,dark,2,x+sign*11,roof-17,x-sign*11,roof)
+        }
+        c.fillStyle=body
+        c.fillRect(x-9,roof-44,9,26)
+        for(const y of [-41,-24])c.fillRect(x-15,roof+y,30,2)
+      }else if(i===2 && size>95 && cap<.56) {
+        c.fillRect(u+11,roof-38,size-21,27)
+        for(const end of [u+13,u+size-18]) c.fillRect(end,roof-13,3,13)
+        c.font='bold 18px monospace'
+        c.textAlign='center'
+        c.fillStyle='#f7dec0'
+        c.fillText('PIER '+Math.floor(1+u/100),middle,roof-17,size-25)
+      }else if(cap>.78) {
+        for(let k=0;k<2;k++) {
+          const x=u+17+k*13
+          c.fillRect(x,roof-46,7,47)
+          c.fillRect(x-2,roof-47,11,4)
+        }
+      }
+      c.fillStyle=body
+      c.fillRect(u+unit,roof+4,size-unit,horizon-roof-4)
+      for(let k=0;k<bays;k++) {
+        const a=u+unit*(k+1)
+        c.fillStyle='#ece2c93d'
+        c.fillRect(a,roof+1,2,horizon-roof-1)
+        for(let j=9;j<horizon-roof-unit;j+=unit*1.26) {
+          c.fillStyle=rand()<.16?'#feddb1':dark
+          c.fillRect(a+3,roof+j,unit*.53,unit*.79)
+          if(i===2) c.fillRect(a+2,roof+j-1,unit*.69,2)
+        }
+      }
       u+=size
     }
   }
-  const mast=W*.33
-  stroke(c,black,13,mast-45,horizon,mast,horizon-377,mast+58,horizon)
-  stroke(c,black,8,mast,horizon-376,mast+316,horizon-469,mast-145,horizon-273,mast,horizon-376)
-  stroke(c,black,4,mast+307,horizon-468,mast+307,horizon-226)
+  // Lattice booms, deckhouse, cables and the suspended block.
+  const crane=(u,v,scale,flip)=>{
+    c.save()
+    c.translate(u,v);c.scale(scale*flip,scale)
+    c.fillStyle=black
+    for(const s of sides) {
+      c.fillRect(s*49-9,-17,18,17)
+      stroke(c,black,14,s*49,-15,s*29,-119,s*27,-232)
+    }
+    for(let j=0;j<5;j++) {
+      const d=47-j*4
+      stroke(c,black,6,-d,-45*j,d,-45*(j+1))
+    }
+    c.fillRect(-78,-242,143,22)
+    c.fillRect(-65,-295,71,55)
+    c.fillRect(14,-289,37,49)
+    c.fillStyle=light;c.fillRect(22,-283,24,19)
+    stroke(c,black,8,-55,-267,-14,-385,15,-241)
+    stroke(c,black,4,-67,-284,-14,-385,306,-472,290,-292)
+    stroke(c,black,7,34,-249,302,-478,319,-464,52,-233)
+    for(let i=0;i<10;i++){
+      const a=34+26.8*i,b=-249-i*22.9
+      stroke(c,black,4,a,b,a+18,b+16,a+27,b-23)
+    }
+    stroke(c,black,3,313,-464,292,-283)
+    c.fillStyle=ink;c.fillRect(282,-298,19,24)
+    c.restore()
+  }
+  if(lower) {
+    crane(1390,horizon,.59,-1)
+    crane(1760,horizon,.67,-1)
+  } else crane(W*.32,horizon,poster?.81:1.29,1)
   c.fillStyle=black
-  c.fillRect(0,horizon,W,H-horizon)
-  for(let i=0;i<130;i++) {
+  c.fillRect(0,horizon-11,W,H-horizon+11)
+  // Broken reflections of the print, densest directly under the quayside.
+  // Snapshot only the reflected strip once so a self-copy never snapshots
+  // the entire two megapixel drop for each wave.
+  const strip=paper(W,Math.ceil(H-horizon)+20)
+  const y0=Math.floor(horizon)-strip.canvas.height
+  strip.drawImage(c.canvas,0,-y0)
+  for(let j=0;j<H-horizon;j+=3) {
+    const row=Math.max(0,horizon-17-j*.72)
+    c.drawImage(strip.canvas,0,row-y0,W,3,(rand()-.5)*(5+j*.21),horizon+j,W,3)
+  }
+  for(let i=0;i<660;i++) {
     const u=rand()*W, v=horizon+rand()*(H-horizon)
-    stroke(c,'#fff0ce54',rand()*7,u,v,u+rand()*86,v)
+    brush(c,u,v,rand()*84,1+rand()*7,.004,i%3?'#fff2d367':'#24162b89',rand)
   }
   if(poster) {
+    c.fillStyle=ink
+    c.fillRect(32,H-145,W-64,82)
     c.fillStyle=light
     c.textAlign='center'
     c.font='bold 97px serif'
@@ -379,10 +480,131 @@ function tower(group,b) {
   }
 }
 
+// Painted brick and long-standing shadows of the steel uprights. Draw the
+// returns around the actual doorways, keeping the mortar courses aligned.
+function flyWalls(group) {
+  const c=paper(2048,960), rand=randomGenerator(1886)
+  c.fillStyle='#98918d'
+  c.fillRect(0,0,2048,960)
+  for(let row=0;row<96;row++) for(let i=-1;i<86;i++) {
+    const x=i*24+row%2*12,y=row*10
+    const shade=148+rand()*28
+    c.fillStyle='rgb('+shade+','+(shade-6)+','+(shade-10)+')'
+    c.fillRect(x,y,22.74,8.65)
+    c.fillStyle='#f3eded4d'
+    c.fillRect(x,y,21,1)
+  }
+  for(let i=0;i<320;i++) {
+    const u=rand()*2048
+    c.fillStyle=wash(c,['#33303436','#4b464400'],u,0,u,20+rand()*590)
+    c.fillRect(u,0,1+rand()*41,590)
+  }
+  for(const z of [-14.3,-8.45,-3.03,1.2,5.78]) {
+    const u=(z+16)*2048/21.8
+    c.fillStyle=wash(c,['#28253100','#28253185','#28253128','#28253100'],u-19,0,72,0)
+    c.fillRect(u-19,0,72,960)
+  }
+  c.fillStyle=wash(c,['#151221cf','#15122150','#1512210c','#15122114','#15122139'])
+  c.fillRect(0,0,2048,960)
+  const pos=[], uv=[]
+  for(const s of sides) {
+    const [,z,y]=entries[s<0?0:1].from
+    const sheet=(a,d,low,high)=>{
+      for(const k of [0,1,2,0,2,3]){
+        const u=(k===1||k===2)?d:a,v=k<2?low:high
+        pos.push(s*9.992,v,u)
+        uv.push((u+16)/21.8,v/10)
+      }
+    }
+    sheet(-16,z-1,0,10)
+    sheet(z+1,5.8,0,10)
+    sheet(z-1,z+1,y+2.55,10)
+    if(y) sheet(z-1,z+1,0,y)
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  group.add(new T.Mesh(g,new T.MeshBasicMaterial({map:paint(c),side:T.DoubleSide})))
+}
+
+// Recessed lighting booth above the wardrobe rooms. Looking back from
+// the crossover, the desk and lamp silhouettes separate from the jambs.
+function booth(b) {
+  b.at(0,3.53,5.59,PI,()=>{
+    b.box(0,.508,0,20,1.016,.22,iron)
+    b.box(0,4.542,0,20,3.86,.22,'#666361')
+    b.box(0,1.008,.057,20,.085,.343,wood)
+    b.box(0,2.727,.084,20,.227,.344,ink)
+    for(const side of sides) {
+      b.box(side*7.69,1.784,0,4.62,1.691,.224,'#747171')
+      b.box(side*5.49,1.79,-2,.23,1.78,4.11,ink)
+      for(let i=0;i<3;i++) b.metal.box(side*(5.5+i*2.16),3.19,.128,.107,6.44,.123,black)
+      for(let i=0;i<12;i++) b.metal.panel(side*7.69,1.386+i*.083,.133,2.73,.058,iron,.33)
+      b.metal.box(side*2.89,2.739,-1.58,3.12,.18,.49,iron)
+      b.box(side*2.89,2.631,-1.58,3.04,.044,.42,light)
+      for(const j of [-1,0,1]) {
+        const x=side*2.86+j*.919
+        b.box(x,1.228,-.684,.078,.42,.101,iron)
+        b.box(x,1.478,-.69,.802,.506,.1,black,.022)
+        b.panel(x,1.466,-.634,.399,.155,iron)
+      }
+    }
+    for(let j=-3;j<=3;j++) b.metal.box(1.79*j,1.805,.065,.073,1.636,.187,ink)
+    b.box(0,2.263,-4.09,11,4.52,.194,'#a7a49b')
+    b.box(0,2.974,-2.01,11,.187,4.14,iron)
+    b.metal.box(0,2.27,.026,10.78,.048,.072,iron)
+    for(let i=-4;i<=4;i++){
+      const u=i*1.13
+      b.box(u,1.729,-3.968,.867,1.378,.123,iron)
+      for(let j=0;j<6;j++) b.panel(u,1.352+j*.16,-3.889,.691,.101,j%2?wood:plaster)
+    }
+    for(const y of [3.18,3.48,5.36,5.52,6.18]) b.metal.box(0,y,.16,20,.092,.183,ink)
+    for(let i=-2;i<=2;i++) {
+      const x=i*3.9
+      b.metal.bar(x-1.92,3.5,x,5.41,.174,.14,.115,iron)
+      b.metal.bar(x+1.92,3.5,x,5.41,.174,.14,.115,iron)
+    }
+  })
+}
+
+function flyGallery(b,s) {
+  b.at(9.958*s,0,0,-s*PI/2,()=>{
+    // An out-of-reach service gallery runs above both existing doors.
+    const z=-s*5.23
+    b.metal.box(z,7.014,.462,21.26,.16,1.028,iron)
+    for(const y of [7.129,7.765,8.117]) b.metal.box(z,y,.952,21.22,.067,.06,ink)
+    for(let j=-5;j<=5;j++) {
+      const u=z+j*2.044
+      b.metal.box(u,7.588,.951,.059,1.098,.059,black)
+      b.metal.box(u,8.438,.153,.078,2.882,.404,iron)
+      if(j===-5||j===5) b.metal.box(u,8.279,.941,.067,2.61,.067,iron)
+      for(let k=0;k<6;k++) b.metal.panel(u,7.015+k*.018,.986,.273,.009,wood)
+    }
+    for(const j of [-14.3,-8.45,-3.03,1.2,5.78]) {
+      const u=j*s
+      b.metal.box(u,6.883,.47,.135,.14,.914,iron)
+      for(const dx of [-.067,.067]) b.face([[u+dx,6.196,.069],[u+dx,6.83,.069],[u+dx,6.83,.928]],iron)
+      b.metal.box(u,6.94,.431,.349,.11,1.031,ink)
+      b.box(u,6.831,.458,.239,.101,.632,light)
+    }
+    // Guides, counterweights and their lines tuck against the wall.
+    for(let i=0;i<6;i++) {
+      const u=s*(-6.46+i*.47),y=4.378+.928*sin(i*2.54)
+      for(const sign of sides) b.metal.box(u+sign*.141,3.49,.054,.039,6.89,.053,iron)
+      b.metal.box(u,y,.089,.252,1.62,.135,black)
+      for(let j=0;j<7;j++) b.metal.panel(u,y-.7+j*.141,.161,.236,.121,j===2?brass:iron)
+      b.bar(u,y+.795,u,6.91,.11,.024,0,cream)
+    }
+  })
+}
+
 function perimeter(group,b,texture) {
+  flyWalls(group)
+  booth(b)
   b.box(0,10.09,0,20,.17,32,iron)
   for(const s of sides) {
     b.box(0,5,16.12*s,20,10,.226,plaster)
+    flyGallery(b,s)
     // Cut the actual shell behind each set of doors.
     const entry=entries[s<0?0:1]
     const [,z,y]=entry.from

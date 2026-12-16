@@ -86,28 +86,42 @@ function mural(parent,rand){
     for(const [x,y] of points) c.lineTo(x,y)
     c.closePath();c.fill()
   }
-  const peak=x=>86+Math.max(0,Math.abs(x-626)-43)**.782*1.93+4*sin(x/27)+rand()*6
-  const ridge=Array.from({length:257},(_,i)=>[6*i,peak(6*i)])
-  path('#466675',[...ridge,[1536,485],[0,485]])
-  path('#fff9de',[...ridge,...ridge.slice().reverse().map(([x,y])=>[x,y+rand()*63])])
-  for(let j=0;j<170;j++) {
-    const x=rand()*1320,y=peak(x)+rand()*76,d=x-626
-    path(rand()>.35?'#c3ccca':'#375364',[[x,y],[x+rand()*22,y],[x+.24*d,y+rand()*125]])
+  // The snow line breaks into long streaks along the cone. The brightest
+  // flank faces the sun. Keep a saddle at the mouth of the crater.
+  const crag=x=>83+Math.max(0,Math.abs(x-651)-41)**.86*1.07+3*sin(x/28)+rand()*5
+  const ridge=Array.from({length:385},(_,i)=>[4*i,crag(4*i)])
+  path('#65757d',[...ridge,[1536,480],[0,480]])
+  path('#fff8ea',[...ridge,...ridge.slice().reverse().map(([x,y])=>[x,y+34+rand()*24])])
+  for(let i=0;i<135;i++) {
+    const x=152+rand()*925,y=crag(x)+rand()*48,d=x-652
+    const dx=d*(.2+rand()*.5)
+    path(rand()>(d<0?.74:.21)?'#ced3d0':'#4d5f6c',[[x,y],[x+rand()*16,y],[x+dx*.5,y+64],[x+dx,y+95+rand()*86]])
   }
-  for(let j=0;j<58;j++) brush(c,rand()*1460,220+rand()*163,110+rand()*430,3+rand()*10,.008,'#fffcdfa0',rand)
+  for(let j=0;j<48;j++) brush(c,rand()*1260,206+rand()*143,140+rand()*392,3+rand()*10,.009,'#fffcdf81',rand)
   for(let n=0;n<3;n++) {
-    const hills=ridge.map(([x])=>[x,297+n*70+61*sin(x*.008+n*3)+21*sin(x*.029)+rand()*11])
-    path(['#829798','#516c71','#304951'][n],[...hills,[1536,500],[0,500]])
+    const hills=ridge.map(([x])=>[x,302+n*53+41*sin(x*.008+n*3)+16*sin(x*.029)+rand()*11])
+    path(['#afbdbd','#7a898d','#45575b'][n],[...hills,[1536,480],[0,480]])
   }
-  c.fillStyle='#92b5b5';c.fillRect(0,469,1536,171)
-  for(let i=0;i<300;i++) brush(c,rand()*1500,470+rand()*170,rand()*198,1+rand()*7,.001,i%3?'#ffefd7b0':'#31505999',rand)
-  for(const s of sides) for(let k=0;k<32;k++){
-    const x=(s===1?1536:0)-rand()*320*s,y=497+rand()*106,h=(k+5)*rand()*8+67
-    stroke(c,iron,6,x,y,x+s*7,y-h)
-    for(let j=0;j<10;j++) {
-      const z=y-h+j*h/16
-      path(iron,[[x,z],[x-j*4,z+31],[x+j*5,z+29]])
+  c.fillStyle='#a2b3b5';c.fillRect(0,464,1536,176)
+  for(let i=0;i<270;i++) brush(c,rand()*1500,464+rand()*170,rand()*198,1+rand()*7,.001,i%3?'#ffefd7b0':'#31505999',rand)
+  // Bent trunks and irregular fans of pine needles above the rocky shore.
+  for(const s of sides) {
+    c.save()
+    if(s>0){ c.translate(1536,0);c.scale(-.83,1) }
+    path(iron,[[0,427],[118,469],[161,555],[302,589],[521,649],[0,649]])
+    for(const [x,h] of [[82,s>0?229:369],[214,208],[145,s>0?412:296]]) {
+      const u=x+h*.19
+      stroke(c,iron,10,x,608,x+14,500,u,601-h)
+      for(let j=0;j<9;j++) {
+        const v=605-h+j*h*.066,dx=(j%2?1:-1)*(24+j*6)
+        stroke(c,iron,5,u-j*4,v+40,u+dx,v+20,u+dx*1.4,v)
+        for(let k=0;k<26;k++) {
+          const a=rand()*2-1,y=v+9*a*a+rand()*13
+          brush(c,u+dx*1.4+55*a,y,22+rand()*13,rand()*18+3,.024,k%5?iron:'#6d8484',rand)
+        }
+      }
     }
+    c.restore()
   }
   for(let x=0;x<1536;x+=32) stroke(c,'#fff4db44',1.8,x,0,x,640)
   for(let y=0;y<640;y+=32) stroke(c,'#fff4db44',1.8,0,y,1536,y)
@@ -185,35 +199,113 @@ function noren(b,parent,x,z) {
   }
 }
 
+// The clerestory is above the sightline of bathers. The neighbouring lofts
+// meet at the corners of a narrow light well, with the boiler stack at the
+// rear. Their cornices and pipes shift against the sashes as the player walks.
+function lightWell(parent) {
+  const b=new Masonry(), rand=randomGenerator(703)
+  for(const s of sides) for(const end of [false,true]) {
+    const span=end ? 31 : 37
+    b.at(end?0:s*15.5,0,end?s*18.5:0,end ? (s>0?PI:0) : -s*halfTurn,()=>{
+      const w=span/3
+      for(let j=-1;j<=1;j++) {
+        const height=j===0 ? (end?6.97:8.51) : 7.1+rand()*4.4
+        b.at(w*j,0,0,0,()=>{
+          b.panel(0,height/2,0,w,height,'#939594',.69)
+          for(const [y,h,d] of [[0,.17,.26],[-.3,.1,.16],[-.58,.09,.22]]) {
+            b.box(0,height+y,d/2,w,h,d,'#979390')
+          }
+          for(let i=-2;i<=2;i++) {
+            const x=i*w/5
+            b.panel(x,height-2.16,.02,1.27,2.14,'#666764')
+            b.panel(x,height-2.19,.03,1.09,1.92,rand()<.5?'#c7c9bf':'#8b8b8a')
+            b.panel(x,height-2.34,.05,1.18,.099,'#747570')
+            b.panel(x,height-2.16,.04,.07,2,'#747570')
+            b.box(x,height-3.25,.088,1.56,.165,.192,'#9f9f9e')
+            b.box(x,height-1.014,.073,1.54,.17,.186,'#979694')
+          }
+          b.box(w*.45,height*.5,.18,.13,height,.14,'#838483')
+          b.box(-2,height+.89,-1.9,3.95,1.78,3.3,'#aaaaa6')
+          b.box(-2,height+1.85,-1.9,4.13,.16,3.47,'#929290')
+          b.box(2,height+1.89,-.46,.076,3.78,.076,'#939393')
+          for(let i=0;i<3;i++)b.box(2,height+3.56-i*.24,-.46,1.17-i*.12,.048,.052,'#858686')
+        })
+      }
+      if(!end){
+        for(const x of [-10,10]) {
+          b.box(x,5.35,1.95,.16,10.7,.16,'#858585')
+          b.box(x,9.87,1.95,.14,.13,1.61,'#777777')
+        }
+        b.box(-6.4,8.23,1.53,1.3,16.46,1.3,'#999891',.36,.74)
+        for(const y of [8.3,12.1,15.82,16.36]) b.box(-6.4,y,1.53,1.33,.12,1.33,'#777573',.39)
+        for(let i=0;i<2;i++)for(let j=-10;j<10;j++) {
+          const sag=x=>8.4+.011*x*x+.32*i
+          b.bar(j,sag(j),j+1,sag(j+1),1.95,.031,0,'#707070')
+        }
+      }
+    })
+  }
+  b.mesh(parent)
+}
+
 function shell(parent,b,rand) {
+  lightWell(parent)
   const wall=(x,z,width,yaw)=>{
     b.at(x,0,z,yaw,()=>{
-      b.box(0,2.8,-.16,width,5.6,.32,'#7b8078')
+      b.box(0,1.98,-.16,width,3.96,.32,'#7b8078')
+      b.box(0,5.4,-.16,width,.4,.32,walnut)
       courses(b,width,2.49,.006,rand)
       for(const y of [.134,2.44,3.92,5.26]) b.wood.box(0,y,.02,width,.099,.075,walnut)
-      const bays=Math.ceil(width/1.46),w=width/bays
+      b.wood.box(0,3.94,-.081,width,.064,.42,cedar)
+      const bays=Math.ceil(width/1.68),w=width/bays
       for(let j=0;j<bays;j++){
         const a=(j+.5)*w-width/2
-        b.wood.box(a-.47*w,3.82,.054,.095,2.89,.094,cedar)
-        b.panel(a,4.58,.015,w-.096,1.204,'#effaff')
-        b.metal.panel(a,4.58,.029,.044,1.21,iron)
-        b.metal.panel(a,4.58,.031,w,.041,iron)
-        b.panel(a,3.166,.022,w-.106,1.357,'#dbdecf')
+        b.wood.box(a-.5*w,3.82,-.08,.091,2.89,.312,walnut)
+        b.wood.box(a,4.58,-.077,.042,1.21,.056,iron)
+        for(const y of [4.39,4.785]) b.wood.box(a,y,-.082,w,.039,.052,iron)
+        for(let k=-3;k<=3;k++) b.wood.panel(a+k*(w-.09)/7,3.166,.019,(w-.09)/7-.008,1.357,'#baa891',.64)
+        if(j%4===2) {
+          b.box(a,3.176,.063,w*.62,.549,.108,walnut)
+          for(let k=-3;k<=3;k++) b.wood.panel(a,3.18+k*.065,.124,w*.54,.049,cedar,.39)
+        }
       }
+      b.wood.box(width/2,3.82,-.08,.084,2.89,.311,walnut)
     })
   }
   wall(0,14,22,PI)
   wall(11,0,28,-halfTurn)
   wall(-11,-8.3,11.4,halfTurn)
   wall(-11,6.7,14.6,halfTurn)
-  wall(-1.925,-14,18.15,0)
+  // Do not run the upper sashes or dado through the tiled painting.
+  wall(-8.175,-14,5.65,0)
+  wall(6.25,-14,1.8,0)
   wall(10.075,-14,1.85,0)
+  b.box(0,2.8,-14.16,10.7,5.6,.32,walnut)
+  for(const side of sides) {
+    b.wood.box(side*5.32,2.8,-13.977,.12,5.6,.179,cedar)
+    b.wood.box(0,2.875+2.234*side,-13.963,10.54,.094,.126,cedar)
+  }
   for(const [x,z,rot] of [[-11,-1.6,halfTurn],[8.15,-14,0]]) {
     b.at(x,0,z,rot,()=>{
       b.box(0,4.105,-.16,2.002,2.99,.32,tile)
       for(const s of sides) b.wood.box(.957*s,1.36,-.109,.1,2.72,.24,walnut)
     })
   }
+  // Closed timber entrance. The frosted leaves echo the locker room's
+  // upper glazing while the opaque base hides the changing area.
+  b.at(0,0,13.99,PI,()=>{
+    b.wood.box(0,1.245,.07,3.05,2.49,.14,walnut)
+    for(const s of sides) {
+      const x=s*.702
+      b.wood.box(s*1.476,1.28,.106,.117,2.56,.2,cedar)
+      b.panel(x,1.466,.145,1.28,1.76,'#b8c4bf',.63)
+      for(let i=-2;i<=2;i++) b.wood.panel(x+i*.25,1.466,.149,.026,1.76,walnut)
+      for(let i=-2;i<=2;i++) b.wood.panel(x,1.466+i*.286,.151,1.28,.025,walnut)
+      b.wood.panel(x,.31,.15,1.28,.423,cedar,.58)
+      b.metal.box(s*.088,1.14,.172,.036,.371,.045,chrome)
+    }
+    b.wood.box(0,2.487,.105,3.37,.15,.294,cedar)
+  })
   b.wood.box(0,5.69,0,22,.18,28,'#bcc0b3')
   for(let j=-5;j<=5;j++) {
     const z=j*2.8
