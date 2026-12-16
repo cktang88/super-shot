@@ -159,7 +159,7 @@ export function makeDrop(d,release) {
 }
 
 function actor(e,releases) {
-  const shield=e.deflector ? new GuardPose() : null
+  const shield=e.deflector && !e.approaching ? new GuardPose() : null
   const sentinel = createSentinel(e.type)
   const group = sentinel.root
   let item = makeRelic(e.kind)
@@ -169,6 +169,8 @@ function actor(e,releases) {
   group.add(shade.mesh,...prints)
   sentinel.socket.add(light)
   return {root:group, get item(){ return item }, dispose(){ group.children[0].material.dispose(); shade.mesh.material.dispose() }, update(time, target, g) {
+    group.visible=e.entryPose?.visible!==false
+    if(!group.visible) return
     group.position.copy(e.pos)
     group.rotation.y = e.gait.yaw
     const armed = e.kind !== 'fists'
@@ -205,8 +207,11 @@ function actor(e,releases) {
     light.visible = focus > .16 && !e.dead && !gear[e.kind].range
     if (light.visible) light.position.fromArray(tips[e.kind])
     light.scale.setScalar(focus * (e.lock && !e.attack ? 1.46 : 1.12))
-    shade.update(e,g)
+    const planted=!e.entryPose || Math.abs(e.pos.y-g.space.floor(e.pos))<.1
+    shade.mesh.visible=planted
+    if(planted) shade.update(e,g)
     for (let i=0; i<prints.length; i++) {
+      prints[i].visible=planted
       const foot=sentinel.feet[i].position
       const contact=(1-e.death)*clamp(1-foot.y*4)
       prints[i].position.set(foot.x,.019,foot.z)
@@ -396,7 +401,7 @@ export class View {
         this.shake = .012
         fx.shatter(data.pos,data.dir,data.enemy.type === 'warden')
         break
-      case 'spawn': fx.spawn(data.pos); break
+      case 'spawn': if(!data.arrived) fx.spawn(data.pos); break
       case 'land': this.kick = -.027; break
       case 'hurt': this.lean = .085; this.shake = .03; break
     }
@@ -405,7 +410,7 @@ export class View {
   render(game,dt,world,input,settings,target) {
     const {camera,hands} = this
     this.elapsed += dt
-    this.arena.update(game.time)
+    this.arena.update(game.time,game.entryCues)
     this.pipeline.weather.set(fabricClock(game.time,game.real),Number(!!game.raining),Number(game.index>=3))
     tickBolts(game.time)
     const seen = new Set()
@@ -419,7 +424,10 @@ export class View {
       }
       f.update(game.time,target?.obj,game)
     }
-    for (const w of game.warnings) sync(w,o=>preview(o,this.arrivals.tex))
+    for (const w of game.warnings) {
+      if(w.cue) sync(w.cue.actor,o=>actor(o,this.releases))
+      else sync(w,o=>preview(o,this.arrivals.tex))
+    }
     for (const e of game.enemies) sync(e,o=>actor(o,this.releases))
     for (const d of game.drops) if (!d.remove) sync(d,makeDrop)
     for (const b of game.bolts) sync(b,makeBolt)

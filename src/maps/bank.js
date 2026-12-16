@@ -1,3 +1,4 @@
+import { foyer } from './foyer.js'
 import { glazing } from './glazing.js'
 import * as T from 'three/webgpu'
 import { avenue, sideboard, satchel, looseForms, partitions, planter, paperTrail, print, supplyTray } from './workday.js'
@@ -49,6 +50,12 @@ const balustrades=[-1,1].flatMap(s=>[
   [9.1*s,-3.4,.07,4.7,1.06,'glass',3.6],
   [6.12*s,-10.09,4.2,.07,1.06,'glass',3.6],
 ])
+
+const privateOffice=3.35
+export const entries=[
+  {key:'gallery',from:[0,-16.2,3.6],to:[0,-11.1,3.6],walkStart:2.05},
+  {key:'private',from:[privateOffice,-16.6,0],to:[privateOffice,-11.45,0],walkStart:1.99},
+]
 
 export const map = {
   bounds: [14, 15], start: [0, 13, 0],
@@ -250,13 +257,26 @@ function lobby(b,parent) {
     })
   }
   for(const s of sides) b.at(0,0,s*15.22,s<0?0:PI,()=>{
-    b.box(0,6.2,-.12,28,12.4,.4,light)
+    if(s>0) b.box(0,6.2,-.12,28,12.4,.4,light)
+    else {
+      // Stone piers flank two real recesses, one on each level.
+      b.box(0,9.35,-.12,28,6.1,.4,light)
+      for(const side of sides) b.box(side*7.68,4.95,-.12,12.64,2.7,.4,light)
+      b.box(0,3.135,-.12,28,.93,.4,light)
+      b.box((privateOffice-.96-14)/2,1.335,-.12,14+privateOffice-.96,2.67,.4,light)
+      b.box((privateOffice+.96+14)/2,1.335,-.12,14-privateOffice-.96,2.67,.4,light)
+    }
     for(let i=-7;i<=7;i++) {
-      b.metal.box(i*2,5.9,.1,.028,11.8,.11,steel)
+      const low=s>0?0:i===0?6.76:i===2?2.82:0
+      b.metal.box(i*2,(11.8+low)/2,.1,.028,11.8-low,.11,steel)
       b.panel(i*2,10.69,.19,1.88,2.34,led)
     }
     for (const j of [-1,0,1]) {
       const y=s<0?3.6:0
+      if(s<0 && !j) {
+        b.metal.box(0,y+2.939,.18,2.97,.442,.22,slate)
+        continue
+      }
       b.metal.box(j*3.6,y+1.58,.18,2.97,3.16,.22,slate)
       for (const k of sides) b.metal.box(j*3.6+k*.654,y+1.42,.25,1.286,2.84,.14,silver)
       b.panel(j*3.6,y+3,.3,.46,.1,led)
@@ -276,13 +296,12 @@ function lobby(b,parent) {
       }
       b.metal.box(0,1.47,.31,.154,.154,.106,ink,.049)
       for(const y of [.77,2.13]) b.metal.box(1.35,y,.302,.51,.24,.115,ink,.03)
-      for(const x of [-4.33,4.33]) {
-        b.metal.box(x,1.45,.114,2.46,2.9,.17,ink)
-        b.metal.panel(x,1.4,.211,2.29,2.77,steel)
-        b.metal.box(x-.84,1.05,.246,.069,.62,.072,light)
-        b.metal.panel(x+.37,1.84,.22,.86,.31,ink)
-        b.metal.panel(x+.37,1.84,.23,.79,.25,silver)
-      }
+      const x=-4.33
+      b.metal.box(x,1.45,.114,2.46,2.9,.17,ink)
+      b.metal.panel(x,1.4,.211,2.29,2.77,steel)
+      b.metal.box(x-.84,1.05,.246,.069,.62,.072,light)
+      b.metal.panel(x+.37,1.84,.22,.86,.31,ink)
+      b.metal.panel(x+.37,1.84,.23,.79,.25,silver)
     }
     for(const s of sides) {
       b.box(s*8.5,5.65,.02,4.5,11.3,.32,slate)
@@ -293,7 +312,7 @@ function lobby(b,parent) {
   sign(parent,0,8.26,-14.95,0,8.53,1.33,'N O R T H B A N K','#142536','#e9e6da')
   sign(parent,0,3.85,14.95,PI,4.25,.51,'LOBBY     /     EXIT')
   for (const s of sides) {
-    sign(parent, s*4.33, 2.481,-14.97,0,1.67,.32,s<0?'01   PRIVATE':'02   PRIVATE')
+    sign(parent,s<0?-4.33:privateOffice,s<0?2.481:2.846,-14.97,0,1.67,.32,s<0?'01   PRIVATE':'02   PRIVATE')
   }
   b.box(0,11.7,0,29,.34,31,silver)
   for(let j=-4;j<=4;j++) {
@@ -448,10 +467,13 @@ export function build(scene) {
   sign(parent,10.39,5.31,-7.85,0,2.18,.44,'02    TRUST','#35505d',led)
   lobby(b,parent)
   const animate=bankingHours(parent,b)
-  b.mesh(parent,patina())
+  const texture=patina()
+  animate.push(foyer(parent,b,texture,entries[0],0,-15.02,{lift:true,bank:true}),
+    foyer(parent,b,texture,entries[1],privateOffice,-15.02,{bank:true}))
+  b.mesh(parent,texture)
   haze(parent,[[13,7,-7],[-13,7,-5],[0,11,-8]],{trim:led},rand,animate)
   return {
-    update(time) { for (const tick of animate) tick(time) },
+    update(time,cues) { for (const tick of animate) tick(time,cues) },
     dispose() {
       scene.remove(parent)
       scene.background=background

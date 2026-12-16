@@ -313,6 +313,7 @@ function garden(b,rand) {
   for (const s of [-1,1]) {
     // Timber garden parapets run all the way around the planting terrace.
     for(const z of [-10.5,-6.5,-2.5,1.5,5.5,9.5]) {
+      if(s>0 && z===5.5) continue // Stair tower landing
       b.at(s*11.46,.32,z,-s*PI/2,()=>beds(b,rand,3.92))
     }
     for(const x of [2.04,6.09]) b.at(s*x,.32,-13.49,0,()=>beds(b,rand,4))
@@ -424,10 +425,10 @@ function platforms(b) {
     b.panel(-1.86,.719,.286,.318,.078,'#e5c395')
   })
   // Street furniture on the opposite side of the platform.
-  b.at(10.273,0,10.48,-PI/2,()=>{
-    b.box(0,.174,0,5.83,.35,.765,steel)
+  b.at(10.273,0,11.19,-PI/2,()=>{
+    b.box(.23,.174,0,4.06,.35,.765,steel)
     for(let j=0;j<2;j++){
-      const x=-2.13+.765*j
+      const x=-1.44+.765*j
       b.box(x,.739,.162,.722,1.302,.492,j? '#528884':steel,.052)
       b.box(x,1.378,.166,.729,.183,.531,zinc,.042)
       b.panel(x,1.161,.414,.481,.182,ink)
@@ -448,7 +449,7 @@ function platforms(b) {
 }
 
 function siteStores(b,rand) {
-  b.at(-13.62,0,8.33,PI/2,()=>{
+  b.at(-13.62,0,9.05,PI/2,()=>{
     b.box(0,.187,0,6.184,.373,1.59,steel)
     // Two loaded pallets, one still wrapped in translucent blue film.
     for(const s of [-1,1]){
@@ -653,7 +654,27 @@ function works(b,rand) {
     // Interleave access bays with timber hoarding. A waist-height
     // opening lets the player see the delivery pallets behind the rail.
     for(const z of [-8,-3,2,7]) b.at(s*13.34,.32,z,-s*PI/2,()=>{
-      const open=z===7 || (z===-3 && s<0)
+      // Leave a continuous threshold to the hoist and the loading bay.
+      if(z===2 || z===7) {
+        const end=z===2 ? 3.37 : 5.63
+        const middle=z===2 ? (end-.5)/2 : (end+9.5)/2
+        const height=z===2 ? 2.087 : .67
+        const width=3.87
+        const dx=(middle-z)*s
+        for(let i=-2;i<=2;i++) {
+          const x=dx+i*width/5
+          b.box(x,height*.5,0,width/5-.024,height,.086,i%2 ? '#947f6b' : '#a08b74')
+          for(const a of [-.32,.32]) for(const y of [.143,height-.197])
+            b.panel(x+a,y,.053,.034,.034,ink)
+        }
+        for (const a of [-1,1]) b.box(dx+a*(width/2-.04),1.12,0,.08,2.24,.14,steel)
+        b.box(dx,-.018,0,width,.079,.138,steel)
+        b.box(dx,2.12,.02,width,.093,.12,amber)
+        b.box(dx,height-.097,.064,width,.098,.072,steel)
+        if(z===2) b.bar(dx-1.82,.149,dx+1.82,height-.143,.128,.128,.066,wood)
+        return
+      }
+      const open=z===-3 && s<0
       const h=open ? .67 : 2.087
       for(let i=-2;i<=2;i++) {
         b.box(i,h*.5,0,.976,h,.086,i%2 ? '#947f6b' : '#a08b74')

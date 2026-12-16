@@ -27,7 +27,7 @@ Choose **Play** to start on Rooftop or **Locations** to jump into any of the **1
 
 ### Your first wave
 
-1. **Watch the floor.** Heat and sparks mark an entrance. The figure takes five seconds of active play to form, even in slow motion. White arrows point to entrances out of sight. Blocking a spot moves the entrance and restarts the warning.
+1. **Watch the entrances.** Doors open, lifts arrive and suits step out of trains or descend from the helicopter. Heat and sparks still mark other arrivals. Each entrance gives five seconds of active play before combat, even in slow motion. White arrows point to entrances out of sight. Blocking a spot moves the entrance and restarts the warning.
 2. **Read the trails.** Moving brings the world up to 74% speed. Turning and attacking also speed it up. Your shots travel at the same speed as incoming shots. A bright flash marks the spot an opponent has targeted.
 3. **Look for ivory diamonds.** They mark items you can take. There are no reloads. Swap an empty item for a fresh one or throw it. Mugs, cans, books, staplers, handsets and bricks work too.
 4. **Catch the drop.** Punches, kicks and blunt throws stagger and disarm. A punch or kick during the stagger knocks them down. Look down and land another melee hit to finish them. Only the Blade and Disc are lethal when thrown. When **Catch** appears, press **E** or tap **Grab**. You need a clear path and must be within 1.5 game units. A disarmed opponent will eventually seek another item.
@@ -59,18 +59,18 @@ From level two onward, **black suits** with ivory lapels and red armbands resist
 
 Each location has three levels, each with three waves. The table shows totals across those waves on Standard and Expert. Rookie keeps about 60% of each wave, including in Shuffle and Endless. For example, the first Rooftop level has six opponents on Rookie. Clear a level to advance or select any level from **Locations**.
 
-| Location | Level 1 | Level 2 | Level 3 | Landmarks |
+| Location | Level 1 | Level 2 | Level 3 | Physical entrances |
 | --- | ---: | ---: | ---: | --- |
-| Rooftop | 11 | 15 | 18 | Glass nursery and rooftop equipment |
-| High Line | 14 | 18 | 21 | Passing train and ticket hall |
-| The Works | 18 | 21 | 24 | Concrete columns and open construction bays |
-| Headquarters | 18 | 21 | 24 | Office atrium with three routes upstairs |
-| Northbank | 19 | 22 | 25 | Teller windows and a wraparound mezzanine |
-| Canal Street | 18 | 21 | 25 | Platform stairs and an overhead footbridge |
+| Rooftop | 11 | 15 | 18 | Helicopter descent and stairwell doors |
+| High Line | 14 | 18 | 21 | Street lift and concourse gates |
+| The Works | 18 | 21 | 24 | Construction hoist and loading shutter |
+| Headquarters | 18 | 21 | 24 | Executive lift and west studio |
+| Northbank | 19 | 22 | 25 | Gallery lift and private banking office |
+| Canal Street | 18 | 21 | 25 | West local train and upper express train |
 
 [See all six opening views](docs/locations.webp) · [Explore the floor plans and sightlines](docs/sightlines.svg)
 
-- **Scripted** follows timed entrances and patrol routes. Later groups may wait for you to clear part of the wave.
+- **Scripted** schedules both physical routes in each level, including on Rookie. The opening Rooftop tutorial keeps its original cast. Watch for the helicopter in wave two and the stairwell in wave three. Later groups may wait for you to clear part of the wave.
 - **Shuffle** varies entrances, roles and timing while keeping the level’s wave sizes.
 - **Endless** adds escalating waves and restores one life every three waves, up to your starting total.
 

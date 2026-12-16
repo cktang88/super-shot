@@ -24,7 +24,19 @@ function windowRim(b,x,y,z,w,h) {
   b.bar(x-W+.084,y+H-.28,x-W+.18,y+H-.103,z-.042,.035,0,bright)
 }
 
-function carriageSide(b) {
+// The middle carriage has a working platform door on station trains.
+// Use the same leaf and window dimensions as the fixed doors.
+export const doorway=1.84-carLength*1.5
+export function doorLeaf(b,s) {
+  const u=s*.414
+  b.box(u,1.159,1.42,.815,.714,.105,steel)
+  b.box(u,2.708,1.42,.815,.198,.105,steel)
+  for(const t of sides)b.box(u+t*.35,2.061,1.42,.115,1.096,.105,steel)
+  windowRim(b,u,2.063,1.486,.58,1.09)
+  b.box(s*.011,1.795,1.395,.019,2,.11,rubber)
+}
+
+function carriageSide(b,operable) {
   b.box(0,2.967,1.427,16.88,.354,.146,steel)
   b.panel(0,3.08,1.509,16.78,.059,shadow)
   b.box(0,.775,1.443,16.8,.092,.141,shadow)
@@ -34,14 +46,14 @@ function carriageSide(b) {
     // thresholds create a reveal when seen from down the platform.
     if(i%2) {
       for(const s of sides) {
-        const u=x+s*.414
-        b.box(u,1.159,1.42,.815,.714,.105,steel)
-        b.box(u,2.708,1.42,.815,.198,.105,steel)
-        for(const t of sides)b.box(u+t*.35,2.061,1.42,.115,1.096,.105,steel)
         b.box(x+s*.87,1.798,1.426,.1,2,.16,shadow)
-        windowRim(b,u,2.063,1.486,.58,1.09)
+        if(operable && i===1) {
+          // Recessed pockets, rub strips and the contrasting threshold.
+          b.box(x+s*.806,1.8,1.418,.062,2,.17,rubber)
+          b.box(x+s*.8,1.8,1.507,.028,2,.022,bright)
+          if(s>0)b.box(x,.808,1.26,1.49,.015,.302,'#e4bd58')
+        } else b.at(x,0,0,0,()=>doorLeaf(b,s))
       }
-      b.box(x,1.795,1.395,.033,2,.11,rubber)
       b.panel(x,2.825,1.514,1.81,.078,rubber)
       b.box(x,.811,1.473,1.66,.031,.124,bright)
     } else {
@@ -97,18 +109,19 @@ function cab(b,front) {
   b.box(0,.531,.069,.736,.123,.273,shadow)
 }
 
-export function drawTrain(b,count=4) {
+export function drawTrain(b,count=4,operable=false) {
   for(let i=0;i<count;i++) b.at(-carLength*(i+.5),0,0,0,()=>{
     b.box(0,.701,0,16.931,.198,2.968,shadow,.055)
     b.box(0,.46,0,9.475,.352,2.39,rubber)
     b.box(0,3.159,0,16.901,.167,3.02,bright,.073,.98)
     b.box(0,3.292,0,16.51,.148,2.746,steel,.095,.91)
     for(let j=-3;j<=3;j+=2) {
+      if(operable && i===1 && j===1) continue
       b.box(j*1.84,1.914,0,.047,2.265,.047,steel)
       b.box(j*1.84,.826,0,.115,.066,.115,rubber)
     }
     for(const s of sides) {
-      b.at(0,0,0,s<0?Math.PI:0,()=>carriageSide(b))
+      b.at(0,0,0,s<0?Math.PI:0,()=>carriageSide(b,operable && i===1 && s>0))
       if((i===0 && s>0)||(i===count-1 && s<0)){
         b.at(8.366*s,0,0,s*Math.PI/2,()=>cab(b,s>0))
       }else{

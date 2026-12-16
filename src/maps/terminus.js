@@ -1,3 +1,5 @@
+import { boardingTrains, entries } from './platform.js'
+export { entries }
 import { carDeck, drawTrain } from './railcar.js'
 import { glazing } from './glazing.js'
 import * as T from 'three/webgpu'
@@ -1007,14 +1009,16 @@ function tracks(b,panels) {
       for(const edge of sides)b.box(s*(18.54+2.431*edge),.83,35*end,.174,3.63,20.97,dark)
     }
     b.at(16.068*s,0,0,PI/2,()=>{
-      for(let i=0;i<2;i++)railing(b,i?7:0,i?level:0,i?24:38)
+      if(s<0)gateRails(b,0,38,-entries[0].from[1])
+      else railing(b,0,0,38)
+      railing(b,7,level,24)
     })
   }
   // End walls support the upper line. The only upper cross-platform railing
   // is along the edge of an actual raised floor.
   b.box(0,1.035,-19.24,32.16,3.078,.33,concrete)
   b.box(0,1.026,-22.49,32.08,3.09,6.21,iron)
-  b.at(0,level,-19.09,0,()=>railing(b,0,0,32))
+  b.at(0,level,-19.09,0,()=>gateRails(b,0,32,entries[1].from[0]))
 
   // Street-side return: a bank of turnstiles in front of a flight up toward
   // daylight, with a tiled spandrel above the stair opening.
@@ -1040,6 +1044,13 @@ function tracks(b,panels) {
     b.metal.box(j*1.34,.567,19.644,.317,1.134,1.123,steel,.047)
     b.box(j*1.34,1.176,19.33,.235,.136,.33,dark)
     if(j<2)b.metal.bar(j*1.34+.147,.804,j*1.34+1.04,.804,19.424,.062,.073,silver)
+  }
+}
+
+function gateRails(b,y,width,at) {
+  for(const s of sides){
+    const start=at+s*.918,end=s*width/2
+    railing(b,(start+end)/2,y,Math.abs(end-start))
   }
 }
 
@@ -1123,10 +1134,9 @@ function trains(group,animate) {
   const b=new Masonry()
   drawTrain(b,3)
   b.mesh(cars)
-  const local=cars.clone(), opposite=cars.clone()
-  group.add(cars,local,opposite)
-  local.rotation.y=-PI/2
-  opposite.rotation.y=PI/2
+  boardingTrains(group,animate)
+  group.add(cars)
+  cars.rotation.y=PI/2
   function travel(time){
     const t=(time+28)%46
     if(t<7) return -53+7.5*t
@@ -1136,9 +1146,7 @@ function trains(group,animate) {
     return 29.5+7.5*(t-25)
   }
   animate.push(t=>{
-    cars.position.set(travel(t+25),level-carDeck,-22.49)
-    local.position.set(-18.54,-carDeck,travel(t+34))
-    opposite.position.set(18.54,-carDeck,-travel(t+26))
+    cars.position.set(18.54,-carDeck,-travel(t+26))
   })
 }
 
@@ -1201,7 +1209,7 @@ export function build(scene) {
   trains(group,animate)
   for (const update of animate)update(0)
   return {
-    update(time) { for(const f of animate)f(time) },
+    update(time,cues) { for(const f of animate)f(time,cues) },
     dispose() {
       scene.remove(group)
       scene.fog=fog

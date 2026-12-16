@@ -322,6 +322,29 @@ export class Soundscape {
       rush(1420, 160, .21, amp, offset)
     }
     switch (name) {
+      case 'rotor':
+        // Short packets stay tied to the aircraft through pauses and retries.
+        for(let n=0;n<4;n++) {
+          const at=n/16, level=.083*clamp(kind)
+          tone(78,39,.121,level,at)
+          rush(290,129,.12,level,at,.02)
+        }
+        break
+      case 'entry':
+        if(kind==='heli') break
+        if(kind==='express' || kind==='local') {
+          ring(73,.074,0,.49)
+          ring(69,.071,.27,.42)
+          rush(2320,455,.73,.082,.29,.073)
+        } else if(kind==='gallery' || kind==='executive' || kind==='stationLift') {
+          ring(79,.088,0,.92)
+          rush(470,910,.64,.051,.18,.11)
+        } else {
+          tone(216,127,.18,.078)
+          rush(1620,350,.63,.064,.09,.13)
+        }
+        slam(.069,.88)
+        break
       case 'hover':
         tone(960, 1140, .072, .044)
         rush(3700, 2400, .045, .06)

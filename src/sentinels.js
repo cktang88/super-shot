@@ -366,7 +366,7 @@ export function createSentinel(kind = 'ranger') {
     id = 0, time = 0, clothTime=time, windStrength=1, phase = 0, speed = 0, charge = 0, attack = 0,
     stun = 0, armed = true, armored = false, aim = 0, death = 0, strafe = 0, melee = fast || heavy, pose, collapse,
     kind: item = 'pulse', gait, reel, pickup, pos, dead = death>0, firingPose,
-    deflector = false, guard = 0, guardPrep = 0, guardPoint, knockdown,
+    deflector = false, guard = 0, guardPrep = 0, guardPoint, knockdown, entryPose,
   } = {}) {
     if(dead && down && knockdown) {
       // Break the ink silhouette apart exactly where it was struck.
@@ -492,6 +492,14 @@ export function createSentinel(kind = 'ranger') {
       offset.set(guardPoint.x*.48,.916-.553*low+.059*high,-.16*low+.074*high)
       hip.position.lerp(offset,block)
     }
+    const rope=entryPose?.hold!=null ? entryPose : null
+    if (rope) {
+      const {hang,sit,land}=rope
+      hip.position.y+=hang*(.83-hip.position.y)-.234*land
+      hip.position.z-=.115*land
+      hip.rotation.y*=1-hang
+      hip.rotation.x-=.22*hang-.22*sit
+    }
     torso.position.copy(hip.position)
     const wind = !armed ? leading*(.27*focus-.42*lunge) :
       maul ? -.16-.12*focus+.41*lunge : close ? .06-.46*focus+.41*lunge : -.21-.09*focus
@@ -514,6 +522,13 @@ export function createSentinel(kind = 'ranger') {
       torso.rotation.y+=(.24-torso.rotation.y)*dip
       torso.rotation.z+=(-.1-torso.rotation.z)*dip
     }
+    if (rope) {
+      // Let the pelvis lead the shoulders under suspension. On contact
+      // the hips sink back while the shoulders travel over the feet.
+      torso.rotation.x+=(-.245+.462*rope.sit-torso.rotation.x)*rope.hang+.495*rope.land
+      torso.rotation.z-=.078*rope.sway
+      torso.rotation.y*=1-rope.hang
+    }
     head.position.set(.006*balance, .764+.003*breath, .074+.015*carry).applyQuaternion(torso.quaternion).add(torso.position)
     const whiplash=reel ? ramp((progress-.025)/.14)*(1-ramp((progress-.17)/.27)) : 0
     head.rotation.set(.108 + .057*carry - .88*aim + .02*breath + .019*sway - (reel ? .63*reel.back*whiplash-.52*brace : .23*stun) + .47*stagger - 1.6*fall,
@@ -525,6 +540,7 @@ export function createSentinel(kind = 'ranger') {
       head.rotation.y+=block*(.62*guardPoint.x-head.rotation.y)
     }
     if(pickup) head.rotation.x+=(.92-head.rotation.x)*dip
+    if (rope) head.rotation.x+=.29*rope.hang+.15*rope.land
     react(HIP)
     react(CHEST)
     react(FACE)
@@ -554,6 +570,14 @@ export function createSentinel(kind = 'ranger') {
       }
       if (!reel || dead) react(BOOT+j)
       collapse?.leg(boot,pole,i)
+      if (rope) {
+        const {hang,sit,sway}=rope
+        const lowered=i===0 ? .15+.17*sit : .26+.092*sit+.07*sway
+        const y=lowered+(.836-lowered)*rope.tuck
+        boot.position.lerp(offset.set(side*.231,y,(i===0?.36:.213)+.14*sit),hang)
+        boot.rotation.x+=.32*hang*(1-rope.tuck)
+        pole.lerp(offset.set(side*.31,0,1),hang)
+      }
       solve(thigh,shin,boot,pole,true)
       feet[i].position.set(0,-.099,.064).applyQuaternion(boot.quaternion).add(boot.position)
       feet[i].quaternion.copy(boot.quaternion)
@@ -695,6 +719,24 @@ export function createSentinel(kind = 'ranger') {
       }
       react(HAND+j)
       pose?.({hand, i})
+      if (rope) {
+        if (i===1) {
+          offset.set(rope.palmX,hip.position.y+.899-.182*rope.sit,rope.palmZ+.143*rope.sit)
+          rollPose.set(-.87,-.26,.73,'YXZ')
+          hand.position.lerp(offset,rope.hold)
+          // Sweep away from the line on release instead of folding the
+          // forearm through the pitched-forward shoulder at touchdown.
+          const away=4*rope.hold*(1-rope.hold)
+          hand.position.z+=.24*away
+          hand.position.x+=.112*away
+          hand.quaternion.slerp(grip.setFromEuler(rollPose),rope.hold)
+        } else {
+          offset.set(-.431+.14*rope.tuck,hip.position.y+.227+.115*rope.tuck,.318-.064*rope.tuck)
+          rollPose.set(.72-.61*rope.tuck,-.32,.12,'YXZ')
+          hand.position.lerp(offset,rope.reach)
+          hand.quaternion.slerp(grip.setFromEuler(rollPose),rope.reach)
+        }
+      }
       // Move the shoulder blade with reach. The collar stays anchored
       // while the sleeve can slide forward, drop or shrug independently.
       const reach=offset.subVectors(hand.position,torso.position)

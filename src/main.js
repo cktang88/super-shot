@@ -123,7 +123,7 @@ function show(name) {
       html = heading('How to play')+`<p>Stand still to slow time. Lead moving targets and parry red shots. No reloads. Move close to catch an item in midair.</p>
         <div id="binds">${binds.map(([k,v])=>`<div><kbd>${k}</kbd>${v}</div>`).join('')}</div>
         <p>Punch or kick a staggering opponent to knock them down. Look down and strike again to finish them. Only the Blade and Disc can kill when thrown.</p>
-        <p>White arrows mark entrances. Enemies take five seconds to form. Black suits resist disarms until their armor breaks.</p>
+        <p>White arrows mark arrivals. Watch doors, trains, the helicopter and hot floor marks for five seconds before enemies join the fight. Black suits resist disarms until their armor breaks.</p>
         <p><strong class="blue">Blue suits</strong> deflect one shot or throw. Strike while their blue bar refills. Melee bypasses their guard.</p>
         ${action('gear','Loadout guide  →')}`
       break

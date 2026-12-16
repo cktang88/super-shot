@@ -1,3 +1,4 @@
+import { warningTime, beginEntrance, advanceEntrances } from './entrances.js'
 import { LooseItems } from './loose.js'
 import { steerEnemy, followPatrol } from './navigation.js'
 import { recoverItem } from './rearm.js'
@@ -43,7 +44,7 @@ export const dashCooldown = 1.65
 // Even before the first input, the world creeps forward while play is active.
 export const idleRate = .07
 export const movingRate = .74
-export const warningTime = 5
+export { warningTime }
 export const waveSize=(size,difficulty)=>difficulty===0 ? Math.round(size*.6) : size
 const horizontal = v => Math.hypot(v.x, v.z)
 const dec = (n, dt) => Math.max(0, n - dt)
@@ -75,6 +76,7 @@ export class Game {
     this.bolts = []
     this.drops = []
     this.enemies = []
+    this.entryCues = []
     this.wave = 0
     this.next = null
     this.finished = ''
@@ -175,10 +177,15 @@ export class Game {
     const path=!flyby && !runner && this.map.patrols?.[spot]
     const facing=path ? this.space.waypoint(pos,this.entrances[path[0]]) : undefined
     slot.warning={path,facing,id:++this.id,pos:pos.clone(),left:warningTime,kind,type,armored:slot.armored,deflector:!!slot.deflector}
+    const routes=this.map.entries
+    const entry=routes?.[spot-this.entrances.length+routes.length]
+    if(entry && this.map.spawns[spot]===entry.to &&
+        !this.entryCues.some(c=>c.entry===entry)) beginEntrance(this,slot.warning,entry)
     this.warnings.push(slot.warning)
   }
 
   reinforce(dt=0) {
+    if(this.entryCues.length) advanceEntrances(this,dt)
     // Offsets belong to world time after the first materialization. Once
     // announced each entrance gets five active seconds, even in slow motion.
     const elapsed=this.waveStart===null ? 0 : this.time-this.waveStart
@@ -223,7 +230,12 @@ export class Game {
         e.patrol={path:warning.path,index:0,goal:warning.facing,
           left:(type==='ranger' ? 1.95 : 1.12)/this.threat}
       }
-      e.gait = new Gait(e,warning.facing || this.pos)
+      if(warning.cue) {
+        e.arrived=warning.entry.key
+        // Keep planted boots through the preview-to-combat handoff.
+        e.gait=warning.entry.walkStart===undefined ?
+          new Gait(e,warning.cue.facing) : warning.cue.actor.gait
+      } else e.gait = new Gait(e,warning.facing || this.pos)
       this.enemies.push(e)
       this.emit('spawn',e)
       if (this.wave===1 && this.index===0 && !this.shuffle && j===2 && kind==='pulse')
@@ -1075,7 +1087,7 @@ export class Game {
     for (const b of this.bolts) if (!b.remove) this.stepBolt(b,world)
     for (const d of this.drops) this.stepDrop(d,world,dt,true)
     this.loose?.step(world)
-    if (this.pending.length && !this.finished) {
+    if ((this.pending.length || this.entryCues.length) && !this.finished) {
       // Keep reinforcement pacing when the room is empty. Never accelerate
       // the initial warning or charge an interval to a newly created marker.
       if (this.waveStart!==null && !this.remaining) this.waveStart -= dt-world

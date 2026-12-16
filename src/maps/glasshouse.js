@@ -1,3 +1,4 @@
+import { foyer } from './foyer.js'
 import { glazing } from './glazing.js'
 import * as T from 'three/webgpu'
 import { avenue, sideboard, satchel, looseForms, partitions, planter, paperTrail, print, supplyTray } from './workday.js'
@@ -40,6 +41,11 @@ const windows = [
   // Low glass balustrades on the actual edges of the planted galleries.
   [-7.1,3.79,.07,4.1,1.06,'glass',gallery],
   [7.1,-6.67,.07,3.2,1.06,'glass',gallery],
+]
+
+export const entries=[
+  {key:'executive',from:[2.4,-18,0],to:[2.4,-13.6,0],walkStart:2.15},
+  {key:'studio',from:[-17.25,1.15,0],to:[-12.45,1.15,0],walkStart:2.02},
 ]
 
 export const map = {
@@ -444,13 +450,20 @@ function elevators(group,b,side) {
   const z=side*16.92
   const front=side<0, center=front?0:-2
   b.at(center,0,z,yaw,()=>{
-    b.box(0,4.51,-.33,9.68,9.17,.63,front?white:slate)
+    if(front) {
+      // The working car occupies the right shaft behind the north wall.
+      b.box(0,5.9,-.33,9.68,6.39,.63,white)
+      b.box(-1.9,1.35,-.33,5.88,2.71,.63,white)
+      b.box(4.3,1.35,-.33,1.08,2.71,.63,white)
+    } else b.box(0,4.51,-.33,9.68,9.17,.63,slate)
     b.box(0,-27.06,-.46,9.66,53.88,.73,steel)
     for(let j=-3;j<=3;j++) {
-      b.metal.box(j*1.36,4.5,-.016,.05,9,.041,front?steel:ink)
+      if(front && j>0 && j<3) b.metal.box(j*1.36,5.9,-.016,.05,6.2,.041,steel)
+      else b.metal.box(j*1.36,4.5,-.016,.05,9,.041,front?steel:ink)
     }
     for (const s of [-1,1]) {
-      b.at(s*2.4,0,0,0,()=>{
+      if(front && s>0) b.metal.box(2.4,2.94,.012,2.72,.48,.061,ink)
+      else b.at(s*2.4,0,0,0,()=>{
         b.metal.box(0,1.59,.012,2.56,3.18,.061,ink)
         b.metal.panel(0,1.47,.051,2.28,2.94,slate)
         for (const j of [-1,1]) {
@@ -472,10 +485,13 @@ function elevators(group,b,side) {
   sign(group,center,1.57,z-side*.059,yaw,.59,.59,'27','#233c5a','#e2f5ff')
 }
 
-function officeFloor(b,y,conference) {
+function officeFloor(b,y,conference,studio) {
   b.box(0,y-.12,-3,11,.24,6,steel)
   b.metal.box(0,y-.084,-.064,11.02,.162,.27,slate)
-  b.metal.box(0,y+.19,-.182,11,.38,.089,ink)
+  if(studio) {
+    b.metal.box(-3.7,y+.19,-.182,3.6,.38,.089,ink)
+    b.metal.box(2.98,y+.19,-.182,5.04,.38,.089,ink)
+  } else b.metal.box(0,y+.19,-.182,11,.38,.089,ink)
   for(const s of [-1,1]) {
     b.metal.box(s*5.36,y+1.6,-.23,.27,3.22,.43,slate)
     b.metal.box(s*5.36,y+1.589,-3,.28,3.235,.33,steel)
@@ -486,12 +502,13 @@ function officeFloor(b,y,conference) {
     b.box(side*2.49,y+3.13,-3,3.5,.051,.22,light)
   }
   if(conference) {
-    b.box(0,y+.775,-2.34,6.6,.062,1.48,white,.14)
+    const table=studio?-2.52:-2.34
+    b.box(0,y+.775,table,6.6,.062,1.48,white,.14)
     for(const s of [-1,1]) {
-      b.metal.box(s*2.38,y+.372,-2.34,.225,.744,1.14,ink)
+      b.metal.box(s*2.38,y+.372,table,.225,.744,1.14,ink)
       for(let j=-2;j<=2;j++) {
-        taskChair(b,j*1.174,y,-2.34+s*1.09,s>0?PI:0)
-        folder(b,j*1.174,y+.81,-2.34+s*.47,.1-.15*j,steel)
+        if(!studio || s<0 || j<-1 || j>0) taskChair(b,j*1.174,y,table+s*1.09,s>0?PI:0)
+        folder(b,j*1.174,y+.81,table+s*.47,.1-.15*j,steel)
       }
     }
     b.box(0,y+1.57,-5.94,11,3.21,.09,trim)
@@ -527,10 +544,16 @@ function facade(group,b) {
     const size=k%2?34:32, z=k%2?-16.066:-17.1
     const angle=k*PI/2, x=z*sin(angle), depth=z*cos(angle)
     b.at(x,0,depth,angle,()=>{
-      b.metal.box(0,.097,0,size,.194,.189,ink)
+      // Break the sill, window films and mullions at both actual openings.
+      if(k<2) {
+        const left=k===0?1.04:-2.43, right=k===0?3.76:0
+        b.metal.box((left-size/2)/2,.097,0,size/2+left,.194,.189,ink)
+        b.metal.box((right+size/2)/2,.097,0,size/2-right,.194,.189,ink)
+      } else b.metal.box(0,.097,0,size,.194,.189,ink)
       b.box(0,8.73,0,size,.29,.39,white)
       for(let i=0;i<=14;i++) {
         const offset=size*(i/14-.5)
+        if(k===0 && i===8) continue
         b.metal.box(offset,4.5,0,.083,9,.142,slate)
         b.metal.panel(offset-.027,4.5,.073,.019,9,white)
       }
@@ -552,7 +575,13 @@ function facade(group,b) {
         for(let i=-3;i<=3;i++) b.metal.box(shift+1.57*i,4.39,-6.015,.061,9,.115,slate)
         for(const y of [0,3.6,6.89,8.67]) b.metal.box(shift,y,-6,11,.129,.17,slate)
         for(const floor of [0,gallery]) b.at(shift,floor,0,0,()=>{
-          officeFloor(b,0,(k===3)===(floor===gallery))
+          const studio=k===1 && !floor
+          officeFloor(b,0,(k===3)===(floor===gallery),studio)
+          if(studio) {
+            b.box(-.756,2.93,0,2.43,.514,.23,steel)
+            for(const s of [-1,1]) b.box(-.756+s*1.106,1.34,0,.22,2.68,.23,slate)
+            return
+          }
           b.box(0,1.073,-.092,11,.08,.022,white)
           b.box(0,1.195,-.092,11,.028,.022,white)
         })
@@ -561,6 +590,10 @@ function facade(group,b) {
     panes.at(x,0,depth,angle,()=>{
       for (let j=0;j<14;j++) {
         const pitch=size/14, dx=pitch*(j-6.5)
+        if((k===0 && (j===7 || j===8)) || (k===1 && j===6)) {
+          panes.panel(dx,6.22,0,pitch,5.56,'#d3fbff')
+          continue
+        }
         panes.panel(dx,4.5,0,pitch,9,j%3?'#d3fbff':'#8fc2dc')
         for(const s of [0,.16]){
           const bottom=1.6+1.5*cos(j), top=bottom+2.35
@@ -576,7 +609,7 @@ function facade(group,b) {
   elevators(group,b,-1)
   elevators(group,b,1)
   sign(group,0,3.326,-.952,0,4.08,.31,'‹    GALLERY       /       BOARDROOM    ›','#193757','#f3fcff')
-  sign(group,-15.89,2.624,.52,PI*.5,3.82,.46,'MEETING   27B','#294569','#f5fcff')
+  sign(group,-15.89,2.907,1.215,PI*.5,2.25,.34,'MEETING   27B','#294569','#f5fcff')
   sign(group,15.89,6.248,-6.15,-PI*.5,3.82,.46,'BOARDROOM','#294569','#f5fcff')
 }
 
@@ -754,9 +787,12 @@ export function build(scene) {
   facade(group,b)
   ceiling(b)
   const exhibition=designWeek(group,b)
-  b.mesh(group,patina())
+  const texture=patina()
+  const lift=foyer(group,b,texture,entries[0],2.4,-16.92,{lift:true})
+  const studio=foyer(group,b,texture,entries[1],-16.066,1.216,{yaw:PI/2})
+  b.mesh(group,texture)
   const pages=reports(group,random)
-  const update=time=>{ exhibition(time); pages(time) }
+  const update=(time,cues)=>{ exhibition(time); pages(time); lift(time,cues); studio(time,cues) }
   update(0)
   return {
     update,

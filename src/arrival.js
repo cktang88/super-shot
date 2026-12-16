@@ -229,6 +229,7 @@ export class Arrivals {
     top.setFromMatrixColumn(camera.matrixWorld,1)
     for(const p of this.active.values()) p.present=false
     for(const w of warnings) {
+      if(w.entry) continue
       let p=this.active.get(w.id)
       if(!p) {
         p={pos:new T.Vector3(),warning:w}

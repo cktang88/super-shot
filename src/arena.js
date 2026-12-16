@@ -1,3 +1,5 @@
+import { buildAccess, railGap } from './access.js'
+import { flyover } from './airlift.js'
 import { reliefSource } from './relief.js'
 import { pigment } from './atmosphere.js'
 import { varnish } from './highlights.js'
@@ -1025,16 +1027,20 @@ function balustrade(b,map,glows,index=0) {
       }
     }
     b.at(0,0,0,i*PI/2,()=>b.at(0,0,-outer-.15,0,()=>{
-      if (i===2) {
+      const gap=i%2 && railGap(index,i===1?-1:1)
+      if (gap) {
+        if(index===1 && i===1) {
+          // Integrated seat backs enclose the west side of the platform.
+          run(-half,-12.82)
+          run(-5.42,gap[0])
+        } else run(-half,gap[0])
+        run(gap[1],half)
+      } else if (i===2) {
         // Door centre at world X=3. The short landing meets the apron.
         run(-half-.34,-4.41)
         run(-1.59,half+.34)
         b.metal.box(-3,-.061,-.092,2.82,.122,.3,steel)
         for(let k=0;k<4;k++) b.metal.box(-3,.007,k*.054-.108,2.76,.013,.021,silver)
-      } else if (index===1 && i===1) {
-        // Integrated seat backs enclose the west side of the platform.
-        run(-half,-12.82)
-        run(-5.42,half)
       } else run(-half-(i%2 ? 0 : .34),half+(i%2 ? 0 : .34))
     }))
   }
@@ -1182,12 +1188,21 @@ function rooftops(b,pal,index,rand,glows,parent) {
   }
   if(index===2) {
     b.box(0,-.21,-Z-.86,2*X+.76,1.046,1.54,steel)
-    for (const s of [-1,1]) b.box(s*(X+.79),-.336,0,1.28,1.238,2*Z,steel)
   }
   for(const s of [-1,1]){
-    if(index===0) b.box(s*(X+.486),-.277,0,.938,1.21,2*Z,steel)
+    if(index===0 || index===2) {
+      const gap=railGap(index,s)?.map(x=>x*s).sort((a,b)=>a-b)
+      for(const [left,right] of gap ? [[-Z,gap[0]],[gap[1],Z]] : [[-Z,Z]]) {
+        const z=(left+right)/2, d=right-left
+        if(index===0) b.box(s*(X+.486),-.277,z,.938,1.21,d,steel)
+        else b.box(s*(X+.79),-.336,z,1.28,1.238,d,steel)
+      }
+    }
     if(index===1) b.box(s*(X+.395),-.424,0,.762,.848,2*Z,steel)
-    for(let j=-2;j<=2;j++) b.box(s*(X+.45),-14.07,j*5.25,.49,27.66,.62,silver)
+    for(let j=-2;j<=2;j++) {
+      const z=index===2 && s<0 && j===1 ? 5.99 : j*5.25
+      b.box(s*(X+.45),-14.07,z,.49,27.66,.62,silver)
+    }
   }
 
   const tower=(x,z,w,d,h,a,style,top=0)=>{
@@ -1396,124 +1411,6 @@ function utilityRoom(parent,b,map,index) {
     }
   })
 }
-// A civilian traffic helicopter banks in a wide circuit beyond the roof.
-function flyover(parent,animate) {
-  const heli=new THREE.Group()
-  parent.add(heli)
-  const b=new Masonry()
-  const paint='#141414', ink='#050505'
-  const contour=[
-    [-2,.38,.33,.29],[-1.42,.18,.69,.75],[-.7,0,.99,1.02],
-    [.76,-.045,1,.93],[1.49,-.1,.87,.79],[2.13,-.26,.49,.54],[2.37,-.37,.18,.18],
-  ]
-  const point=(i,k)=>{
-    const [x,y,h,d]=contour[i],a=(k+.5)*TAU/10
-    return [x,y+h*sin(a),d*cos(a)]
-  }
-  for (let i=1;i<contour.length;i++) {
-    for (let k=0;k<10;k++) {
-      const glass=i>=3 && (k<4 || k===9)
-      b.face([point(i-1,k),point(i,k),point(i,k+1),point(i-1,k+1)],
-        glass ? '#484848' : paint,.83+.24*sin((k+1)*TAU/10))
-    }
-  }
-  b.box(-.56,.87,0,2.29,.62,1.32,paint,.23,.77)
-  b.box(-.32,1.38,0,.14,.73,.157,ink)
-  b.box(-.32,1.73,0,.61,.13,.24,ink)
-  b.bar(-6.49,.94,-1,.12,.193,.36,.38,paint)
-  b.face([[-6.5,.52,.02],[-5.8,.97,.02],[-6.43,2.05,.02],[-6.87,2.05,.02]],paint)
-  b.box(-5.65,.96,0,.65,.094,2.18,paint)
-  for (const s of [-1,1]) {
-    b.bar(-1.51,-1.547,1.49,-1.547,s*.9,.076,.08,ink)
-    b.bar(1.49,-1.547,1.76,-1.39,s*.9,.076,.08,ink)
-    for(const i of [-1,1]) b.bar(.78*i,-1.54,.64*i,-.68,s*.88,.087,.092,ink)
-    b.bar(-1.09,-.55,1.41,-.55,s*.91,.035,.04,'#909090')
-    b.bar(-1.33,.09,-1.28,.61,s*.79,.035,.024,'#888888')
-    b.bar(.51,.68,1.24,.62,s*.83,.028,.022,'#949494')
-    b.bar(1.26,.62,1.65,.21,s*.786,.034,.022,'#9a9a9a')
-    b.bar(-1.74,.83,-1.02,1.03,s*.55,.084,.11,paint)
-    b.bar(.62,-.47,.53,.74,s*.938,.087,.06,paint)
-  }
-  b.mesh(heli).material.fog=false
-  const rotor=new Masonry()
-  rotor.box(0,0,0,10.85,.045,.19,ink)
-  rotor.box(0,0,0,.19,.045,10.85,ink)
-  const main=rotor.mesh(heli)
-  main.material.fog=false
-  main.position.set(-.32,1.81,0)
-  // Short exposure arcs taper with angle around each moving blade. Keep
-  // them as children, so the translucent trails never project on the floor.
-  const trails=paper(512)
-  trails.translate(256,256)
-  trails.fillStyle=trails.strokeStyle='#090909'
-  for(let i=0;i<4;i++) {
-    for(let j=-2;j<=10;j++) {
-      trails.save()
-      trails.rotate(-j*.017)
-      trails.globalAlpha=.135*(1-Math.abs(j/11))
-      trails.fillRect(11,-4,238,8)
-      trails.restore()
-    }
-    for(let j=0;j<4;j++) {
-      trails.lineWidth=1.52-j*.25
-      trails.globalAlpha=.45-j*.07
-      trails.beginPath()
-      trails.arc(0,0,248-j*4,-.86+j*.11,.35-j*.09)
-      trails.stroke()
-    }
-    trails.rotate(PI/2)
-  }
-  const film=new THREE.Mesh(new THREE.PlaneGeometry(11.14,11.14),
-    new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(trails.canvas),
-      transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide,forceSinglePass:true}))
-  film.rotation.x=PI/2
-  main.add(film)
-  const tail=new Masonry()
-  tail.bar(-.82,0,.82,0,0,.086,.068,ink)
-  tail.bar(0,-.82,0,.82,0,.086,.068,ink)
-  const rudder=tail.mesh(heli)
-  rudder.position.set(-6.31,1.01,.26)
-  heli.scale.setScalar(1.04)
-  // Reuse the actual hull and rotor meshes as a moving ink silhouette.
-  // The deck clips the projection at its parapets and hides it from the
-  // reflected camera below. A small thickness keeps normal matrices valid.
-  const projection=new THREE.Matrix4().set(
-    1,.53,0,0,
-    0,.0001,0,.006,
-    0,1.58,1,0,
-    0,0,0,1,
-  )
-  // Compress the shadow around the aircraft origin, leaving the entry
-  // lane and moving actor silhouettes readable as the blades sweep by.
-  const cast=new THREE.Matrix4()
-  const footprint=new THREE.Vector3(.56,.48,.56)
-  const mask=new THREE.MeshBasicNodeMaterial({color:0x555555,side:THREE.DoubleSide,alphaTest:.5})
-  mask.opacityNode=positionWorld.x.abs().lessThan(maps[0].bounds[0])
-    .and(positionWorld.z.abs().lessThan(maps[0].bounds[1])).and(cameraPosition.y.greaterThan(0)).select(1,0)
-  const shadows=heli.children.map(part=>{
-    const mark=new THREE.Mesh(part.geometry,mask)
-    mark.matrixAutoUpdate=false
-    parent.add(mark)
-    return mark
-  })
-  animate.push(time=>{
-    const a=time*.213-.653
-    heli.position.set(15*sin(a)+.29,13.19+.75*sin(a*2.5)+.063*sin(time*4),-20.44+2*cos(a))
-    heli.rotation.set(.039*sin(a),Math.atan2(2*sin(a),15*cos(a))+.12,-.043)
-    // Foreshorten the rotor disc against the high horizon.
-    main.rotation.set(.276,time*27,-.065,'ZXY')
-    rudder.rotation.z=time*43
-    heli.updateMatrix()
-    cast.multiplyMatrices(projection,heli.matrix).scale(footprint)
-    shadows.forEach((mark,i)=>{
-      const part=heli.children[i]
-      part.updateMatrix()
-      mark.matrix.multiplyMatrices(cast,part.matrix)
-      mark.matrixWorldNeedsUpdate=true
-    })
-  })
-}
-
 function viaduct(b,x,y,z,yaw,length) {
   b.at(x,y,z,yaw,()=>{
     b.box(0,0,0,length,.82,4.72,steel)
@@ -1767,6 +1664,7 @@ export function createArena(scene, index = 0) {
   b = new Masonry()
   rooftops(b,pal,index,rand,glows,parent)
   utilityRoom(parent,b,map,index)
+  buildAccess(parent,index,animate)
   if (index===0) flyover(parent,animate)
   if (index===1) elevatedRail(parent,b,animate)
   if (index===2) construction(parent,b,animate)
@@ -1774,7 +1672,7 @@ export function createArena(scene, index = 0) {
   b.mesh(parent)
   haze(parent,glows,pal,rand,animate)
   return {
-    update(time) { for (const f of animate) f(time) },
+    update(time,cues) { for (const f of animate) f(time,cues) },
     dispose() {
       scene.remove(parent)
       scene.background = background
