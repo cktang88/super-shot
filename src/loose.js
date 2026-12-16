@@ -1,7 +1,7 @@
 // Only loose props are dynamic. The authored pickups stay exactly on their
 // shelves, and the deliberate throw arc stays on the gameplay clock until
 // it makes contact. All loose bodies share a single world per encounter.
-import { Body, Box, Material, SAPBroadphase, Vec3, World } from 'cannon-es'
+import { Body, Box, Material, ObjectCollisionMatrix, SAPBroadphase, Vec3, World } from 'cannon-es'
 import { Box3, Euler, Quaternion } from 'three/webgpu'
 import { makeRelic } from './relics.js'
 import { vec } from './space.js'
@@ -19,11 +19,40 @@ function dimensions(kind) {
   return sizes.get(kind)
 }
 
+// The building accounts for almost all bodies, even more so on stairs.
+// Keep the sweep order for deterministic contacts, but only compare
+// pairs containing an awake item. The narrow phase uses oriented boxes.
+class LooseBroadphase extends SAPBroadphase {
+  active=[]
+  collisionPairs(world,first,second) {
+    this.sortList()
+    const all=this.axisList, active=this.active
+    active.length=0
+    for(const b of all) if(b.mass && b.sleepState!==Body.SLEEPING) active.push(b)
+    let next=0
+    for(let i=0;i<all.length && next<active.length;i++) {
+      const a=all[i], moving=active[next]===a
+      const candidates=moving ? all : active
+      for(let j=moving ? i+1 : next;j<candidates.length;j++) {
+        const b=candidates[j]
+        if(b.aabb.lowerBound.x>a.aabb.upperBound.x) break
+        if(a.aabb.overlaps(b.aabb)) {
+          first.push(a)
+          second.push(b)
+        }
+      }
+      if(moving) next++
+    }
+  }
+}
+
 export class LooseItems {
   constructor(game) {
     this.game=game
     const world=this.world=new World({gravity:new Vec3(0,-10.5,0),allowSleep:true})
-    world.broadphase=new SAPBroadphase(world)
+    world.broadphase=new LooseBroadphase(world)
+    world.collisionMatrix=new ObjectCollisionMatrix()
+    world.collisionMatrixPrevious=new ObjectCollisionMatrix()
     world.solver.iterations=14
     world.defaultContactMaterial.friction=.47
     world.defaultContactMaterial.contactEquationStiffness=2e6

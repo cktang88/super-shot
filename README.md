@@ -37,7 +37,7 @@ Choose **Play** to start on Rooftop or **Locations** to jump into any of the **1
 
 Shots travel 7.5 units per world second. That works out to 0.525 units per real second at rest and 5.55 at full movement speed. Most throws travel at up to 6.6 units per world second. Bricks travel at 5.8, and the disc travels at 7.2 outbound and 7.4 on return.
 
-The **Scatter** sends a round cone of trails around a center shot. You see nine trails when you fire and five coming toward you. The pattern rotates with each volley.
+The **Shotgun** sends a round cone of trails around a center shot. You see nine trails when you fire and five coming toward you. The pattern rotates with each volley.
 
 Loose items tumble, clatter and settle in world time. They can slide off a ledge, bounce down stairs or fall again when the object underneath breaks. Listen for the first impact and the quieter taps that follow.
 
