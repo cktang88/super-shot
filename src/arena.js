@@ -1,10 +1,11 @@
 import { reliefSource } from './relief.js'
+import { pigment } from './atmosphere.js'
 import { varnish } from './highlights.js'
 import { deckWear, exterior, furniture } from './exteriors.js'
 import { drawTrain } from './maps/railcar.js'
 import { printSky, spire } from './skyline.js'
 import * as THREE from 'three/webgpu'
-import { attribute, cameraPosition, float, materialColor, mix, output, positionWorld, texture, uv, vec3, vec4 } from 'three/tsl'
+import { attribute, cameraPosition, float, materialColor, mix, output, positionWorld, texture, uv, vec2, vec3, vec4 } from 'three/tsl'
 
 // Screens meet existing cover. Each footprint also drives the deck
 // shadows, the movement graph, and the visible trim on both faces.
@@ -299,7 +300,7 @@ const surfaces = {
   stone: ['marble_01', 1.5, 640],
   slab: ['smooth_concrete_floor', 2, 640],
 }
-const brushScale = .343
+export const brushScale = .343
 const scans = new Map()
 for (const [path,url] of Object.entries(finishUrls)) {
   const source = new Image()
@@ -333,7 +334,7 @@ function surfaceMap(key,size,channel) {
 // Retain painted details and contact shadows beneath the scanned finish.
 // The shared batch tags metal per polygon, keeping draw calls independent
 // of the number of fixtures. Read scalar maps without an sRGB conversion.
-function finish(base, id, indoor, floor = false) {
+function finish(base, id, indoor, floor = false, hasTimber = false) {
   const material = new THREE.MeshBasicNodeMaterial({
     map:base.map, side:base.side, vertexColors:base.vertexColors,
   })
@@ -349,12 +350,37 @@ function finish(base, id, indoor, floor = false) {
   const steel=floor ? null : surfaceMap('metal',512)
   const brush=steel ? texture(steel,metres.div(2.5)).rgb.sub(.502) : vec3(0)
   const steelRelief=floor ? null : surfaceMap('metal',512,2)
-  const gradient=steelRelief ? mix(slope,texture(steelRelief,metres.div(2.5)).rg
-    .sub(128/255).mul(512*.002/2.5),alloy) : slope
-  const rough=mix(scan.g.mul(.61).add(floor ? .33 : .49),brush.g.mul(.72).add(.31),alloy).clamp(.19,.83)
-  const data=mix(scan,vec3(brush.r,brush.g,0),alloy)
+  // Repeat wear independently of the survey tile. The same mipmapped
+  // field gives irregular polish on stone, exposed fines on concrete and
+  // long horizontal brush marks across the steel.
+  const wear=texture(pigment(),metres.yx.mul(1.37)).sub(.5)
+  const stone=id==='stone'
+  const grit=wear.g.mul(.16).add(wear.b.mul(.13))
+  const grain=wear.a.mul(.34)
+  const mineral=scan.add(vec3(stone ? wear.r.mul(.13) : grit,wear.r.mul(.52),0))
+  let gradient=steelRelief ? mix(slope,texture(steelRelief,metres.div(2.5)).rg
+    .sub(128/255).mul(512*.002/2.5).add(vec2(0,grain.mul(.41))),alloy) : slope
+  let data=mix(mineral,vec3(brush.r.add(grain),brush.g.sub(grain),0),alloy)
+  let rough=mix(data.g.mul(.61).add(floor ? (stone ? .29 : .38) : .49),data.g.mul(.72).add(.31),alloy)
+  let paint=materialColor.rgb
+  let wood, woodRelief
+  if (hasTimber) {
+    // Keep the vertical rays and pores of each board clear of the
+    // diagonal brush strokes used for stucco and sheet metal.
+    const timber=attribute('timber','float')
+    wood=surfaceMap('oak_veneer_01',512)
+    woodRelief=surfaceMap('oak_veneer_01',512,2)
+    const at=metres.div(1.83)
+    const oak=texture(wood,at).rgb.sub(.502)
+    const fibres=texture(woodRelief,at).rg.sub(128/255).mul(512*.003/1.83)
+    gradient=mix(gradient,fibres,timber)
+    data=mix(data,vec3(oak.r.mul(1.66),oak.g,0),timber)
+    rough=mix(rough,oak.g.mul(.83).add(.59),timber)
+    paint=mix(paint,vec3(1.01,1.01,1.02),timber)
+  }
+  rough=rough.clamp(.19,.83)
   const light=varnish(data,gradient,metres,rough,alloy,floor,indoor)
-  material.colorNode=materialColor.mul(light.x).add(light.y)
+  material.colorNode=paint.mul(light.x).add(light.y)
   // Opaque HDR alpha is spare. Above one denotes metal reflectivity for
   // the screen-space ray pass. Glass and ordinary geometry stay at <= 1.
   if (steel) material.outputNode=vec4(output.rgb,alloy.mul(rough.oneMinus()).add(1))
@@ -363,25 +389,39 @@ function finish(base, id, indoor, floor = false) {
     relief.dispose()
     steel?.dispose()
     steelRelief?.dispose()
+    wood?.dispose()
+    woodRelief?.dispose()
   })
   base.dispose()
   return material
 }
 
-// Every level paints a unique base deck and then batches its architecture.
-// Keep that painting, including markings and contact shadows, underneath
-// the floor finish. Decals, sky and windows retain their original materials.
+// Gallery decks may be a horizontal PlaneGeometry or a batch of flat
+// quads already expressed in world coordinates (the station footbridge).
+export function deckSurface(mesh) {
+  const {geometry,material,rotation}=mesh
+  if (!mesh.isMesh || !material.map || material.transparent || material.alphaTest ||
+    material.isNodeMaterial || rotation.z !== 0) return false
+  if (geometry.type==='PlaneGeometry') return rotation.x===-PI/2
+  if (rotation.x!==0 || !geometry.index || !geometry.attributes.uv) return false
+  const p=geometry.attributes.position
+  for (let i=1;i<p.count;i++) if (p.getY(i)!==p.getY(0)) return false
+  return true
+}
+
 function architecturalFinish(parent, geom, base) {
   const stone = parent.name === 'Northbank' || parent.name === 'Headquarters'
   const industrial = parent.name === 'The Works'
   const indoor = stone || parent.name === 'Subway'
-  const ground = parent.children.find(m => m.geometry?.type === 'PlaneGeometry' &&
-    m.rotation.x === -PI/2 && m.position.y === 0 && m.material?.map)
-  if (ground && !ground.material.isNodeMaterial) {
-    ground.material = finish(ground.material,stone ? 'stone' : 'slab',indoor,true)
+  const floors=new Map()
+  for (const ground of parent.children.filter(deckSurface)) {
+    if (!ground.geometry.attributes.normal) ground.geometry.computeVertexNormals()
+    const paint=ground.material
+    if (!floors.has(paint)) floors.set(paint,finish(paint,stone ? 'stone' : 'slab',indoor,true))
+    ground.material=floors.get(paint)
   }
   geom.computeVertexNormals()
-  return finish(base, industrial || parent.name === 'Subway' ? 'block' : 'enamel',indoor)
+  return finish(base, industrial || parent.name === 'Subway' ? 'block' : 'enamel',indoor,false,geom.hasAttribute('timber'))
 }
 
 // Static shapes are combined as they're drawn. Corner bevels, soft occlusion,
@@ -391,6 +431,8 @@ class Masonry {
   // the same buffers. Only the per-face finish differs, never the pigment.
   metalness = 0
   metal = Object.create(this, {metalness:{value:1}})
+  wood = Object.create(this, {timber:{value:true}})
+  woodenVertices = []
   alloy = []
   p = []
   uv = []
@@ -434,10 +476,26 @@ class Masonry {
     for (let i = 0; i < points.length; i++) {
       const f = lum * (i < 2 ? shade : 1)
       this.p.push(...this.world(points[i]))
-      const [x,y,z] = points[i]
+      let [x,y,z] = points[i]
+      if (i===3 && points.length===4) {
+        // A folded quad (e.g. a leaf) has a second plane. Unfold its
+        // outer corner about the shared AC edge before projection so
+        // the second triangle also retains its real edge lengths.
+        const lift=((x-a[0])*nx+(y-a[1])*ny+(z-a[2])*nz)/length
+        if (Math.abs(lift)>.000001) {
+          const scale=1/(Math.hypot(vx,vy,vz)*length)
+          const px=(ny*vz-nz*vy)*scale, py=(nz*vx-nx*vz)*scale, pz=(nx*vy-ny*vx)*scale
+          const width=(x-a[0])*px+(y-a[1])*py+(z-a[2])*pz
+          const correction=(width<0 ? -1 : 1)*Math.hypot(width,lift)-width
+          x+=px*correction
+          y+=py*correction
+          z+=pz*correction
+        }
+      }
       this.uv.push((x*tx+z*tz)*brushScale+this.frame[0]*.47,
         (x*bx+y*by+z*bz)*brushScale+this.frame[2]*.33)
       this.alloy.push(this.metalness)
+      if (this.timber) this.woodenVertices.push(start+i)
       this.c.push(rgb.r*f*(.81+.19*f), rgb.g*f, rgb.b*f*(1.17-.17*f))
       if (i >= 2) this.indices.push(start, start + i - 1, start + i)
     }
@@ -533,6 +591,11 @@ class Masonry {
     geom.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3))
     geom.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv,2))
     if (texture) geom.setAttribute('alloy', new THREE.Float32BufferAttribute(this.alloy,1))
+    if (texture && this.woodenVertices.length) {
+      const timber=new Float32Array(this.alloy.length)
+      for (const i of this.woodenVertices) timber[i]=1
+      geom.setAttribute('timber',new THREE.BufferAttribute(timber,1))
+    }
     geom.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3))
     geom.setIndex(this.indices)
     const material = new THREE.MeshBasicMaterial({vertexColors:true, map:texture, side:THREE.DoubleSide})
@@ -780,20 +843,20 @@ function screen(b,[x,z,w,d,h],index,parent) {
     for(const side of [0,PI]) b.at(0,0,0,side,()=>{
       const face=depth*.5, width=long-.18
       if(index===0) {
-        // Cedar slats over an opaque acoustic barrier. The grain varies
+        // Oak slats over an opaque acoustic barrier. The grain varies
         // with each board and stays on the face of its own plank.
         const count=Math.ceil(width/.196), step=width/count
         const rings=randomGenerator(481+Math.floor((x+21)*222+z*351))
         for(let i=0;i<count;i++) {
           const u=(i+.5)*step-width*.5
-          b.box(u,h*.5,face-.018,step-.016,h-.22,.031,['#af9481','#b9a28d',timber,'#baa08a'][i%4])
+          b.wood.box(u,h*.5,face-.018,step-.016,h-.22,.031,['#af9481','#b9a28d',timber,'#baa08a'][i%4])
           // Long tapered fibres, with short ivory cuts and dry brush ends.
           for(let j=0;j<3;j++){
             const t=u+step*(rings()-.5)*.67, a=.17+rings()*.7*h
             const length=Math.min(h-.15-a,rings()*.86+.08)
             const inkWidth=.008+rings()*.014
             const taper=(rings()-.5)*.008
-            b.face([[t,a,face],[t+inkWidth,a+length*.26,face],
+            b.wood.face([[t,a,face],[t+inkWidth,a+length*.26,face],
               [t+taper,a+length,face]],j%3 ? '#8b684f' : '#d2b28e')
           }
         }
