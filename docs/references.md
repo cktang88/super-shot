@@ -182,6 +182,18 @@ Inspect both sides of the rig with flat contrasting colors for the thumbs before
 - [Rainfall speeds](https://en.wikipedia.org/wiki/Rain) and [capillary waves](https://en.wikipedia.org/wiki/Capillary_wave) informed the range of speeds and ripple sizes. Larger drops fall faster, with wind carrying smaller ones farther sideways. The stroke width and exposure are exaggerated to survive the halftone. Covers and intact panes intercept the drops.
 - The follow-through study above also applies to [cloth](../src/drape.js). Adjacent characters feel the same gust at slightly different times. The collar holds the first tie section in place while successive sections rotate. The heavier coat lining trails a turn or a sudden stop.
 
+## Figure shadows
+
+[![Enemy shadows before and after on Rooftop and at Headquarters](enemy-shadows.webp)](enemy-shadows.webp)
+
+A figure's shadow comes from its own meshes. Each frame, [the contact pass](../src/contact.js) draws the posed costume and the held items from the sun into a small coverage map. A quad on the deck beneath the figure then prints that map. Lance Williams describes the method in [Casting curved shadows on curved surfaces](https://doi.org/10.1145/965139.807402) (1978). The map stores coverage instead of depth because the deck is the only surface that receives it. The quad averages nine samples in a disc, following Reeves, Salesin and Cook, [Rendering antialiased shadows with depth maps](https://doi.org/10.1145/37402.37435) (1987). The disc widens with distance from the boots. The feet stay sharp, while the head and a raised rifle soften like the painted box shadows.
+
+- The sun's view fits the joints' share of the costume and the held items. It snaps to a 12.5 cm grid so a standing figure keeps the same texels.
+- The sun draws a welded copy of the costume with about 37 percent of its triangles. The copy shares the body's skinning, cloth and dissolve.
+- Each location takes its direction and ink from the box shadows painted into its floor. [The second sheet](enemy-shadows-locations.webp) shows High Line, Canal Street, the Twins and the Headquarters stairs.
+- Maps are 112, 160 and 256 pixels square at low, medium and high quality. Low quality redraws each figure on alternate frames and moves the last map with the body in between. Figures outside the camera's view are not drawn.
+- The print fades to 15 percent when its far end leaves the figure's deck, so it never hangs past a mezzanine lip. On stairs the whole print fades.
+
 ## Flight and hand animation
 
 - The flying disc photographs [above the water](https://commons.wikimedia.org/wiki/File:Person_throwing_flying_disc.jpg) and [overhead](https://commons.wikimedia.org/wiki/File:Frisbee_Catch-_Fcb981.jpg) show a narrow edge in flight. In [the game animation](../src/flight.js), the disc keeps its bank through a reversal. Its return is a fictional game mechanic.

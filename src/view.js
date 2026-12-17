@@ -20,7 +20,7 @@ import { Pipeline } from './pipeline.js'
 import { createSentinel } from './sentinels.js'
 import { createHands, makeRelic } from './relics.js'
 import { Fall, resetCamera, resetDuration } from './fall.js'
-import { contactShadow } from './contact.js'
+import { contactShadow, castShadows } from './contact.js'
 import { Arrivals, preview, sparkLayer, entryInk } from './arrival.js'
 import { Brass } from './brass.js'
 import { Effects } from './fx.js'
@@ -176,7 +176,7 @@ function actor(e,releases) {
   const prints = sentinel.feet.map(shadow)
   group.add(shade.mesh,...prints)
   sentinel.socket.add(light)
-  return {root:group, get item(){ return item }, dispose(){ sketch?.dispose(); group.children[0].material.dispose(); shade.mesh.material.dispose() }, update(time, target, g) {
+  return {root:group, get item(){ return item }, dispose(){ sketch?.dispose(); group.children[0].material.dispose(); shade.dispose() }, update(time, target, g) {
     group.visible=e.entryPose?.visible!==false
     if(!group.visible) return
     sketch?.update(e)
@@ -227,7 +227,9 @@ function actor(e,releases) {
     light.visible = focus > .16 && !e.dead && !gear[e.kind].range
     if (light.visible) light.position.fromArray(tips[e.kind])
     light.scale.setScalar(focus * (e.lock && !e.attack ? 1.46 : 1.12))
-    const planted=!(e.leap?.lift>.06) && !(e.age>5.15) && (!e.entryPose || Math.abs(e.pos.y-g.space.floor(e.pos))<.1)
+    // A cancelled entrance breaks up after five seconds. A boss keeps its
+    // entrance clock while the doors close, so test only approaching actors.
+    const planted=!(e.leap?.lift>.06) && !(e.approaching && e.age>5.15) && (!e.entryPose || Math.abs(e.pos.y-g.space.floor(e.pos))<.1)
     shade.mesh.visible=planted
     if(planted) shade.update(e,g)
     for (let i=0; i<prints.length; i++) {
@@ -300,6 +302,7 @@ export class View {
     this.fall.frame(game,this.camera,seconds)
     this.rain.update(game,this.camera)
     this.shafts.update(game,this.camera)
+    castShadows(this.renderer,this.quality,this.camera)
     this.pipeline.render(this.scene,this.camera,this.quality,this.front,this.lens,settings.optics)
   }
 
@@ -564,6 +567,7 @@ export class View {
     this.shafts.update(game,camera)
     this.rain.update(game,camera)
     this.effects.update(breaking && !game.stop ? Math.max(world,dt * .47) : world,camera,dt)
+    castShadows(this.renderer,this.quality,this.camera)
     this.pipeline.render(this.scene,camera,this.quality,this.front,this.lens,settings.optics)
   }
 }
