@@ -42,7 +42,7 @@ async function studio(grid) {
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, .01, 20)
   // Paint values from relics.js mapped to readable studio colours.
   const palette = [
-    [-30, '#2a3a4c'], [-24, '#7a4a2a'], [-20, '#8f5a33'], [-16, '#b58a45'], [-13, '#9aa3ad'],
+    [-30, '#2a3a4c'], [-24, '#7a4a2a'], [-20, '#8f5a33'], [-16, '#b58a45'], [-13, '#9aa3ad'], [-12, '#7d8791'],
     [-10, '#c9a24c'], [-6, '#b9bec4'], [-3, '#e9e4d6'], [-1, '#9ad1b5'], [.16, '#141518'],
     [.43, '#2b2e34'], [.87, '#555d69'], [1.46, '#355068'], [2.7, '#e6e9ee'],
   ]

@@ -40,7 +40,10 @@ function textile(grade,cloth,boot=false) {
   const bow=p.x.mul(p.x).sub(p.y.mul(p.y).mul(.61)).mul(2370)
   const warp=sin(p.dot(vec3(117,94,68)))
   const phase=p.dot(boot ? vec3(159,-313,302) : vec3(103,-124,437)).add(bow).add(warp.mul(.62))
-  const folds=sin(p.dot(vec3(94,53,241)).add(warp.mul(2))).mul(.024)
+  // Two incommensurate fold waves, so highlights along a sleeve break into
+  // irregular creases instead of a row of evenly spaced beads.
+  const ripple=sin(p.dot(vec3(-57,139,151)).add(warp.mul(1.3)))
+  const folds=sin(p.dot(vec3(94,53,241)).add(warp.mul(2))).mul(.62).add(ripple.mul(.38)).mul(.024)
   const shine=normalView.dot(vec3(-.49,.72,.49)).add(folds)
   const pool=stroke(shine,.666,1.012)
   const taper=pool.mul(.53).add(.054)
@@ -83,7 +86,14 @@ function plate(grade) {
   // have broad grain, glass carries a dark wash and raised details catch white.
   const inlay=grade.lessThan(-22).select(wood.mul(.62),wood)
   const trim=grade.lessThan(-4).select(bright,bright.add(.25))
-  const metal=grade.lessThan(-14).select(bright.mul(.73),shine)
+  // Gun steel prints as a hatched grey wash that falls to solid ink at
+  // the silhouette, so a flank in shade still separates from a black
+  // ground shadow. The sheen and highlights print over it.
+  const wash=stroke(facing,.04,.34).mul(.46)
+  const hatch=engrave(phase.mul(1.7).add(uv().x.mul(9)),wash)
+  const steel=shine.max(tone.mul(.72).add(hatch.mul(.44)).add(wash.mul(.1)))
+  const blued=grade.greaterThan(-12.5).select(steel,shine)
+  const metal=grade.lessThan(-14).select(bright.mul(.73),blued)
   const paint=grade.lessThan(-11).select(metal,trim)
   const finish=grade.lessThan(-18).select(inlay,paint)
   return grade.lessThan(-27).select(glass,grade.lessThan(0).select(finish,body.max(edge)))

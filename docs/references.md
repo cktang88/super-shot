@@ -174,6 +174,22 @@ The [current studio profiles](arsenal.webp) replace the sculpted props with styl
 
 The props stay shorter than their references where the game's muzzle and hand points require it. The rifle's length of pull is about 360 mm, inside the AWM's adjustable range. Loose props size their physics boxes from these meshes. The [comparison tool](../tools/arsenal.mjs) renders flat-shaded side, quarter, rear and muzzle plates with `node tools/arsenal.mjs --grid`.
 
+### First-person heft
+
+At life size, the long guns read as thin rods seen from behind. The first-person reference for weight was the viewmodels in [DOOM (2016)](https://store.steampowered.com/app/379720/DOOM/). The gun fills the lower right, the bulk of the receiver stays in view, and every shot kicks hard. The designs here remain the service arms above.
+
+- **Presence:** `presence` in [shot.js](../src/shot.js) draws the SMG, shotgun and rifle, with both gloves, at 1.2×, 1.3× and 1.16×. They are scaled about the muzzle, so the launch point, the bore axis and the simulation match the life-size pose. The [framing tests](../test/framing.test.js) still hold. The pistol stays life-size to keep the trailer framing described above.
+- **Steel:** gun metal uses a `steel` paint. It prints as a hatched grey wash that falls to solid ink at the silhouette, so a flank in shade still separates from a black ground shadow. `frame()` in [collection.js](../src/collection.js) leans each section's shading toward its edges, so flat slides and receivers keep a sheen instead of printing solid black.
+- **Bulk:**
+  - The shotgun takes a police fit: a thicker barrel under a vented heat shield, a six-shell carrier on the left of the receiver, a fuller pump and a ghost-ring sight.
+  - The rifle and SMG thicken their barrels, actions, magazines and stocks. They stay inside their earlier drop boxes, because loose-prop physics sizes itself from the mesh.
+- **Cant:** `cant` in [shot.js](../src/shot.js) turns the drawn shotgun about its own bore, so the flank of the receiver, its shell carrier and the trigger glove face the player. The muzzle and the line of fire don't move.
+- **Light in shade:** the [foreground light](../src/exposure.js) still follows the room for the gloves. A held prop never drops below 58% of full sun, so steel stays grey under a station roof or indoors.
+- **Kick:** the shotgun rises harder, adds a stronger camera punch and racks its pump after the kick peaks. The rifle's camera punch is stronger too.
+- **Sleeves:** the leather highlights mix two fold waves of unrelated frequency, so the larger forearms show irregular creases rather than a row of evenly spaced beads.
+
+The [first-person sheet](arsenal-hands.webp) compares the models before this pass, after the first reference pass, and now. The [shotgun frames](arsenal-shot.webp) show the kick and pump rack.
+
 ## Foreground hand studies
 
 The [submitted animation preview](https://sketchfab.com/3d-models/fps-pistol-animations-0d7a343dcb6f401197a73c91aee93f6d) was the wrist overlap reference for the opening pose. Keep the two sleeves visually connected across the lower right. The game uses its own lens and original glove meshes. The [WebXR hand skeleton](https://www.w3.org/TR/webxr-hand-input-1/#skeleton) distinguishes the thumb metacarpal, proximal and distal joints. All three blend during an item change.

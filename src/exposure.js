@@ -1,6 +1,6 @@
 // The foreground uses an independent lens. Probe the corresponding places
 // in the arena rather than sampling the backdrop behind the player's hands.
-import { mix, normalView, positionView, smoothstep, uniform } from 'three/tsl'
+import { attribute, mix, normalView, positionView, smoothstep, uniform } from 'three/tsl'
 import { clamp, clip, vec } from './space.js'
 import { Matrix3 } from 'three/webgpu'
 import { gildedInk } from './gilding.js'
@@ -55,6 +55,9 @@ export function illumination(game,p) {
   return center*.4 + left*.2 + right*.2 + floor*.2
 }
 
+// The least light a held prop receives, as a share of full sun.
+const held=.58
+
 export class ForegroundLight {
   constructor(hands) {
     this.basis=uniform(new Matrix3())
@@ -84,7 +87,12 @@ export class ForegroundLight {
         const pigment=source.userData.gilded ? gildedInk(propInk(1),this.basis) : source.colorNode
         const white=smoothstep(.06,.55,pigment.r)
         const gain=mix(light.sqrt(),light,white)
-        const reflected=gain.mul(face.mul(.12).add(.88))
+        // A held gun or object keeps a working light in shade, so its steel
+        // still separates from the dark floor and sleeves around it. The
+        // gloves follow the room.
+        const hard=attribute('textile','float').lessThan(.5)
+        const kept=hard.select(gain.max(held),gain)
+        const reflected=kept.mul(face.mul(.12).add(.88))
         mat.colorNode=pigment.mul(mix(reflected,1,this.light.z))
         this.surfaces.set(source,mat)
       }

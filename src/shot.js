@@ -13,6 +13,15 @@ const grips = {
   scatter: [.169,-.24,-.442], lance: [.175,-.239,-.473],
 }
 const forward = vec(0,0,-1)
+// The foreground draws each long gun, with both gloves, larger than life
+// and scaled about its muzzle. Real proportions read as a thin rod from
+// behind. The launch point and axis stay those of the life-size pose, so
+// only the picture changes.
+export const presence = { pulse: 1, stream: 1.2, scatter: 1.3, lance: 1.16 }
+// The shotgun is drawn turned about its own bore, top away from the eye, so
+// the receiver's flank and its shell carrier face the player. The muzzle and
+// the line of fire are unchanged.
+export const cant = { scatter: -.3 }
 
 // Rotate around the grip, accounting for the offset between the palm and
 // the local axis. R solves R * (0, offsetY, -distance) = target - palm.
