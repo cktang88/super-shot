@@ -39,7 +39,7 @@ export class ReplayActor {
     // Costume and contact uniforms belong to this actor. The relic meshes
     // and flash share their materials with the other figures in the scene.
     this.root.children[0].material.dispose()
-    this.shade.mesh.material.dispose()
+    this.shade.dispose()
   }
 
   event(name,data,game) {

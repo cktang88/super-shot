@@ -939,5 +939,5 @@ export function createSentinel(kind = 'ranger',poseOnly=false) {
       death, collapse?.open ?? openHand, armored ? 1 : 0)
   }
   animate()
-  return { root, socket, secondSocket, animate, feet, landmarks }
+  return { root, socket, secondSocket, animate, feet, landmarks, body:mesh, joints }
 }
