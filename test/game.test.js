@@ -6,6 +6,7 @@ import { Game, gear, waveSize, bladeReach } from '../src/game.js'
 import { suitPose } from '../src/armor.js'
 import { bosses } from '../src/bosses.js'
 import { up, vec } from '../src/space.js'
+import { bodies } from '../src/crowd.js'
 
 const idle = { x: 0, z: 0 }
 const forward = { x: 0, z: 1 }
@@ -242,6 +243,39 @@ function wrap(angle) {
   return Math.atan2(Math.sin(angle), Math.cos(angle))
 }
 
+// Everyone on the floor is solid. A lane is crowded when a standing actor
+// or a materializing figure sits across it.
+function crowded(game, move, length, skip) {
+  return bodies(game, game).some(b => {
+    if (b.id === skip?.id || Math.abs(b.pos.y - game.pos.y) > 1.6) return false
+    const t = Math.max(0, Math.min(1, b.pos.clone().sub(game.pos).dot(move) / length))
+    const p = game.pos.clone().addScaledVector(move, length * t)
+    return Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .33 + b.radius + .05
+  })
+}
+const lane = (game, move, length, skip) => !crowded(game, move, length, skip) &&
+  game.space.walkable(game.pos, game.pos.clone().addScaledVector(move, length), .33)
+
+// How far a dash along move would carry the player past the scenery.
+function travel(game, move, length) {
+  const p = game.pos.clone(), step = move.clone().multiplyScalar(.1)
+  for (let d = 0; d < length; d += .1) game.space.move(p, step, .33, game.height)
+  return Math.hypot(p.x - game.pos.x, p.z - game.pos.z)
+}
+
+// Turn a stride that would press into another body toward the nearer open
+// side. Walls are left to the navigation graph.
+function around(game, input, length, skip) {
+  if (!input.x && !input.z) return input
+  if (!crowded(game, game.moveDir(input), length, skip)) return input
+  for (const turn of [.5, -.5, 1, -1, 1.57, -1.57]) {
+    const c = Math.cos(turn), s = Math.sin(turn)
+    const option = { x: input.x * c - input.z * s, z: input.x * s + input.z * c }
+    if (lane(game, game.moveDir(option), .6, skip) && !crowded(game, game.moveDir(option), length, skip)) return option
+  }
+  return input
+}
+
 // Input-only campaign driver. Approach the closest exposed sentinel using the
 // room's navigation graph and turn at a bounded rate. All damage, inventory,
 // cooldowns, time dilation and wave transitions go through normal gameplay.
@@ -351,10 +385,14 @@ function playFrame(game, dt) {
     if(gear[enemy.kind].range && enemy.charge>.3 && !game.dashWait) {
       // When pinned in a corner, try the diagonals. Even without a
       // full lane the dash can carry the player through the swing.
-      const escape=[back,right,{x:-1,z:0},forward,{x:-1,z:-1},{x:1,z:-1}].find(dir=>{
-        const end=game.pos.clone().addScaledVector(game.moveDir(dir),3.8)
-        return game.space.walkable(game.pos,end,.33)
-      })
+      // The opponent is solid, so a lane through the suit is closed.
+      // In a tight corner take the longest dash that slips past it.
+      const options=[back,right,{x:-1,z:0},forward,{x:-1,z:-1},{x:1,z:-1},{x:1,z:1},{x:-1,z:1}]
+      const escape=options.find(dir=>lane(game,game.moveDir(dir),3.8)) ??
+        options.find(dir=>lane(game,game.moveDir(dir),1.6)) ??
+        options.filter(dir=>!crowded(game,game.moveDir(dir),3.8))
+          .map(dir=>({dir,travel:travel(game,game.moveDir(dir),3.8)}))
+          .sort((a,b)=>b.travel-a.travel)[0]?.dir
       game.evade(escape ?? forward)
     }
     if(!clear || range>Math.max(5,gap)) return advance(enemy.pos)
@@ -369,14 +407,16 @@ function playFrame(game, dt) {
       const probe=game.pos.clone().addScaledVector(game.moveDir(stride),1.4)
       if(!game.space.walkable(game.pos,probe,.33)) stride.x*=-1
     }
-    return game.update(dt,stride)
+    // Backed against a wall, slide along it instead of pressing into it.
+    return game.update(dt,around(game,stride,1,enemy))
   }
   const keepDistance = ranged ? 6 : item.kind === 'fists' ? 1.6 : reach - .45
   if (clear && range <= keepDistance) return game.update(dt, idle)
   const path = game.space.waypoint(game.pos, enemy.pos)
   const theta = game.yaw - Math.atan2(game.pos.x - path.x, game.pos.z - path.z)
-  const input = { x: Math.sin(theta), z: Math.cos(theta) }
-  if (game.pos.distanceTo(path) > 4.2 && !approaching) game.evade(input)
+  // Step around other actors and arriving figures on the way.
+  const input = around(game, { x: Math.sin(theta), z: Math.cos(theta) }, 1.2, enemy)
+  if (game.pos.distanceTo(path) > 4.2 && !approaching && !crowded(game, game.moveDir(input), 3.8, enemy)) game.evade(input)
   game.update(dt, input)
 }
 

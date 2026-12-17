@@ -57,7 +57,8 @@ export function gildedInk(ink,basis=cameraWorldMatrix) {
     const ao=attribute('cavity','float').clamp(0,1)
     // The facet tag interpolates with perspective. Exact equality can
     // alternate between metal grades inside a single sloping triangle.
-    const trim=grade.lessThan(-3.5).and(grade.add(13).abs().greaterThan(.5)).or(grade.greaterThan(2))
+    // Steel (-12) and alloy (-13) share the plain, non-trim finish.
+    const trim=grade.lessThan(-3.5).and(grade.add(12.5).abs().greaterThan(1)).or(grade.greaterThan(2))
     const coord=uv().mul(vec2(.94,.98))
     const detail=float(1).sub(smoothstep(.022,.079,fwidth(coord).length()))
     const map=foilTile()

@@ -32,7 +32,7 @@ After you finish or skip Rehearsal, **Play** starts on Rooftop. Open **Locations
 
 These are the base rules. Check the pause menu for any [global events](#global-events) in your run.
 
-1. **Watch the entrances.** The camera zooms in when a suit comes through a door, arrives by lift or train, or descends from the helicopter. Combat and countdowns pause while you see each simultaneous arrival in turn. The camera then returns to your original aim. Skip the sequence with **Space**, **Enter**, left click or **Skip**. Reduced motion uses static cuts. Heat and sparks still mark other arrivals. Each entrance gives five seconds of active play before combat, even in slow motion. White arrows point to entrances out of sight. Blocking a spot moves the entrance and restarts the warning.
+1. **Watch the entrances.** The camera zooms in when a suit comes through a door, arrives by lift or train, or descends from the helicopter. Combat and countdowns pause while you see each simultaneous arrival in turn. The camera then returns to your original aim. Skip the sequence with **Space**, **Enter**, left click or **Skip**. Reduced motion uses static cuts. Heat and sparks still mark other arrivals. Each entrance gives five seconds of active play before combat, even in slow motion. White arrows point to entrances out of sight. Arriving suits are solid from the first second, and so is everyone else on the floor. Blocking a spot moves the entrance and restarts the warning.
 2. **Read the trails.** Moving brings the world up to 74% speed. Turning and attacking also speed it up. Your shots travel at the same speed as incoming shots. A bright flash marks the spot an opponent has targeted.
 3. **Look for ivory diamonds.** They mark items you can take. There are no reloads. Swap an empty item for a fresh one or throw it. Mugs, cans, books, staplers, handsets and bricks work too.
 4. **Catch the drop.** Punches, kicks and blunt throws stagger and disarm regular suits. A punch or kick during the stagger knocks them down. Aim at their body and land another melee hit before they stand up. Only the Blade and Disc are lethal when thrown. When **Catch** appears, press **E** or tap **Grab**. You need a clear path and must be within 1.5 game units. A disarmed opponent will eventually seek another item.
@@ -285,6 +285,6 @@ These clips and stills predate the current red-ink treatment. They document move
 
 - [Character motion comparison](docs/stride.mp4) · [Fall and retry](docs/fall.mp4) · [Landing study](docs/references.md#stumble-and-landing)
 - [Rooftop opening](docs/rooftop.mp4) · [Midair catch and recovery](docs/recovery.mp4) · [Stagger and follow-through](docs/stagger.mp4)
-- [Prop silhouettes](docs/profiles.jpg) · [Pickup locations](docs/pickups.webp) · [Side routes](docs/routes.webp)
+- [Prop silhouettes](docs/profiles.jpg) · [Service-arm profiles](docs/arsenal.webp) · [Pickup locations](docs/pickups.webp) · [Side routes](docs/routes.webp)
 
 </details>

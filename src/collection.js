@@ -1,18 +1,42 @@
-// Four fictional props. The shell, inset and raised trim use the same
-// object space so motion, palm contacts and resting silhouettes agree.
+// Four props drawn from real service arms: a full-size striker pistol, a
+// roller-delayed submachine gun with a forward-curved magazine, a pump
+// shotgun and a bolt-action rifle in a thumbhole stock. Units are
+// millimetres with the palm at the origin, +Y up and the bore along -Z.
+// The body, the moving action and its inset share one object space, so
+// recoil, palm contacts and resting silhouettes agree.
 const half=Math.PI/2
 const sides=[-1,1]
 
-// Different bevels along the top and underside give the dark finishes
-// long highlights at a grazing angle, including in first person.
+// Cross sections run counter-clockwise from the lower right. Different
+// bevels along the top and underside give the dark finishes long
+// highlights at a grazing angle, including in first person.
 const ridge=[[1,.31],[.69,.9],[.52,1],[-.52,1],[-.69,.9],[-1,.31],
   [-1,-.81],[-.73,-1],[.73,-1],[1,-.81]]
 const keel=[[1,.8],[.76,1],[-.76,1],[-1,.8],[-1,-.39],[-.45,-1],[.45,-1],[1,-.39]]
 const edge=[[1,.52],[.65,1],[-.65,1],[-1,.52],[-1,-.56],[-.65,-1],[.65,-1],[1,-.56]]
+// A pistol slide or rifle chassis: flat flanks, chamfered top, square base.
+const slab=[[1,-1],[1,.56],[.66,1],[-.66,1],[-1,.56],[-1,-1]]
+// Pressed receivers and stocks: flat flanks, rounded crown, soft underside.
+const crown=[[1,-.82],[1,.46],[.84,.8],[.48,1],[-.48,1],[-.84,.8],[-1,.46],[-1,-.82],[-.8,-1],[.8,-1]]
+// Slides and receivers: flat flanks rolling over a stepped shoulder, so a
+// highlight runs along the top at most angles.
+const roof=[[1,-1],[1,.38],[.97,.6],[.9,.78],[.76,.92],[.54,1],[-.54,1],[-.76,.92],[-.9,.78],[-.97,.6],[-1,.38],[-1,-1]]
+// The top right of a slide, offset proud of it, for an ejection port.
+const port=[[1.03,.36],[1.01,.6],[.94,.79],[.79,.94],[.56,1.03],[-.16,1.03],[-.16,.82],[.82,.26]]
+// Stocks and handguards: a broad comb narrowing to a rounded belly.
+const stock=[[.7,-1],[.96,-.55],[1,.42],[.86,.84],[.5,1],[-.5,1],[-.86,.84],[-1,.42],[-.96,-.55],[-.7,-1]]
+
 function plane(m,paint,contour,rings,outline=0) {
   m.loft(paint,contour.length,rings,outline,0,contour)
 }
-
+// A straight or tapered round bar along Z: rings are [z, radius].
+function rod(m,paint,rings,x=0,y=0,count=16,outline=0) {
+  m.loft(paint,count,rings.map(([z,r,h=r])=>[z,r,h,x,y]),outline)
+}
+function block(m,paint,contour,z0,z1,w,h,x=0,y=0,outline=0) {
+  plane(m,paint,contour,[[z0,w,h,x,y],[z1,w,h,x,y]],outline)
+}
+// Pins and screw heads seen on the flank, facing along X.
 function coin(m,x,y,z,r,paint='nickel') {
   m.at(x,y,z,0,half,0,()=>{
     m.loft('ink',12,[[-2,r+1],[2,r+1]])
@@ -20,7 +44,8 @@ function coin(m,x,y,z,r,paint='nickel') {
     m.loft('carbon',6,[[-2.6,r*.41],[2.6,r*.41]])
   })
 }
-
+// A bar from (y, z) to (Y, Z) in the side plane, `width` thick in that
+// plane and `depth` either side of x.
 function ribbon(m,paint,x,y,z,Y,Z,width,depth=1) {
   const dz=Z-z,dy=Y-y,l=Math.hypot(dz,dy)
   m.at(x,y,z,-Math.atan2(dy,dz),0,0,()=>{
@@ -28,269 +53,416 @@ function ribbon(m,paint,x,y,z,Y,Z,width,depth=1) {
       [l*.87,depth,width],[l,depth*.62,width*.61]])
   })
 }
+// Straight-sided strip with square ends, for rails, slots and grooves.
+function bar(m,paint,x,y,z,Y,Z,width,depth=1) {
+  const dz=Z-z,dy=Y-y,l=Math.hypot(dz,dy)
+  m.at(x,y,z,-Math.atan2(dy,dz),0,0,()=>block(m,paint,edge,0,l,depth,width))
+}
+// A trigger guard as one closed loop below the frame: the front bow drops
+// from the frame, turns a short radius and runs back into the front strap.
+// Square-ended bars overlap at every bend and a round knuckle fills each
+// joint, so the loop keeps its full section all the way round.
+function guard(m,paint,front,top,bottom,rear,rise,width=5,thick=2.6) {
+  const path=[[top,front],[bottom+5,front+.8],[bottom+1.4,front+2.6],[bottom,front+6.4],[bottom+rise,rear]]
+  for(let i=1;i<path.length;i++) {
+    const [y,z]=path[i-1],[Y,Z]=path[i],l=Math.hypot(Y-y,Z-z),u=(Y-y)/l,v=(Z-z)/l,o=i===1 ? -2 : .4
+    bar(m,paint,0,y-u*o,z-v*o,Y+u*.4,Z+v*.4,thick,width)
+    if(i<path.length-1) m.at(0,Y,Z,0,half,0,()=>m.loft(paint,12,[[-width*.98,thick],[width*.98,thick]]))
+  }
+}
+// A highlight strip seated on one corner (u, v) of a lofted section. It
+// follows the section's rings between z0 and z1, so a taper never leaves
+// it standing off the surface.
+function seam(m,paint,rings,u,v,z0,z1,width=.5,depth=.7) {
+  const full=rings.map(([z,w,h=w,x=0,y=0])=>[z,w,h,x,y])
+  const at=z=>{
+    const i=Math.max(1,full.findIndex(r=>r[0]>=z))
+    const a=full[i-1],b=full[i],t=(z-a[0])/(b[0]-a[0])
+    return a.map((n,k)=>n+(b[k]-n)*t)
+  }
+  const zs=[z0,...full.map(r=>r[0]).filter(z=>z>z0 && z<z1),z1]
+  plane(m,paint,edge,zs.map(z=>{
+    const [,w,h,x,y]=at(z)
+    return [z,width,depth,x+u*w,y+v*h]
+  }))
+}
+// A curved blade with a shoe that faces the finger.
+function trigger(m,z,top,length,paint='ink') {
+  ribbon(m,paint,0,top,z,top-length*.55,z-1.5,2.6,3.2)
+  ribbon(m,paint,0,top-length*.5,z-1.5,top-length,z+5,2.8,3.4)
+}
 
-function handle(m,end,trim,lean) {
+// The palm closes around this shell on every gun. A pinched waist and a
+// heel flare leave a sliver of the glove visible at the base of the thumb.
+function grip(m,end,lean,panel,base='ink') {
   m.at(0,0,0,lean,0,0,()=>{
-    // A pinched waist and heel flare. Different inner and outer curves
-    // leave a visible sliver of the glove at the base of the thumb.
     m.shell('carbon',[[-64,14,20],[-50,17,23],[-36,17,23],[-28,16,21,0,1],
       [-17,17,19,0,3],[3,18,22,0,3],[24,18,24,0,2],[end-9,16,23],
       [end-6,17,24],[end,18,25,0,-1]],.58)
-    plane(m,'ink',keel,[[end-3,18,25],[end,19,26],[end+4,19,27,0,-2],[end+7,17,25,0,-2]])
+    plane(m,base,keel,[[end-3,18,25],[end,19,26],[end+4,19,27,0,-2],[end+7,17,25,0,-2]],.4)
     for(const side of sides) {
-      m.shell(trim,[[-30,1,5,side*16,4],[-16,2,14,side*17,3],
+      m.shell(panel,[[-30,1,5,side*16,4],[-16,2,14,side*17,3],
         [16,1.8,18,side*18,2],[end-12,2,16,side*17,2],[end-9,1,9,side*17,4]])
-      for(let i=0;i<6;i++) ribbon(m,'ink',side*19,14,i*5-10,-8,i*5+2,1,.85)
-      coin(m,side*17,1,end-17,3,'alloy')
+      // Stippled panel: short offset cuts read as texture at arm's length.
+      for(let i=0;i<7;i++) ribbon(m,'ink',side*19,12,i*6-14,-9,i*6-5,.9,.8)
     }
-  })
-  plane(m,'graphite',edge,[[-89,6,5,0,47],[-85,9,9,0,37],[-81,8,9,0,28],
-    [-75,7,6,0,20],[-68,7,3,0,17],[-58,7,2,0,16],[-36,7,2.5,0,15],[-19,9,6,0,17]],.4)
-  plane(m,'carbon',edge,[[-54,4,1,0,25],[-47,5,3,0,26],[-40,5,5,0,29],[-32,6,13,0,40]])
-  for(const s of sides) ribbon(m,'polish',s*7,17,-66,16,-36,.75,.42)
-}
-
-function crest(m,y,z,width) {
-  m.at(0,y,z,0,0,0,()=>{
-    plane(m,'ink',edge,[[-26,8,1],[-17,width,3],[0,width,3],[3,width-3,1]],.35)
-    for (const side of sides) {
-      const x=side*(width-4)
-      plane(m,'graphite',ridge,[[-23,3,2,x,2],[-10,5,5,x,5],[0,4,5,x,5],[2,3,4,x,5]])
-      m.loft('pearl',10,[[1.6,1.48,1.48,x,5],[2.4,1.36,1.36,x,5]])
-    }
+    // Backstrap seam and the forward edge of the magazine well.
+    plane(m,'ink',edge,[[end-11,1.2,1,0,23.6],[-40,1.2,1,0,23.8]])
   })
 }
 
+// Full-size striker pistol. A two-tone steel slide rides on a polymer
+// frame with a squared trigger guard, a short rail and a beavertail that
+// stops just behind the web of the hand. The slide is the moving action.
 function pulse(m,a,b) {
-  handle(m,57,'umber',1.16)
-  // Lower silhouette sweeps up into a thin curved lip above the wrist.
-  plane(m,'graphite',keel,[[-204,6,2,0,67],[-185,12,5,0,63],[-144,14,6,0,62],
-    [-117,14,6,0,62],[-103,15,7,0,61],[-95,16,9,0,58],[-84,16,12,0,55],
-    [-30,17,12,0,53],[4,18,13,0,52],[18,16,9,0,55],[34,13,4,0,61],
-    [48,11,3,0,67],[56,8,2,0,71]],.67)
-  m.loft('ink',18,[[-226,9,9,0,78],[-223,11,11,0,78],[-178,11,11,0,78]])
-  m.loft('alloy',16,[[-224,10,10,0,78],[-221,11,11,0,78],[-202,11,11,0,78]])
-  a.at(0,78,0,0,0,0,()=>{
-    plane(a,'alloy',ridge,[[-212,10,9],[-205,13,12],[-189,15,13],[-146,15,13],
-      [-115,15,12],[-94,16,14],[-68,17,15],[17,17,15],[30,16,14],[39,12,10],[41,9,7]],.55)
-    // Pair of lengthwise flutes separated by a low, satin ridge.
-    plane(a,'graphite',ridge,[[-208,4,1,0,9],[-193,8,3,0,12],[-151,8,3,0,12],
-      [-124,6,2,0,12],[-107,3,1,0,12]])
-    plane(a,'ink',keel,[[-193,2,1,0,14],[-182,4,1,0,15],[-134,4,1,0,15],[-125,1,1,0,13]])
-    for(const s of sides) {
-      const x=s*15
-      plane(a,'graphite',edge,[[-203,.6,1,s*13],[-191,1.2,4,x,-1],
-        [-133,1.2,3.4,x,-2],[-119,1,2,x,-3],[-106,.5,.75,x,-5]])
-      ribbon(a,'polish',x,4,-189,3,-117,.65,.78)
-      ribbon(a,'polish',s*9,12,-188,12,-127,.55,.59)
-      for(let i=0;i<6;i++){
-        const z=-41+i*9
-        ribbon(a,'ink',17*s,6,z,-12,z+10,2.4,1.1)
-        ribbon(a,'polish',17*s,6,z-2,-11,z+7,.55,1.25)
-        ribbon(a,'ink',15*s,11,z-3,4,z+1,1.95,1.7)
-      }
-      coin(a,15*s,-1,23,3)
-    }
-    plane(a,'carbon',edge,[[21,11,12],[32,13,14],[41,11,12],[44,8,9]])
-    plane(a,'graphite',keel,[[42,9,9],[46,7,7]])
-    a.loft('bronze',8,[[45,3.5,3.5],[46.3,2.6,2.6]])
-    plane(a,'ink',ridge,[[-207,2,2,0,12],[-192,3,4,0,16],[-186,3,4,0,16]])
-    a.loft('mint',10,[[-187,1.35,1.5,0,17],[-185,1.35,1.5,0,17]])
-    crest(a,16,29,14)
-  })
+  grip(m,57,1.16,'carbon','steel')
+  // Frame: rail under the dust cover, then the rails under the slide and
+  // a short beavertail. It is narrower than the slide so the seam shows.
+  plane(m,'carbon',slab,[[-214,10,5,0,58.5],[-209,12,6.5,0,59.5],[-112,12,6.5,0,59.5],
+    [-104,12.4,6,0,60],[8,12.4,6,0,60],[16,12,5.2,0,59.4],[21,10.4,3.6,0,57.6],[23,8,2,0,56.4]],.5)
+  for(let i=0;i<3;i++) bar(m,'ink',0,52.6,-198+i*13,52.6,-190+i*13,1.2,10.4)
   for(const s of sides) {
-    coin(m,16*s,53,-14,4,'bronze')
-    ribbon(m,'carbon',s*17,58,-88,57,-36,3,1.1)
-    ribbon(m,'alloy',s*17,57,-62,56,-36,.95,1.5)
-    ribbon(m,'ink',s*14,62,-174,62,-118,1.6)
+    bar(m,'ink',s*12.5,56.5,-206,56.5,-116,.6,.4)
+    // Slide stop above the trigger and the takedown lever ahead of it.
+    ribbon(m,'steel',s*13,61.5,-104,62,-80,1.6,1.1)
+    ribbon(m,'steel',s*13,59,-122,60.5,-113,2.2,1)
+    coin(m,s*12.8,57,-8,2.2,'steel')
   }
-  plane(b,'graphite',ridge,[[-112,5,1,0,91],[-96,10,2.5,0,92],[-54,10,2,0,93],
-    [-38,6,1,0,93],[17,9,1.8,0,94],[24,8,1,0,94]])
-  plane(b,'ink',keel,[[-105,4,1,0,93],[-93,9,1,0,94],[-60,9,1,0,95],[-51,6,1,0,95]])
-  plane(b,'bronze',edge,[[-99,4,1,0,94],[-89,6,1,0,95],[-67,6,1,0,96],[-59,2,1,0,96]])
+  guard(m,'carbon',-112,56,21,-38,3,6.6,3.8)
+  trigger(m,-63,55,22,'ink')
+  ribbon(m,'steel',0,50,-63.6,38,-64.2,.9,1.2)
+
+  // Barrel: hidden under the slide until it runs back. The crown stands
+  // a few millimetres proud and the bore is open.
+  m.tube('steel',18,-226,-222.4,7.6,4.9,0,78)
+  rod(m,'steel',[[-222.2,7.4],[-112,7.4],[-104,9]],0,78,14)
+
+  // Slide, from the chamfered nose to the rear plate.
+  plane(a,'steel',roof,[[-222,12.4,13.2,0,83.8],[-218,13.6,15.4,0,82.4],[-214,14,16,0,82],
+    [14,14,16,0,82],[18,13.4,15.4,0,82]],.55)
+  // Rear slide plate and the striker channel behind it.
+  block(a,'carbon',roof,18,19.2,9.6,11,0,81)
+  block(a,'ink',edge,18.8,19.6,2.4,3.6,0,82)
+  for(const s of sides) {
+    // Rear and forward cocking serrations, raked very slightly forward.
+    // The rear cuts catch light on their leading edges. The front cuts
+    // stay plain ink, because the title close-up would break lit edges
+    // that thin into speckle.
+    for(let i=0;i<8;i++) {
+      bar(a,'ink',s*14,68,-17+i*4.4,88.6,-18.2+i*4.4,.7,.5)
+      bar(a,'polish',s*14,68.6,-15.7+i*4.4,88,-16.9+i*4.4,.22,.45)
+    }
+    for(let i=0;i<5;i++) bar(a,'ink',s*14,69,-201+i*4.4,88.6,-202.2+i*4.4,.7,.5)
+    // Highlights along the top flat and down the chamfered shoulder.
+    bar(a,'polish',s*7.6,98.05,-212,98.05,15,.3,.5)
+    bar(a,'polish',s*13.58,91.6,-213,91.6,14,.3,.45)
+    bar(a,'ink',s*14,66.4,-214,66.4,14,.5,.5)
+  }
+  // Ejection port with the barrel hood squared off inside it.
+  plane(a,'ink',port,[[-121,14,16,0,82],[-66,14,16,0,82]])
+  bar(a,'polish',14.3,86.4,-120,86.4,-67,.25,.4)
+  block(a,'steel',slab,-117,-72,5.4,1.2,3.4,97.9)
+  block(a,'ink',edge,-118,-114,5.6,1.4,3.4,98.2)
+  // Rear sight: a dovetailed block with a square notch and two dots.
+  block(a,'ink',slab,1,12,8,2.2,0,99.4)
+  for(const s of sides) {
+    block(a,'ink',slab,1,12,2.7,4.6,s*5.4,102.6)
+    a.loft('pearl',8,[[11.9,1.2],[12.4,1.2]].map(([z,r])=>[z,r,r,s*5.4,103.5]))
+  }
+  // Front sight post with a white face.
+  block(a,'ink',slab,-212,-204,1.9,4.2,0,101.4)
+  a.loft('pearl',8,[[-204.2,1.2,1.2,0,103],[-203.6,1.2,1.2,0,103]])
+  // Extractor on the right flank of the port, moving with its slide.
+  block(b,'steel',edge,-112,-72,.9,2.4,14.3,88)
+  coin(b,14.4,88,-70,1.4,'steel')
 }
 
+// Roller-delayed submachine gun. Pressed receiver, cocking tube over the
+// barrel with a hooded front post, slim tapered handguard, a 30-round
+// magazine that curves forward and a two-strut retractable stock.
 function stream(m,a,b) {
-  handle(m,60,'suede',1.21)
-  // Long trestle with an open triangle through the middle and a soft cap.
+  grip(m,60,1.21,'carbon','steel')
+  // Receiver tube with its pressed flank rib and an end cap.
+  plane(m,'steel',roof,[[-152,18,24,0,84],[-146,19,25,0,84],[104,19,25,0,84],
+    [110,18,23.6,0,84.4]],.55)
+  m.loft('carbon',16,[[109,16.4,21],[114,16,20.4],[117,13,16]].map(([z,w,h])=>[z,w,h,0,85]),.4)
   for(const s of sides) {
-    ribbon(m,'graphite',s*16,74,34,58,221,6,4)
-    ribbon(m,'alloy',s*16,57,40,16,208,3.6,3.3)
-    ribbon(m,'carbon',s*16,59,79,65,124,5,3)
-    ribbon(m,'carbon',s*16,29,174,43,205,7,3)
-    coin(m,s*18,58,42,5,'alloy')
-    coin(m,s*18,40,202,5,'alloy')
+    bar(m,'ink',s*19,92,-140,92,98,1.2,.7)
+    bar(m,'polish',s*10.2,109.05,-144,109.05,104,.3,.5)
+    bar(m,'ink',s*19,70,-140,70,-102,.8,.6)
+    coin(m,s*19,74,-76,2.6,'steel')
+    coin(m,s*19,74,8,2.6,'steel')
   }
-  m.loft('hide',14,[[58,8,3,0,75],[88,19,9,0,76],[104,20,10,0,76],
-    [158,20,10,0,70],[187,17,6,0,65],[193,13,4,0,64]])
-  plane(m,'graphite',ridge,[[192,13,12,0,33],[206,17,25,0,38],[215,19,42,0,29],[226,20,45,0,26]],.63)
-  plane(m,'hide',edge,[[224,19,43,0,26],[234,19,43,0,25],[238,16,33,0,31]])
-  plane(m,'graphite',keel,[[-171,13,7,0,54],[-158,19,14,0,49],[-115,20,16,0,48],
-    [-92,18,12,0,50],[-72,16,8,0,57],[-26,17,12,0,46],[39,19,12,0,49],[59,13,4,0,60]],.65)
-  m.at(0,34,-125,1.74,0,0,()=>{
-    // Vary the curvature and flange width along the arc.
-    m.shell('carbon',[[-13,15,21],[5,16,22],[28,15,22],[48,15,21,0,1],
-      [74,15,21,0,6],[91,15,21,0,12],[104,15,21,0,20],[120,16,21,0,31]],.72)
-    plane(m,'graphite',keel,[[113,16,22,0,26],[120,19,25,0,31],[126,18,25,0,36]])
-    for (const s of sides) {
-      for(const side of [-7,5]) {
-        plane(m,'ink',edge,[[8,.9,2,s*15,side],[42,1,3,s*15,side+1],[73,1,3,s*15,side+6],
-          [92,1,3,s*15,side+13],[111,.6,1.8,s*15,side+24]])
-      }
-      ribbon(m,'alloy',s*16,-21,3,-21,36,1.6)
+  // Ejection port, then the bolt carrier and bolt head that cycle inside.
+  block(m,'ink',edge,-136,-82,1.2,8.2,18.8,95)
+  block(a,'steel',edge,-133,-105,1.2,6.2,19.6,95)
+  block(b,'steel',edge,-111.4,-104,1.4,3.6,20.4,95)
+  // Front trunnion, cocking tube and the hooded front sight.
+  rod(m,'steel',[[-284,12],[-152,12]],0,106,16,.4)
+  m.loft('steel',12,[[-298,13,10,0,98],[-284,14,11.4,0,98],[-276,14,11.4,0,98]],.4)
+  m.tube('steel',14,-296,-286,13,10.2,0,124,true)
+  block(m,'steel',edge,-292,-286,4,7,0,110.5)
+  block(m,'ink',edge,-292.4,-289,.9,6,0,118)
+  // Cocking lever out of its slot on the left, angled up, with a knob.
+  bar(m,'ink',-12.5,104,-250,104,-168,1,1.2)
+  m.at(-6.7,106,-238,-.5,-half,0,()=>{
+    rod(m,'steel',[[0,2.6],[17,2.2]],0,0,8)
+    rod(m,'carbon',[[15,4.6],[17,5.4],[24,5.4],[25.4,4.6]],0,0,10,.35)
+  })
+  // Barrel stub with three locking lugs and an open crown.
+  m.tube('steel',18,-318,-300,9.8,5.8,0,81)
+  rod(m,'steel',[[-300.2,9.8],[-284,9.8]],0,81,18)
+  for(let i=0;i<3;i++) m.at(0,81,-306,0,0,i*Math.PI*2/3+half,()=>block(m,'steel',edge,0,8,2.6,3,0,11.4))
+  // Slim handguard, deeper at the receiver, with finger grooves.
+  const handguard=[[-268,14.6,14.6,0,77],[-262,17,17.2,0,76],[-232,18,19,0,75],
+    [-180,19,22,0,73.6],[-156,19,22.4,0,73.4],[-152,18,21.4,0,73.6]]
+  plane(m,'carbon',stock,handguard,.55)
+  // Finger grooves across the flat of each flank.
+  for(let i=0;i<7;i++) {
+    const z=-252+i*13,k=handguard.findIndex(r=>r[0]>=z),a=handguard[k-1],c=handguard[k]
+    const [w,h,y]=[1,2,4].map(n=>a[n]+(c[n]-a[n])*(z-a[0])/(c[0]-a[0]))
+    for(const s of sides) bar(m,'ink',s*(.98*w+.2),y-.5*h,z,y+.4*h,z,.9,.6)
+  }
+  // Magazine well with a flared mouth and the paddle release behind it.
+  plane(m,'steel',slab,[[-152,14,10,0,52],[-148,15,11,0,51],[-98,15,11,0,51],[-94,14,10,0,52]],.45)
+  plane(m,'steel',edge,[[-152,14.6,2.4,0,41.6],[-94,14.6,2.4,0,41.6]])
+  ribbon(m,'carbon',0,46,-90,32,-86,2.2,7)
+  // Thirty rounds in a magazine that sweeps forward towards the muzzle.
+  m.at(0,44,-124,half,0,0,()=>{
+    const curve=d=>[0,-1.2,-4.8,-10.8,-19.2,-29.6][d]
+    plane(m,'steel',crown,[0,32,64,96,128,158].map((z,d)=>[z,12.8,17,0,curve(d)]),.5)
+    for(const s of sides) {
+      plane(m,'ink',edge,[0,32,64,96,128,150].map((z,d)=>[z+4,.9,2.4,s*13,curve(d)-6]))
+      plane(m,'polish',edge,[0,32,64,96,128,150].map((z,d)=>[z+6,.4,.8,s*13,curve(d)+7]))
     }
   })
-  m.at(0,81,0,0,0,0,()=>{
-    m.loft('carbon',18,[[-318,10],[-314,13],[-280,13],[-267,9],[-222,9]],.5)
-    m.loft('graphite',16,[[-314,13],[-311,13],[-310,11],[-297,11],[-294,13],[-291,13]])
-    m.loft('ink',16,[[-262,12],[-252,19],[-176,23],[-145,18]])
-    for(let j=0;j<5;j++) plane(m,j===0?'bronze':'graphite',edge,[[-249+j*14,17,17],
-      [-246+j*14,21,21],[-240+j*14,22,22],[-236+j*14,19,19]])
-    for (const s of sides) {
-      plane(m,'carbon',keel,[[-169,1,2,19*s,-3],[-148,2,7,22*s,-2],
-        [-85,1.5,6,22*s,-2],[-46,2,6,21*s,-2],[-24,.6,2,21*s,-4]])
-      ribbon(m,'bronze',s*24,-3,-126,-3,-80,.82,.6)
-      ribbon(m,'glass',s*22,-12,-144,-12,-51,.61,.85)
-      coin(m,s*21,-4,-21,5)
-      coin(m,s*21,-5,19,3)
-      for(let i=0;i<5;i++)ribbon(m,'ink',s*21,5,-161+i*12,14,-155+i*12,2.25,1.5)
-    }
-    plane(m,'graphite',ridge,[[-228,7,2,0,17],[-208,11,6,0,19],
-      [-175,12,6,0,20],[-82,14,3,0,23],[25,11,3,0,23],[53,7,1,0,21]])
-    for(let z=-201;z<31;z+=13)plane(m,'carbon',edge,[[z,11,2,0,26],[z+7,11,2,0,26]])
-    crest(m,27,39,16)
-    crest(m,26,-188,13)
-    plane(m,'ink',keel,[[50,17,17],[57,16,16],[68,11,13]])
-    plane(m,'graphite',ridge,[[66,13,12],[69,11,11]])
-    plane(m,'carbon',keel,[[68,8,8],[72,7,7]])
-    ribbon(m,'bronze',0,1,72,-3,72,1,3)
+  m.at(0,-112,-153.2,half-.21,0,0,()=>{
+    plane(m,'carbon',slab,[[0,12.6,18.6],[6,12.6,18.6],[9,11,17]],.4)
   })
-  plane(a,'alloy',ridge,[[-195,14,15],[-165,22,22],[-109,22,22],[-87,21,21],
-    [-72,21,22],[32,21,22],[59,17,17],[65,12,15]].map(([z,x,y])=>[z,x,y,0,81]),.6)
-  plane(b,'graphite',edge,[[-83,2,3,-22,71],[-74,4,4,-22,72],[-42,3,3,-22,73],[-35,1,1,-21,73]])
-  b.loft('bronze',10,[[-61,3,3,-26,72],[-52,3,3,-26,72]])
+  // Trigger housing, guard and ambidextrous selector.
+  plane(m,'carbon',slab,[[-92,13.8,6,0,55],[-86,14.4,7,0,54],[14,14.4,7,0,54],[22,13,5.6,0,55]],.45)
+  guard(m,'carbon',-92,52,19.5,-35,3,6.4,3.6)
+  trigger(m,-60,52,22,'ink')
+  for(const s of sides) {
+    coin(m,s*14.4,56,-6,3.4,'steel')
+    ribbon(m,'steel',s*15.4,56,-6,61,-22,2,1.2)
+    coin(m,s*14.4,55,-86,2.4,'steel')
+  }
+  // Drum rear sight between protective ears.
+  block(m,'steel',slab,58,98,9,3,0,110.5)
+  m.at(0,119,78,0,half,0,()=>{
+    m.loft('steel',14,[[-10.5,10.5],[10.5,10.5]],.4)
+    m.loft('ink',14,[[-11,4],[11,4]])
+  })
+  for(const s of sides) plane(m,'steel',edge,[[64,1.4,6,s*13.6,113],[74,1.6,10,s*13.6,117],
+    [92,1.4,10,s*13.6,117],[98,1.2,6,s*13.6,113]])
+  // Retractable stock: two flat struts from channels in the receiver to a
+  // hooked butt plate with a rubber face.
+  for(const s of sides) {
+    bar(m,'steel',s*20.4,98,48,98,206,4,2.5)
+    bar(m,'ink',s*20.4,98,42,98,110,.6,1.6)
+    coin(m,s*20.6,98,200,3,'steel')
+  }
+  plane(m,'carbon',slab,[[196,22,9,0,100],[210,22,9,0,100]],.45)
+  // Hooked butt plate, concave towards the shoulder.
+  m.at(0,136,206,half,0,0,()=>{
+    const bow=[3,0,-2.4,-3,-2.4,0,4]
+    plane(m,'carbon',stock,[0,12,40,70,100,124,132].map((d,i)=>[d,21,8.6,0,bow[i]]),.5)
+    plane(m,'ink',stock,[2,12,40,70,100,124,130].map((d,i)=>[d,19,2.4,0,bow[i]+8.8]))
+  })
 }
 
+// Pump shotgun in a police fit. A deep steel receiver with a shell
+// carrier on its left flank, a heavy barrel under a vented heat shield,
+// the magazine tube below it, a ribbed walnut slide on the tube and a
+// fixed walnut stock that runs straight back to a raked rubber pad. The
+// pump, its action bars and the bolt are the moving action. Girth is
+// pushed past the real gun so it still reads as a heavy weapon end-on.
 function scatter(m,a,b) {
-  handle(m,43,'walnut',1.07)
-  // Flow an uninterrupted pair of reflective steel lines into the dark
-  // centre section. The wooden underside curls up to meet the glove.
-  m.at(0,87,0,0,0,0,()=>{
-    for(const s of sides) {
-      m.loft('graphite',20,[[-565,10],[-558,12],[-551,11],[-334,12],[-223,14],[-157,15]].map(([z,r])=>[z,r,r,14*s]),.53)
-      m.loft('alloy',20,[[-562,11],[-558,12],[-555,12]].map(([z,r])=>[z,r,r,14*s]))
-      m.loft('polish',6,[[-538,.43,.31,s*14,11.3],[-319,1.1,.78,s*14,11.9],[-212,.75,.7,s*14,14]])
-    }
-    plane(m,'carbon',ridge,[[-563,3,2,0,6],[-399,4,3,0,8],[-228,5,4,0,9],[-161,8,6,0,10]])
-    m.loft('brass',10,[[-545,2,2,0,10],[-541,2,2,0,10]])
-    m.loft('umber',18,[[-391,11,4,0,-11],[-370,24,12,0,-14],[-344,31,14,0,-18],[-304,36,18,0,-19],
-      [-267,37,17,0,-19],[-246,37,15,0,-18],[-215,34,13,0,-17],[-193,24,8,0,-14]],.62)
-    for(const s of sides) {
-      plane(m,'walnut',keel,[[-365,1,1,24*s,-15],[-339,3,4,30*s,-17],[-309,3,6,34*s,-18],
-        [-268,3,6,35*s,-18],[-234,3,4,34*s,-18],[-220,1,1,33*s,-17]])
-      for(let i=0;i<6;i++)ribbon(m,'umber',s*38,-13,-302+i*10,-23,-293+i*10,1,.94)
-      ribbon(m,'bronze',s*32,-9,-325,-9,-244,.89,.89)
-    }
-    m.loft('bronze',16,[[-219,34,14,0,-15],[-215,35,15,0,-15],[-212,33,14,0,-15]])
-  })
-  plane(a,'alloy',keel,[[-209,26,14,0,81],[-182,33,21,0,76],[-164,33,25,0,73],
-    [-150,32,27,0,71],[-129,30,26,0,70],[-94,24,22,0,71],[-72,22,21,0,71],
-    [9,21,23,0,69],[45,18,20,0,67],[59,15,16,0,63]],.64)
-  for (const s of sides) {
-    coin(a,s*32,71,-166,10,'bronze')
-    coin(a,s*23,68,-82,4,'bronze')
-    plane(a,'graphite',edge,[[-156,2,3,s*31,77],[-142,2,6,s*30,73],[-102,1.6,5,s*25,69],[-88,.6,2,s*23,66]])
-    plane(a,'bronze',ridge,[[-148,1,1,s*32,77],[-138,1,1,s*32,75],[-93,1,1,s*24,70]])
-    a.loft('graphite',16,[[-225,14,14,s*14,87],[-189,15,15,s*14,87],[-146,15,15,s*14,84],[-104,11,11,s*13,82]])
-    ribbon(a,'graphite',s*19,77,-76,68,34,3,2)
-    ribbon(a,'brass',s*21,76,-68,74,-39,.63,.63)
-  }
-  plane(b,'graphite',ridge,[[-196,4,2,0,98],[-150,11,5,0,98],[-115,10,5,0,96],
-    [-65,9,4,0,93],[-17,9,3,0,93],[24,8,3,0,90],[45,5,2,0,85]])
-  b.loft('bronze',10,[[-122,2,2,0,100],[-76,4,1,0,97],[-9,4,2,0,96],[19,2,1,0,94]])
-  // Curved cheek line rolls down to a concave fan, with a bookmatched
-  // veneer on each side and a dark separation at the heel.
-  plane(m,'graphite',keel,[[9,21,24,0,67],[33,21,24,0,66],[49,20,23,0,65],[58,19,22,0,64]])
-  plane(m,'bronze',keel,[[54,19,22,0,64],[57,19.3,22.4,0,64],[59,18.3,21.4,0,64]])
-  m.loft('umber',20,[[48,16,17,0,64],[59,18,20,0,64],[71,18,21,0,62],
-    [98,17,21,0,55],[121,16,21,0,45],[148,18,20,0,39],[164,21,22,0,38],
-    [206,22,28,0,36],[242,22,37,0,30],[266,21,43,0,28]],.65)
-  m.loft('carbon',18,[[253,22,42,0,29],[259,23,44,0,28],[264,23,44,0,28],[269,22,43,0,28],[273,20,40,0,28]])
-  m.loft('bronze',18,[[258,23.1,44.1,0,28],[260,23.1,44.1,0,28]])
+  grip(m,43,1.07,'walnut','steel')
+  // Receiver: flat flanks, rounded top sloping down into the stock.
+  plane(m,'steel',roof,[[-180,18.4,32,0,74],[-174,19.6,34,0,75],[-8,19.6,34,0,75],
+    [14,19.6,32.6,0,73.6],[22,19,30,0,71.4]],.6)
   for(const s of sides) {
-    plane(m,'walnut',edge,[[59,1,2,s*17,65],[68,1.3,7,s*17,63],[96,1.6,6,s*16,54],
-      [118,1.3,4,s*15,45],[139,1,1,s*17,39]])
-    plane(m,'walnut',ridge,[[154,.7,1,s*19,40],[177,1.5,5,s*20,43],
-      [213,1.8,10,s*21,42],[240,1.8,15,s*21,37],[249,1.4,11,s*21,37]])
-    ribbon(m,'bronze',s*22,39,190,27,242,.91,.86)
+    bar(m,'polish',s*10.58,109.05,-172,109.05,-8,.3,.5)
+    coin(m,s*19.6,50,-96,3,'steel')
+    coin(m,s*19.6,50,-22,3,'steel')
   }
+  // Ejection port on the right and the loading port underneath.
+  block(m,'ink',edge,-152,-78,1.2,10,19.2,88)
+  block(m,'ink',edge,-148,-64,13,1.2,0,41.4)
+  // Six spare shells in a carrier on the left flank, brass heads down.
+  plane(m,'carbon',slab,[[-164,1.6,22,-21,74],[-36,1.6,22,-21,74]],.4)
+  for(let i=0;i<6;i++) {
+    const z=-150+i*21.6
+    m.at(-30.4,74,z,-half,0,0,()=>{
+      rod(m,'brass',[[-31,9.4],[-29.6,10.2],[-25,10.2],[-23.6,9.6]],0,0,14)
+      rod(m,'carbon',[[-23.8,9.2],[19,9.2],[21,8.2]],0,0,14,.35)
+      rod(m,'ink',[[20.8,5.4],[21.4,5.4]],0,0,10)
+    })
+  }
+  // Bolt face in the port and the action bars along the magazine tube.
+  block(b,'steel',edge,-150,-118,1.2,8,20,88)
+  for(const s of sides) bar(a,'steel',s*12.6,58,-212,58,-150,1.4,1.4)
+  // Trigger plate, guard and cross-bolt safety.
+  guard(m,'steel',-104,46,18,-38,2,6,3)
+  trigger(m,-64,46,22,'ink')
+  for(const s of sides) rod(m,'ink',[[-40,3],[-37,3]],s*14,44)
+  // Barrel: a heavy 12-gauge tube with a bead and a wide, open bore.
+  m.tube('steel',24,-565,-520,15.6,11.6,0,87)
+  rod(m,'steel',[[-520.2,15.6],[-182,15.6],[-176,17.4]],0,87,24,.55)
+  rod(m,'pearl',[[-559,2.4],[-554,2.4]],0,104.8,10)
+  m.loft('steel',10,[[-562,2.2,2.2,0,102],[-551,2.6,1.4,0,102]])
+  // Vented heat shield over the barrel, standing off it on two bands.
+  const shield=[]
+  for(let i=0;i<=8;i++) {
+    const t=(.12+.76*i/8)*Math.PI
+    shield.push([Math.cos(t),Math.sin(t)])
+  }
+  for(let i=8;i>=0;i--) shield.push([shield[i][0]*.88,shield[i][1]*.88])
+  plane(m,'steel',shield,[[-452,21.4,21.4,0,87],[-446,22.4,22.4,0,87],[-200,22.4,22.4,0,87],
+    [-194,21.4,21.4,0,87]],.5)
+  for(const z of [-438,-214]) rod(m,'steel',[[z,19.6],[z+8,19.6]],0,87,20)
+  // Two rows of slots down each shoulder, and lit edges along the crown.
+  for(const s of sides) for(const [t,o] of [[.36,0],[.2,10]]) {
+    const c=Math.cos(t*Math.PI),n=Math.sin(t*Math.PI)
+    for(let i=0;i<9;i++) {
+      const z=-428+o+i*25
+      m.at(s*c*22.5,87+n*22.5,z,0,0,-s*(half-t*Math.PI),()=>block(m,'ink',edge,0,13,2.2,.8))
+    }
+  }
+  for(const s of sides) {
+    const t=.62*Math.PI
+    bar(m,'polish',s*Math.cos(t)*22.6,87+Math.sin(t)*22.6,-444,87+Math.sin(t)*22.6,-202,.4,.5)
+  }
+  // Magazine tube with its cap and a clamp to the barrel.
+  rod(m,'steel',[[-470,13.2],[-178,13.2]],0,58,20,.45)
+  rod(m,'carbon',[[-494,13.6],[-492,15.2],[-472,15.2],[-470,14]],0,58,20,.45)
+  for(let i=0;i<5;i++) rod(m,'ink',[[-489+i*3.6,15.5],[-487.6+i*3.6,15.5]],0,58,20)
+  plane(m,'steel',edge,[[-466,10.4,25,0,72],[-454,10.4,25,0,72]],.4)
+  coin(m,10.8,72,-460,2.4,'steel')
+  // Ribbed pump.
+  plane(a,'walnut',crown,[[-372,19,17,0,62],[-366,22.6,20,0,62],[-214,22.6,20,0,62],
+    [-208,20,18,0,63]],.55)
+  for(let i=0;i<11;i++) {
+    const z=-356+i*13.4
+    plane(a,'ink',crown,[[z,23,20.4,0,61.6],[z+3,23,20.4,0,61.6]])
+  }
+  for(const s of sides) ribbon(a,'polish',s*19,78,-362,78,-214,.35,.6)
+  // Stock: the comb continues the receiver line, the toe drops to a raked
+  // pad. Its wrist sits behind the pistol grip, leaving room for the web.
+  const butt=[[18,18.4,30,0,72],[30,16.4,27,0,74],[70,16.8,28,0,72],
+    [130,19.4,36,0,62],[200,21.8,47,0,50],[262,23.2,57,0,39.5],[288,23.6,60,0,36]]
+  plane(m,'walnut',stock,butt,.62)
+  m.at(0,36,290,-.06,0,0,()=>{
+    plane(m,'ink',stock,[[-4,23.2,59.6],[10,23.6,60],[18,22.6,58.4]],.5)
+    for(let i=0;i<3;i++) plane(m,'carbon',stock,[[i*4,23.8,60.4],[i*4+1.4,23.8,60.4]])
+  })
+  rod(m,'steel',[[244,3],[250,3]],0,-13.6,10)
+  for(const s of sides) {
+    seam(m,'polish',butt,s*.86,.84,30,276,.5,.6)
+    coin(m,s*17.8,80,48,2.4,'steel')
+  }
+  // Ghost-ring rear sight and the tang safety slot.
+  m.tube('steel',12,-8,-2,7.4,4.8,0,116,true)
+  block(m,'steel',slab,-12,2,4,4,0,109.5)
 }
 
+// Bolt-action rifle. A round action on a rail under a 30 mm scope, a
+// fluted free-floated barrel with a brake, a detachable box magazine
+// and a thumbhole stock. The bolt handle and shroud are the moving action.
 function lance(m,a,b) {
-  handle(m,45,'carbon',1.15)
-  m.at(0,81,0,0,0,0,()=>{
-    m.loft('graphite',18,[[-768,9],[-761,14],[-715,14],[-709,11],[-691,9],[-478,10],[-432,14],[-391,15]],.41)
-    for (let i=0;i<3;i++)m.loft('ink',16,[[-751+i*12,14.4],[-745+i*12,14.4]])
-    m.loft('carbon',16,[[-495,10],[-478,18],[-451,18],[-409,16]])
-    m.loft('alloy',16,[[-478,18.6],[-474,18.6]])
-    // Interrupted upper shell, with shadow slots running up both edges.
-    plane(m,'graphite',ridge,[[-463,12,13],[-439,18,16],[-257,20,17],[-213,20,16],[-137,19,15]],.5)
-    plane(m,'alloy',keel,[[-439,10,11,0,-7],[-411,18,14,0,-11],[-364,22,16,0,-18],[-305,23,20,0,-19],
-      [-233,22,18,0,-19],[-187,21,16,0,-18],[-121,17,13,0,-20],[-97,12,7,0,-24]],.53)
-    for (const s of sides) {
-      plane(m,'carbon',edge,[[-403,1,1,17*s,-11],[-357,3,9,20*s,-12],[-228,3,10,20*s,-14],[-187,1,2,21*s,-14]])
-      for(let i=0;i<6;i++)ribbon(m,'alloy',s*23,-20,-350+i*19,-6,-337+i*19,3.1,1.1)
-      ribbon(m,'bronze',s*18,4,-389,4,-234,1,.9)
-      coin(m,s*21,-17,-190,4)
-      // Split rear outline, with an open triangular reveal in profile.
-      ribbon(m,'carbon',s*14,1,37,-16,224,10,4)
-      ribbon(m,'graphite',s*15,-29,18,-46,245,5,4)
-      ribbon(m,'carbon',s*16,-33,41,-3,85,4,3.5)
-      ribbon(m,'alloy',s*17,-9,77,-17,197,1,1.7)
-      coin(m,s*17,-11,188,4)
-    }
-    m.loft('hide',14,[[55,13,5,0,0],[74,17,10,0,3],[104,19,11,0,2],[155,19,11,0,-6],[188,17,10,0,-9],[208,14,4,0,-10]])
-    plane(m,'graphite',ridge,[[187,15,8,0,-21],[202,18,25,0,-28],[219,19,37,0,-32],
-      [246,19,44,0,-31],[255,17,44,0,-31]],.65)
-    plane(m,'carbon',edge,[[250,20,46,0,-31],[258,20,46,0,-32],[264,16,43,0,-32]])
-    m.at(0,-35,-125,1.77,0,0,()=>{
-      plane(m,'carbon',keel,[[-17,14,27],[6,16,27],[43,16,27],[50,15,26]],.53)
-      plane(m,'graphite',edge,[[41,16,27],[45,18,28],[51,18,27]])
-      for (const s of sides)for(const dy of [-11,2,15])ribbon(m,'ink',16*s,dy,6,dy,39,2.5)
-    })
+  grip(m,45,1.15,'carbon','steel')
+  // Action, recoil lug, rail and the bolt shroud behind it.
+  rod(m,'steel',[[-218,18.6],[-214,19.6],[0,19.6],[4,18.6]],0,81,24,.5)
+  plane(m,'steel',slab,[[-206,11,5,0,103],[6,11,5,0,103]],.4)
+  for(let i=0;i<15;i++) block(m,'ink',edge,-202+i*14,-198+i*14,11.4,1.2,0,107)
+  for(const s of sides) ribbon(m,'polish',s*13.9,94.9,-212,94.9,0,.35,.6)
+  block(m,'ink',edge,-118,-48,1.2,9.4,19.2,88)
+  // Moving bolt: body in the port, shroud at the back, handle on the right.
+  rod(a,'steel',[[-114,8.4],[-52,8.4]],12,88,12)
+  for(let i=0;i<3;i++) block(a,'ink',edge,-108+i*16,-102+i*16,1.6,1.1,20,88)
+  rod(a,'steel',[[2,16.4],[22,15.8],[30,12],[33,7]],0,81,18,.45)
+  a.at(14,82,12,.52,half,0,()=>{
+    a.loft('steel',10,[[0,5.6],[24,4.2],[32,4]].map(([z,r])=>[z,r,r,0,0]))
+    a.loft('carbon',14,[[30,6],[33,10],[40,11.6],[47,10],[50,6]],.45)
   })
-  plane(a,'graphite',ridge,[[-185,18,16,0,78],[-159,22,22,0,75],[-125,23,24,0,74],
-    [-73,21,24,0,74],[5,21,25,0,73],[45,20,20,0,75],[64,14,16,0,78]],.58)
-  plane(a,'alloy',keel,[[-115,16,8,0,52],[-48,18,9,0,49],[37,16,8,0,52]])
-  for(const s of sides) {
-    coin(a,s*21,64,-23,5)
-    ribbon(a,'ink',s*22,80,-120,80,-24,5,1.45)
+  // Free-floated heavy barrel with flutes and a two-port brake.
+  rod(m,'steel',[[-698,13.8],[-540,14.6],[-300,17.4],[-232,18.2],[-218,18.2]],0,81,24,.5)
+  for(let i=0;i<6;i++) {
+    const t=i*Math.PI/3+Math.PI/6
+    m.at(0,81,0,0,0,t,()=>plane(m,'ink',edge,[[-560,.6,1.6,14.9],[-548,1,1.8,15.1],
+      [-320,1,1.8,17.4],[-308,.6,1.6,17.5]]))
   }
-  b.loft('alloy',14,[[-75,5,5,-23,81],[8,6,6,-23,81]])
-  ribbon(b,'graphite',-29,81,-12,54,28,4,7)
-  b.loft('carbon',12,[[18,6,6,-30,52],[25,10,10,-30,52],[32,9,9,-30,52],[37,6,6,-30,52]])
-  // Slightly recessed smoked glass with a bevelled metal lip.
-  m.at(0,132,0,0,0,0,()=>{
-    for(const z of [-154,-53]) {
-      plane(m,'carbon',keel,[[z-12,19,11,0,-28],[z+12,19,11,0,-28]])
-      m.loft('graphite',16,[[z-9,18],[z+9,18]])
-      coin(m,-18,-21,z,5)
+  m.tube('steel',24,-768,-700,18.6,7.6,0,81)
+  rod(m,'steel',[[-700.2,18.6],[-694,16.4],[-690,14]],0,81,24)
+  for(const s of sides) for(const z of [-756,-736,-716]) block(m,'ink',edge,z,z+11,2,10.2,s*17.9,81)
+  // Stock: forend and centre section bedded around the action.
+  const forend=[[-478,15,10,0,64],[-470,22,17,0,65.6],[-446,25,21,0,66],
+    [-230,26,23,0,66],[-200,26,23,0,66],[-40,26,23,0,66],[-8,25,22,0,67]]
+  plane(m,'carbon',stock,forend,.6)
+  for(const s of sides) {
+    seam(m,'polish',forend,s*.86,.84,-440,-40,.5,.7)
+    bar(m,'ink',s*26,62,-432,62,-252,1,.8)
+    for(let i=0;i<4;i++) bar(m,'ink',s*26,70,-420+i*40,80,-412+i*40,1.4,.8)
+    coin(m,s*26.4,74,-180,3)
+    coin(m,s*26.4,74,-26,3)
+  }
+  rod(m,'steel',[[-446,4],[-436,4]],0,40,10)
+  // Skeleton butt: a comb bar from the action, a vertical butt and a
+  // lower bar from the heel of the grip close one rigid frame around
+  // the thumbhole. The cheek riser stands on two posts.
+  const comb=[[-10,24,15,0,88],[30,22.4,14,0,90],[110,21.6,14,0,91],[230,22.6,15,0,92],[254,23.6,16,0,92]]
+  plane(m,'carbon',stock,comb,.55)
+  plane(m,'carbon',stock,[[28,18.4,11,0,-34],[60,19.4,10,0,-37],[220,20.6,10,0,-38],[254,21.6,11,0,-38]],.55)
+  plane(m,'carbon',slab,[[248,18,74,0,34],[254,23,78,0,34],[270,24,78,0,34]],.5)
+  for(let i=0;i<3;i++) plane(m,i%2 ? 'steel' : 'ink',slab,[[269.8+i*5,24,78,0,34],[275.2+i*5,24,78,0,34]])
+  plane(m,'ink',slab,[[285,24,78,0,34],[296,23,76,0,34],[299,20,72,0,34]],.5)
+  plane(m,'carbon',stock,[[100,16.4,5,0,116],[112,19.6,8,0,117],[222,19.6,8,0,117],[234,16.4,5,0,116]],.45)
+  for(const z of [136,200]) m.at(0,104,z,-half,0,0,()=>rod(m,'steel',[[0,4.8],[9,4.8]],0,0,10))
+  // Fillets where the bars meet the butt.
+  ribbon(m,'carbon',0,79,220,60,252,6,18.6)
+  ribbon(m,'carbon',0,-27,220,-8,252,6,17.6)
+  for(const s of sides) {
+    coin(m,s*23.2,92,196,2.6,'steel')
+    seam(m,'polish',comb,s*.86,.84,0,240,.5,.6)
+  }
+  // Detachable box magazine and the guard behind it.
+  plane(m,'steel',slab,[[-176,15,24,0,26],[-170,16,26,0,26],[-96,16,26,0,26],[-90,15,24,0,26]],.5)
+  plane(m,'ink',slab,[[-178,16.6,2,0,-1.6],[-88,16.6,2,0,-1.6]])
+  for(const s of sides) bar(m,'ink',s*16,4,-160,32,-160,.7,.6)
+  guard(m,'steel',-84,44,20,-38,3,6.4,3)
+  trigger(m,-62,44,20,'ink')
+  // Scope: bell, tube, saddle with turrets, eyepiece and two rings.
+  m.at(0,134,0,0,0,0,()=>{
+    for(const z of [-168,-44]) {
+      plane(m,'steel',slab,[[z-8,10,11.4,0,-25.4],[z+8,10,11.4,0,-25.4]],.4)
+      rod(m,'steel',[[z-8,19.8],[z+8,19.8]],0,0,24,.4)
+      coin(m,20,-4,z,2.2,'steel')
     }
-    m.loft('graphite',24,[[-292,28],[-282,30],[-242,30],[-210,28],[-176,16],[-161,14],[-40,14],[-17,20],[22,21],[31,19]],.48)
-    m.loft('carbon',24,[[-291,30],[-276,31],[-253,31],[-248,30]])
-    m.loft('bronze',24,[[-253,31.1],[-249,31.1]])
-    m.at(0,17,-104,-half,0,0,()=>m.loft('carbon',14,[[-10,10],[7,13],[11,12]]))
-    m.at(-17,0,-104,0,-half,0,()=>m.loft('alloy',14,[[-9,11],[6,11],[10,10]]))
-    for(let i=0;i<8;i++)m.loft('carbon',20,[[-13+i*4,21],[-11+i*4,22],[-9+i*4,21]])
-    m.loft('bronze',24,[[19,21],[21,21]])
-    m.loft('ink',24,[[19,21],[28,21],[32,19]])
-    m.loft('alloy',24,[[30,19],[32.2,18]])
-    m.loft('iris',24,[[32.3,16.6],[33.1,11],[33.6,6],[33.8,1]])
-    m.at(-5,8,33,0,0,-.41,()=>m.loft('nickel',10,[[0,5,1.24],[1,5,.88]]))
+    // The bell keeps the service radius: it sets the dropped prop's
+    // collision box, which the campaign's deterministic runs depend on.
+    m.loft('steel',24,[[-334,26],[-330,28],[-292,28],[-262,17.4],[-30,17.4],[-10,19.6],[10,22.6],[36,22.6],[40,20.4]],.5)
+    m.loft('ink',24,[[-322,28.4],[-318,28.4]])
+    m.loft('iris',24,[[-334.6,22],[-333.9,22]])
+    m.loft('iris',24,[[40.4,15],[41,15]])
+    m.at(0,17.4,-104,-half,0,0,()=>{
+      m.loft('steel',16,[[-2,11],[7.2,11],[9.6,9]],.4)
+      for(let i=0;i<2;i++) m.loft('ink',16,[[2+i*3,11.4],[3+i*3,11.4]])
+    })
+    m.at(17.4,0,-104,0,half,0,()=>m.loft('steel',16,[[-2,10],[14,10],[17,8]],.4))
+    m.at(-17.4,0,-104,0,-half,0,()=>m.loft('steel',16,[[-2,12],[7.6,12],[10.6,10]],.4))
+    plane(m,'carbon',edge,[[-130,19.4,19.4],[-80,19.4,19.4]])
   })
 }
 
 const profiles={pulse,stream,scatter,lance}
+// The flat flanks of real slides and receivers would print as solid ink,
+// so their shading rolls toward each section's edges to keep a sheen.
+export const sheen=1.1
 export function frame(body,kind,shell=body,detail=shell) {
+  const layers=[...new Set([body,shell,detail])]
+  for(const layer of layers) layer.bend=sheen
   profiles[kind](body,shell,detail)
+  for(const layer of layers) layer.bend=0
 }

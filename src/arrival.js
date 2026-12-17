@@ -189,7 +189,9 @@ export function preview(w,tex) {
   })
   return {root,dispose(){ for(const mat of surfaces) mat.dispose() },update(time,target,g) {
     const p=saturate(1-w.left/warningTime)
-    const dim=T.MathUtils.smoothstep(g.pos.distanceTo(w.pos),.82,1.7)
+    // The figure is solid, so the player stops at arm's length. Only fade
+    // it if something places the camera inside the silhouette.
+    const dim=T.MathUtils.smoothstep(g.pos.distanceTo(w.pos),.3,.6)
     phase.value.set(p,dim*T.MathUtils.smoothstep(p,0,.14),w.pos.y)
     root.visible=dim>0
     const look=w.facing || g.pos

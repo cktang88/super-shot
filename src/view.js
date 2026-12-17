@@ -404,7 +404,8 @@ export class View {
         this.launch = { ...data.shot, depth:data.depth, scale:data.scale }
         this.burst.position.copy(data.shot.source)
         this.flash = .045
-        this.impulse = data.kind === 'stream' ? .013 : data.kind === 'scatter' ? .059 : .031
+        // Heavier guns kick the view harder.
+        this.impulse = data.kind === 'stream' ? .013 : data.kind === 'scatter' ? .084 : data.kind === 'lance' ? .052 : .031
         this.shake = this.impulse * .25
         break
       case 'inkBurst': inkBurst(fx,data); this.shake=.017; break

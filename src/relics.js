@@ -6,7 +6,7 @@ import * as THREE from 'three/webgpu'
 import { Follow, bladeCutStart, bladeContact, bladeLift, bladeDuration, punchContact, punchDuration, kickContact, kickDuration } from './motion.js'
 import { createKick } from './kick.js'
 import { objectProfiles } from './objects.js'
-import { neutralPose, tips } from './shot.js'
+import { cant, neutralPose, presence, tips } from './shot.js'
 import { propInk } from './engraving.js'
 
 const { sin, cos, PI } = Math
@@ -25,7 +25,7 @@ const dropMaterial = surfaceMaterial(true)
 const foilMaterial=surfaceMaterial(false,true), foilDrop=surfaceMaterial(true,true)
 const cache = new Map()
 const values = {
-  alloy:-13, bronze:-16, umber:-20, walnut:-24, iris:-30, brass: -10, nickel: -6, pearl: -3, mint: -1, ink: .16, carbon: .43, graphite: .87, glass: 1.46,
+  steel:-12, alloy:-13, bronze:-16, umber:-20, walnut:-24, iris:-30, brass: -10, nickel: -6, pearl: -3, mint: -1, ink: .16, carbon: .43, graphite: .87, glass: 1.46,
   polish: 2.7, hide: .86, suede: .39, twill: .58, seam: 1.15,
 }
 const corners = [[1,.69],[.96,.79],[.8,.96],[.68,1],[-.68,1],[-.8,.96],[-.96,.79],[-1,.69],
@@ -41,6 +41,10 @@ class Shape {
     this.uv = []
     this.cuts = []
     this.frame = new THREE.Matrix4()
+    // Leans each lofted vertex's shading normal outward from the centre of
+    // its section. Flat flanks then roll like a slightly crowned surface
+    // and carry the reflected highlight, while the silhouette is unchanged.
+    this.bend = 0
   }
   at(x, y, z, rx, ry, rz, build) {
     const saved = this.frame
@@ -61,7 +65,7 @@ class Shape {
       this.uv.push((cap ? p.x : p.z)/78, (side || cap ? p.y : p.x)/65)
       if (!p.normals) p.normals = []
       p.normals.push(normal)
-      this.cuts.push({point:p,normal,textile})
+      this.cuts.push({point:p,normal,textile,radial:p.radial})
     }
   }
   // Cross sections ordered along local +Z.
@@ -82,10 +86,14 @@ class Shape {
           if (crossSection) {
             const [u,v] = crossSection[i]
             next.push(vertex(x+u*(w+extra),y+v*(h+extra),depth))
-            continue
+          } else {
+            const a = i * tau / sides + angle
+            next.push(vertex(x + (w + extra) * cos(a), y + (h + extra) * sin(a), depth))
           }
-          const a = i * tau / sides + angle
-          next.push(vertex(x + (w + extra) * cos(a), y + (h + extra) * sin(a), depth))
+          if (this.bend && !extra) {
+            const p = next[i], out = p.clone().sub(center)
+            if (out.lengthSq() > 1e-9) p.radial = out.normalize().multiplyScalar(this.bend)
+          }
         }
         for (let i = 0; i < sides; i++) {
           const k = (i + 1) % sides
@@ -101,6 +109,29 @@ class Shape {
     make(0)
     if (outline) make(outline * 1.32)
   }
+  // A hollow tube along +Z, open at z0. The bore is lined in ink and stops
+  // at a dark plug at z1, unless the tube is open at both ends like a hood.
+  tube(paint, sides, z0, z1, outer, inner, x = 0, y = 0, through = false) {
+    const vertex = (u, v, z) => new V(x + u, y + v, z).applyMatrix4(this.frame)
+    const ring = (r, z) => Array.from({ length: sides }, (_, i) => {
+      const a = i * tau / sides + PI / sides
+      return vertex(r * cos(a), r * sin(a), z)
+    })
+    const rim = ring(outer, z0), back = ring(outer, z1)
+    const lip = ring(inner, z0), deep = ring(inner, z1)
+    const plug = vertex(0, 0, z1)
+    for (let i = 0; i < sides; i++) {
+      const k = (i + 1) % sides
+      this.face(rim[i], rim[k], back[k], paint, back[i])
+      this.face(rim[k], rim[i], lip[i], paint, lip[k])
+      this.face(lip[k], lip[i], deep[i], 'ink', deep[k])
+      this.face(back[i], back[k], deep[k], paint, deep[i])
+      if (!through) {
+        this.face(plug, deep[k], deep[i], 'ink')
+        this.face(plug, deep[i], deep[k], paint)
+      }
+    }
+  }
   mesh() {
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
@@ -109,10 +140,11 @@ class Shape {
     geo.setAttribute('textile', new THREE.Float32BufferAttribute(this.textiles, 1))
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2))
     const normals = [], mean = new V()
-    for(const {point,normal,textile} of this.cuts){
+    for(const {point,normal,textile,radial} of this.cuts){
       mean.set(0,0,0)
       for(const n of point.normals) if (n.dot(normal) > .55) mean.add(n)
       mean.normalize().lerp(normal,textile ? .055 : .44).normalize()
+      if (radial) mean.add(radial).normalize()
       normals.push(mean.x,mean.y,mean.z)
     }
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals,3))
@@ -452,7 +484,8 @@ function hand(root, side) {
         pad.rotation.y+=((tucked ? .28 : -.23)-pad.rotation.y)*blend
         arm.position.lerp(direction.fromArray(cuff),brace)
       }
-      arm.position.applyQuaternion(body.quaternion).add(body.position).applyQuaternion(pivot.quaternion).add(pivot.position)
+      arm.position.applyQuaternion(body.quaternion).add(body.position).multiply(pivot.scale)
+        .applyQuaternion(pivot.quaternion).add(pivot.position)
       elbow.x = .396*side + (hold===holds.pulse ? .056 : -.023)*brace + pivot.position.x*.14
       elbow.y = -.48 + brace*.083 + (pivot.position.y+.18)*.24
       elbow.z = -.023 + brace*.036
@@ -473,6 +506,7 @@ function hand(root, side) {
       // its idle position would stretch the cuff to double its length.
       if (extension) elbow.lerp(direction.set(.31*side,-.335,-.245),extension)
       direction.subVectors(elbow, arm.position)
+      arm.scale.x = arm.scale.y = pivot.scale.x
       arm.scale.z = Math.max(.88, direction.length()/.378)
       if (arcs) arm.scale.z=THREE.MathUtils.lerp(arm.scale.z,1.14,brace)
       arm.quaternion.setFromUnitVectors(axis, direction.normalize())
@@ -516,7 +550,7 @@ export function createHands() {
     transition = action ? {
       action, incoming,
       gloves:[right.snapshot(), left.snapshot()],
-      wrists:[r,l].map(h=>({position:h.position.clone(),rotation:h.quaternion.clone()})),
+      wrists:[r,l].map(h=>({position:h.position.clone(),rotation:h.quaternion.clone(),scale:h.scale.clone()})),
     } : null
     kind = tips[next] || objectProfiles[next] ? next : 'fists'
     if (relic) mount.remove(relic)
@@ -582,7 +616,7 @@ export function createHands() {
     // different frames. Shorten the whole arc for uninterrupted repeats.
     const fast = kind === 'stream'
     const cycle = fast ? .096 : kind==='pulse' ? .274 : .367
-    const strength = { pulse: 1, stream: .46, scatter: 1.47, lance: 1.28 }[kind] || .4
+    const strength = { pulse: 1, stream: .46, scatter: 1.82, lance: 1.46 }[kind] || .4
     const t = a.fire/cycle
     const compress = strength * beat(t,.105,.63)
     const rebound = beat(t-.58,.205,.42)
@@ -594,6 +628,10 @@ export function createHands() {
     const drift = sin(time*2.7)*.0025, bob = run*sin(step)*.009*sway, stride = run*cos(step*.5)*.012*sway
     let open = 0, support = .05, brace = 0
 
+    // A long gun and both gloves draw larger, grown about the muzzle.
+    const size = presence[kind] ?? 1
+    r.scale.setScalar(size)
+    l.scale.setScalar(size)
     // The mount converts a palm-space grip to the item's long axis.
     mount.position.set(0, 0, 0)
     mount.rotation.set(0, 0, 0)
@@ -661,14 +699,20 @@ export function createHands() {
     } else {
       // Short asymmetric strokes read as two distinct highlights at speed.
       // Cosmetic layers stay local to the prop, separate from the palm.
-      const travel = kind==='pulse' ? .043 : kind==='stream' ? .022 : kind==='scatter' ? .029 : .017
-      const panelTime = a.fire/(fast ? .094 : .154)
+      // The shotgun racks its pump after the kick has peaked, the full
+      // stroke of a real slide, so each shot reads as a separate action.
+      const travel = kind==='pulse' ? .043 : kind==='stream' ? .022 : kind==='scatter' ? .066 : .017
+      const panelTime = a.fire/(fast ? .094 : kind==='scatter' ? .3 : .154)
       const pass = beat(panelTime,.24,.78)
       const delay = beat(panelTime-.05,.32,.94)
       relic.children[1].position.z = travel * (pass-.045*beat(panelTime-.78,.09,.22))
       relic.children[2].position.z = travel * (.69*pass+.31*delay)
       const rest = neutralPose(kind,1/focus,root.parent?.aspect)
+      // Move the palm back along the gun so the enlarged muzzle stays on
+      // the life-size launch point.
       r.position.copy(rest.position)
+        .addScaledVector(aim.fromArray(tips[kind]).applyQuaternion(rest.rotation),1-size)
+      canted(r.position,rest.rotation,kind,size)
       r.rotation.setFromQuaternion(rest.rotation,'YXZ')
       const compact = kind === 'pulse'
       r.position.x += compact ? .044*roll + kickSide*.005*recoil : kickSide*.008*roll
@@ -777,11 +821,12 @@ export function createHands() {
       const inv=pose.camera.matrixWorldInverse
       atRelease.setFromUnitVectors(axis,aim.copy(dir).transformDirection(inv))
       handoff.copy(source).applyMatrix4(inv).divideScalar(scale)
-        .sub(aim.fromArray(tips[kind]).applyQuaternion(atRelease))
+        .sub(aim.fromArray(tips[kind]).multiplyScalar(size).applyQuaternion(atRelease))
+      canted(handoff,atRelease,kind,size)
       // A dash or a flick may have put the previous event behind the
       // viewer. Ease out that old transform instead of taking the wrists
       // across the near plane. The world event stays at its original pose.
-      const shift = aim.fromArray(tips[kind]).applyQuaternion(r.quaternion).add(r.position)
+      const shift = aim.fromArray(tips[kind]).multiplyScalar(size).applyQuaternion(r.quaternion).add(r.position)
         .distanceTo(launchPoint.copy(source).applyMatrix4(inv).divideScalar(scale))
       const blend = 1-THREE.MathUtils.smoothstep(shift,.054,.138)
       root.scale.setScalar(1 + (scale-1)*blend)
@@ -790,7 +835,7 @@ export function createHands() {
     }
     const hold=holds[kind]
     if (hold) {
-      const grip=leftTarget.fromArray(hold.offset).applyQuaternion(r.quaternion).add(r.position)
+      const grip=leftTarget.fromArray(hold.offset).multiplyScalar(size).applyQuaternion(r.quaternion).add(r.position)
       brace = 1 - Math.max(guard, free, bank, liftBack, kick, reach)
       l.position.lerp(grip,brace)
       relative.multiplyQuaternions(r.quaternion,hold.rotation)
@@ -805,6 +850,7 @@ export function createHands() {
       for (const [i,h] of [r,l].entries()) {
         h.position.lerp(wrists[i].position,remaining)
         h.quaternion.slerp(wrists[i].rotation,remaining)
+        h.scale.lerp(wrists[i].scale,remaining)
       }
       // Travel from the last rendered pickup to the new palm. Interpolate
       // in camera space so a turning wrist doesn't whip the item in an arc.
@@ -831,6 +877,16 @@ export function createHands() {
   const atRelease = new THREE.Quaternion(), handoff = new V(), launchPoint = new V()
   const castEnd = new V(.10,-.05,-.648)
   const leftTarget = new V(), axis = new V(0,0,-1), aim = new V()
+  // Turn a drawn gun about its own bore. The muzzle and the line of fire stay.
+  const spin = new THREE.Quaternion(), bore = new V(0,0,1), muzzle = new V(), turned = new V()
+  function canted(position,rotation,kind,size) {
+    const angle = cant[kind]
+    if (!angle) return
+    muzzle.fromArray(tips[kind]).multiplyScalar(size)
+    position.add(turned.copy(muzzle).applyQuaternion(rotation))
+    rotation.multiply(spin.setFromAxisAngle(bore,angle))
+    position.sub(muzzle.applyQuaternion(rotation))
+  }
   equip('fists')
   return { root, equip, play, update, tip, get item() { return relic } }
 }
