@@ -59,10 +59,13 @@ export function standIn(geometry,cell=.04) {
   const [position,,costume] = source
   const data = source.map(() => [])
   const welded = new Map(), index = [], seen = new Set(), remap = new Uint32Array(position.count)
+  const place = v => Math.floor(v/cell)+512 & 1023
   for (let i=0; i<position.count; i++) {
+    // Joint, weight class and cell packed into one exact integer.
     const w = costume.getY(i)
-    const key = [costume.getX(i), w<0 ? w : Math.round(w*4),
-      ...[0,1,2].map(k => Math.floor(position.getComponent(i,k)/cell))].join()
+    const weight = (w<0 ? Math.round(w) : Math.round(w*4))+64 & 255
+    const key = ((((costume.getX(i)&127)*256+weight)*1024+place(position.getX(i)))*1024
+      +place(position.getY(i)))*1024+place(position.getZ(i))
     let v = welded.get(key)
     if (v===undefined) {
       v = welded.size
@@ -71,12 +74,15 @@ export function standIn(geometry,cell=.04) {
     }
     remap[i] = v
   }
+  const n = welded.size
   for (let i=0; i<position.count; i+=3) {
-    const t = [remap[i],remap[i+1],remap[i+2]]
-    const key = [...t].sort((a,b)=>a-b).join()
-    if (t[0]===t[1] || t[1]===t[2] || t[0]===t[2] || seen.has(key)) continue
+    const a = remap[i], b = remap[i+1], c = remap[i+2]
+    if (a===b || b===c || a===c) continue
+    const low = Math.min(a,b,c), high = Math.max(a,b,c)
+    const key = (low*n+a+b+c-low-high)*n+high
+    if (seen.has(key)) continue
     seen.add(key)
-    index.push(...t)
+    index.push(a,b,c)
   }
   copy = new BufferGeometry()
   names.forEach((name,n) => copy.setAttribute(name,new BufferAttribute(new Float32Array(data[n]),source[n].itemSize)))
